@@ -1,6 +1,7 @@
 # Plan: LearnHarness in the cloud, synced between iPhone and PC
 
-Status: **draft for owner approval**. Nothing below is implemented yet.
+Status: **approved**. Phases 1–3 implemented. Owner leaves the PC within days, so Phases 4–5
+and a deploy checklist come first; the rest ships from GitHub while the owner is away.
 
 ## Decisions already made (by the owner)
 
@@ -145,3 +146,14 @@ Breakpoint: below the existing sidebar auto-close width (928 px) the app uses th
 1. Session lifetime **90 days**, password-only (no username). OK?
 2. Upload size limit **50 MB** per file. OK?
 3. Phase order **1 → 2 → 3 → 4 → 5 → 6 → 7**. OK, or do you want e.g. the phone layout earlier?
+
+## Next: learning-environment improvements (owner priority, 2026-12-14)
+
+After the cloud work, in this order. Each gets its own design questions and approved plan
+before implementation.
+
+1. **Videos in lessons** — the agent finds relevant videos, embeds them at the right moment and
+   teaches around them.
+2. **Better animations** — richer step-by-step animated explanations beyond today's demos.
+3. **In-app paper reader** — read PDFs/papers inside the app (phone and PC); the agent can open
+   a page or figure and the learner can ask about a passage.

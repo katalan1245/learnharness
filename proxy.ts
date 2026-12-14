@@ -51,8 +51,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
 	// Keep /api itself covered; exempt only the exact streamed endpoints
-	// (plugin documents, cloud uploads), not the documents subtree or other
+	// (plugin documents, cloud uploads and backup restore), not the documents subtree or other
 	// plugin routes; both apply the same request policy in their handlers. Pages are matched for
 	// cloud mode; Next's own build assets are not. Must remain static literals.
-	matcher: ["/api", "/api/((?!plugins/[^/]+/documents/markdown/?$|uploads/?$).*)", "/((?!api/|api$|_next/).*)"],
+	matcher: ["/api", "/api/((?!plugins/[^/]+/documents/markdown/?$|uploads/?$|backup/restore/?$).*)", "/((?!api/|api$|_next/).*)"],
 };

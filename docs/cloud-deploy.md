@@ -111,6 +111,10 @@ machine running (long lessons must not be stopped mid-turn):
 
 [[vm]]
   memory = "1gb"
+
+[[restart]]
+  policy = "on-failure"   # a backup restore restarts the server this way
+  retries = 10
 ```
 
 Then `fly deploy`.
@@ -121,7 +125,33 @@ Then `fly deploy`.
 2. **Settings → Providers → External CLI → Claude Code:** turn it on, press **Check again**,
    then choose a Claude Code model. (Or add API keys under Providers; they are stored on the
    server in `/data/auth.json`.)
-3. Start a session.
+3. Start a session — or first bring your desktop data over (next section).
+
+## Move your desktop data to the server
+
+Do this once, on a fresh server, before you start any session there (restore refuses to
+run on a server that already has sessions or a knowledge graph, so nothing is overwritten).
+
+1. Quit the LearnHarness desktop app on your PC.
+2. In a checkout of this repository on the PC (`npm install` once), run:
+
+   ```bash
+   npm run backup:local
+   ```
+
+   It reads the desktop app's data folder (`~/Library/Application Support/LearnHarness`,
+   `%APPDATA%\LearnHarness` or `~/.config/LearnHarness`) and writes
+   `learnharness-backup-<date>.zip` in the current folder. For another folder:
+   `npm run backup:local -- --from <folder that holds data/ and auth.json>`.
+   The file contains your provider keys: keep it private.
+3. On the server: **Settings → Data → Restore backup → Choose file…** and pick the zip.
+4. The server replaces its data and restarts itself (it exits with code 75 and your
+   platform starts it again: Railway's default restart policy, `restart: unless-stopped` in
+   the compose file, and the `[[restart]]` block in the Fly config all do this). The page reloads when it is back,
+   usually within a few seconds. You stay signed in.
+
+**Settings → Data → Download backup** gives you the same kind of zip of everything on the
+server at any time; it can be restored onto a new, empty server the same way.
 
 ## What is different in cloud mode
 
@@ -140,7 +170,8 @@ Then `fly deploy`.
 ## Backups
 
 Everything lives in the `/data` volume. Back it up — it is your only copy once you use the
-cloud server: use your platform's volume snapshots, or on a VPS
+cloud server: download a zip from **Settings → Data → Download backup** now and then, use
+your platform's volume snapshots, or on a VPS
 `docker run --rm -v deploy_lh-data:/data -v "$PWD":/out debian tar czf /out/lh-backup.tgz /data`.
 
 ## Troubleshooting

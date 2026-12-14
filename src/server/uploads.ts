@@ -67,13 +67,15 @@ export async function handleUpload(request: Request, options: UploadOptions = {}
 
 	const name = sanitizeUploadName(new URL(request.url).searchParams.get("name"));
 	const id = `${new Date().toISOString().slice(0, 10)}-${randomBytes(6).toString("hex")}`;
-	const directory = path.join(root, id);
-	const final = path.join(directory, name);
-	const partial = path.join(directory, `.${name}.part`);
-	await fs.promises.mkdir(directory, { recursive: true });
+	const directory = path.join(/* turbopackIgnore: true */ root, id);
+	const final = path.join(/* turbopackIgnore: true */ directory, name);
+	const partial = path.join(/* turbopackIgnore: true */ directory, `.${name}.part`);
+	await fs.promises.mkdir(/* turbopackIgnore: true */ directory, { recursive: true });
 
 	let written = 0;
-	const out = fs.createWriteStream(partial, { flags: "wx", mode: 0o600 });
+	const out = fs.createWriteStream(/* turbopackIgnore: true */ partial, { flags: "wx", mode: 0o600 });
+	// A failure is reported through the awaited writes below; never as an uncaught event.
+	out.on("error", () => {});
 	const reader = request.body.getReader();
 	try {
 		for (;;) {
@@ -85,11 +87,13 @@ export async function handleUpload(request: Request, options: UploadOptions = {}
 		}
 		await new Promise<void>((resolve, reject) => out.end((error?: Error | null) => error ? reject(error) : resolve()));
 		if (written === 0) throw Object.assign(new Error("empty"), { status: 400 });
-		await fs.promises.rename(partial, final);
+		await fs.promises.rename(/* turbopackIgnore: true */ partial, final);
 	} catch (error) {
 		await reader.cancel().catch(() => {});
 		out.destroy();
-		await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+		// Let the stream finish opening/closing before its folder is removed.
+		if (!out.closed) await new Promise<void>((resolve) => out.once("close", () => resolve()));
+		await fs.promises.rm(/* turbopackIgnore: true */ directory, { recursive: true, force: true }).catch(() => {});
 		const status = (error as { status?: number }).status;
 		if (status === 413) return json({ error: `Files can be at most ${Math.round(maxBytes / 1024 / 1024)} MB.` }, 413);
 		if (status === 400) return json({ error: "Empty upload." }, 400);
