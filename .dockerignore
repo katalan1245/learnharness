@@ -1,0 +1,23 @@
+# Never send local data or secrets into the image build.
+data/
+auth.json
+*-credentials.json*
+.env
+.env.*
+.fresh-data/
+deploy/
+real-data-extraction/
+
+# Rebuilt inside the image.
+node_modules/
+**/node_modules/
+.next/
+dist/
+core-plugins/
+.core-plugins-*/
+public/plugin-authoring/
+
+.git/
+*.log
+.DS_Store
+*.tsbuildinfo

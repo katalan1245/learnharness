@@ -1,0 +1,152 @@
+# Cloud server: one LearnHarness for your phone and PC
+
+Cloud mode runs LearnHarness as **one always-on server** that every device opens: the iPhone
+home-screen app, any browser, and the desktop app ("Connect to server…"). All sessions, the
+knowledge graph, flashcards, settings and keys live on that server, so every device sees the
+same thing at the same time — there is nothing to sync.
+
+It is **single-user**: one password, no accounts. Do not share the URL and password.
+
+## What you need
+
+1. **A password hash and a session secret.** On your PC, in this repository:
+
+   ```bash
+   npm run cloud:hash-password
+   ```
+
+   It asks for the password twice and prints two lines, `LH_PASSWORD_HASH=…` and
+   `LH_SESSION_SECRET=…`. Keep both secret. Changing either later signs every device out.
+
+2. **(For the Claude Code provider) a long-lived Claude token.** On your PC, with the
+   [Claude Code CLI](https://code.claude.com/docs/en/setup) installed and signed in:
+
+   ```bash
+   claude setup-token
+   ```
+
+   Copy the token it prints; it becomes `CLAUDE_CODE_OAUTH_TOKEN` on the server. The image
+   already contains the CLI. Billing and usage limits are those of your Claude account.
+
+3. **A host** with a persistent disk and a long-running process (see the options below).
+   Serverless hosts such as Vercel do not work: LearnHarness keeps its data in files and runs
+   long agent turns.
+
+## Configuration reference
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `LH_PASSWORD_HASH` | yes | From `npm run cloud:hash-password`. The plain password is never stored. |
+| `LH_SESSION_SECRET` | yes | ≥ 32 random characters. Signs the 90-day login cookie. |
+| `LH_ALLOWED_HOSTS` | yes | Your public host name(s), comma-separated, without `https://` (e.g. `learn.example.com`). |
+| `LH_TRUST_PROXY` | behind HTTPS | `1` when a reverse proxy or the platform terminates HTTPS in front of the server (all options below). Lets the server see the real `https://` origin. |
+| `CLAUDE_CODE_OAUTH_TOKEN` | optional | From `claude setup-token`; used only by the Claude Code provider. |
+| `PORT` | optional | Listening port, default `3000`. Platforms that set it themselves are fine. |
+| `LH_CLOUD`, `LH_DATA_DIR`, `LH_AUTH_FILE`, `HOME` | preset | Set by the image: cloud mode on, everything stored under the `/data` volume. |
+
+If `LH_PASSWORD_HASH` or `LH_SESSION_SECRET` is missing or invalid, the server **refuses to
+start** and says why in its log — it never runs as an open server.
+
+Size: give the server **at least 1 GB of memory** (2 GB is comfortable). Interactive demos
+start a headless Chromium, and each Claude Code request starts a CLI process.
+
+## Option A — Railway (easiest, about $5/month)
+
+No server to manage; redeploys automatically when you push to your fork. Menu names below
+may have moved slightly since this was written.
+
+1. Sign in at railway.com with GitHub. **New Project → Deploy from GitHub repo** → pick your
+   LearnHarness fork. Railway finds the `Dockerfile` and starts building.
+2. In the service: **Settings → Volumes → Add volume**, mount path **`/data`**.
+3. **Settings → Networking → Generate domain.** Note the host name (e.g.
+   `learnharness-production.up.railway.app`).
+4. **Variables:** add `LH_PASSWORD_HASH`, `LH_SESSION_SECRET`, `LH_ALLOWED_HOSTS` (the
+   domain from step 3), `LH_TRUST_PROXY=1`, and optionally `CLAUDE_CODE_OAUTH_TOKEN`.
+5. Give the service at least 1 GB of memory if your plan lets you choose, then redeploy.
+   Open `https://<your domain>` — you should see the sign-in page.
+
+## Option B — Your own VPS with Docker (cheapest reliable, about €4–5/month)
+
+Any small Linux VPS works (e.g. Hetzner CX22: 2 vCPU, 4 GB). You need a host name pointing at
+the server's IP: your own domain, or a free one from a dynamic-DNS service such as DuckDNS.
+
+1. Create the VPS (Ubuntu or Debian), point your host name's DNS `A` record at its IP, and
+   SSH in.
+2. Install Docker: `curl -fsSL https://get.docker.com | sh`
+3. Get the code and configure it:
+
+   ```bash
+   git clone https://github.com/<you>/learnharness.git && cd learnharness/deploy
+   cp cloud.env.example cloud.env && nano cloud.env      # fill in the values
+   echo "LH_DOMAIN=learn.example.com" > .env              # your host name
+   ```
+
+4. Start it: `docker compose up -d --build` (the first build takes several minutes).
+   Caddy fetches the HTTPS certificate automatically; open `https://learn.example.com`.
+
+Update later with `git pull && docker compose up -d --build`. Logs: `docker compose logs -f`.
+Only ports 80 and 443 should be open in the VPS firewall.
+
+## Option C — Fly.io (about $5–10/month)
+
+```bash
+fly launch --no-deploy            # in the repository; accept the Dockerfile
+fly volumes create lh_data --size 3
+fly secrets set LH_PASSWORD_HASH='…' LH_SESSION_SECRET='…' LH_TRUST_PROXY=1 \
+  LH_ALLOWED_HOSTS='<app>.fly.dev' CLAUDE_CODE_OAUTH_TOKEN='…'
+```
+
+In the generated `fly.toml`, set `internal_port = 3000`, add a volume mount and keep the
+machine running (long lessons must not be stopped mid-turn):
+
+```toml
+[mounts]
+  source = "lh_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+[[vm]]
+  memory = "1gb"
+```
+
+Then `fly deploy`.
+
+## After the first deploy
+
+1. Open the URL and sign in. The browser stays signed in for 90 days.
+2. **Settings → Providers → External CLI → Claude Code:** turn it on, press **Check again**,
+   then choose a Claude Code model. (Or add API keys under Providers; they are stored on the
+   server in `/data/auth.json`.)
+3. Start a session.
+
+## What is different in cloud mode
+
+- **Files:** agents can only read files you upload to the server, never the server's own
+  disk. The Settings → Agent → Tools → File access folders are not used.
+- **Not available:** ChatGPT/Copilot subscription sign-ins, Antigravity, and custom model
+  endpoints that only exist on your PC (the cloud server cannot reach them).
+- **Plugins** installed on the server are shared by all your devices.
+- **Interactive demos** run in the server's headless Chromium. Like any server-side browser,
+  a demo page can reach whatever the server's network can reach; do not run the server inside
+  a network that holds private services.
+
+## Backups
+
+Everything lives in the `/data` volume. Back it up — it is your only copy once you use the
+cloud server: use your platform's volume snapshots, or on a VPS
+`docker run --rm -v deploy_lh-data:/data -v "$PWD":/out debian tar czf /out/lh-backup.tgz /data`.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Container exits immediately | Read its log: it names the missing or invalid variable. |
+| "This host name is not allowed" | Add the exact host name you open to `LH_ALLOWED_HOSTS`. |
+| Sign-in works but every change fails with "Cross-site requests…" | Set `LH_TRUST_PROXY=1` (the server sees `http://` behind the HTTPS proxy). |
+| "Too many attempts" | 5 wrong passwords lock sign-in for 15 minutes. |
+| Claude Code "not found"/requests fail | The token: rerun `claude setup-token`, update `CLAUDE_CODE_OAUTH_TOKEN`, restart. |
+| Demos fail | Increase memory to 2 GB. |

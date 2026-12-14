@@ -27,8 +27,11 @@ export function desktopAPIAuthorized(
 
 /** Same-origin browser controls, not user authentication. Web/dev deliberately
  * retains the existing shared-server/API-key trust model. Never trust forwarded
- * origins or add CORS grants here. A public deployment needs its own access gate. */
-export function subscriptionRequestOrigin(request: Request): string | undefined {
+ * origins or add CORS grants here. A public deployment needs its own access gate:
+ * cloud mode (LH_CLOUD=1) is that gate, and only there does the owner's explicit
+ * LH_TRUST_PROXY=1 let the reverse proxy's X-Forwarded-* name the origin. */
+export function subscriptionRequestOrigin(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (cloudMode(env)) return effectiveOrigin(request, env);
 	try {
 		const url = new URL(request.url);
 		const host = request.headers.get("host") ?? url.host;

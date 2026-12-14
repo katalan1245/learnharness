@@ -28,7 +28,7 @@ import {
 	verifySessionToken,
 } from "../src/server/cloud-auth.ts";
 import { cloudLogin, cloudLogout } from "../src/server/cloud-login.ts";
-import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "../src/server/desktop-access.ts";
+import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED, subscriptionRequestOrigin } from "../src/server/desktop-access.ts";
 import { externalCliEnv } from "../src/core/auth-env.ts";
 import { browserServiceSpawnEnv } from "../src/agent/subagents/headless.ts";
 
@@ -157,6 +157,10 @@ describe("cloud request policy", () => {
 		const trusted = { ...cloudEnv, LH_TRUST_PROXY: "1" };
 		assert.equal(apiRequestRefusal(behindProxy(trusted), trusted), undefined);
 		assert.equal(effectiveOrigin(behindProxy(trusted), trusted), "https://lh.example.com");
+		// Routes with their own same-origin checks (Claude Code status, custom providers) agree.
+		assert.equal(subscriptionRequestOrigin(behindProxy(trusted), trusted), "https://lh.example.com");
+		assert.equal(subscriptionRequestOrigin(behindProxy(cloudEnv), cloudEnv), "http://10.0.0.2:3000");
+		assert.equal(subscriptionRequestOrigin(behindProxy({}), {}), "http://10.0.0.2:3000", "never forwarded outside cloud mode");
 	});
 });
 

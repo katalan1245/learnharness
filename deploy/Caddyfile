@@ -1,0 +1,8 @@
+# Caddy obtains and renews the HTTPS certificate for your domain automatically.
+{$LH_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy learnharness:3000 {
+		# Long-lived streams (live lessons) must not be buffered or cut off.
+		flush_interval -1
+	}
+}
