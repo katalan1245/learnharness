@@ -1,5 +1,7 @@
 "use client";
 
+import { usePhone } from "@/components/phone/use-phone";
+import { SheetHandle } from "@/components/phone/sheet-handle";
 import {
 	cloneElement, useCallback, useLayoutEffect, useRef, useState,
 	type HTMLAttributes, type ReactElement, type ReactNode, type Ref, type RefObject,
@@ -121,6 +123,10 @@ function OpenHostDialog({
 		setTimeout(() => { controller.restoreFocus(opener, generation, focusRevision, openingLease, returnFocusFallback); }, 0);
 	}, [controller, openingLease, returnFocusFallback]);
 
+	// Phone (Phase 6): every dialog is a bottom sheet; give it the grabber
+	// (drag down to close) unless it is a PhoneSheet, which draws its own.
+	const phone = usePhone();
+	const ownGrabber = (frame.props as Record<string, unknown>)["data-phone-sheet"] !== undefined;
 	const originalRef = frame.props.ref;
 	const frameRef = useCallback((node: HTMLElement | null) => {
 		visualRef.current = node;
@@ -135,7 +141,7 @@ function OpenHostDialog({
 		"aria-modal": undefined,
 		// Phone layout (Phase 6): globals.css turns every dialog into a bottom sheet.
 		"data-host-frame": "",
-	} as FrameProps, children);
+	} as FrameProps, phone && !ownGrabber ? <><SheetHandle onClose={() => onClose("dismiss")} />{children}</> : children);
 	const gestureKeys = Object.keys(backdropGesture) as (keyof typeof backdropGesture)[];
 	const composedBackdrop = { ...backdropProps, "data-host-backdrop": "" };
 	for (const key of gestureKeys) {

@@ -1,7 +1,8 @@
 "use client";
 
+import { usePhone } from "@/components/phone/use-phone";
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { PanelRightCloseIcon, PanelRightOpenIcon, PinOff } from "lucide-react";
+import { PanelRightCloseIcon, PanelRightOpenIcon, PinOff, ChevronLeftIcon } from "lucide-react";
 import type { PluginSurfaceTarget } from "@/src/core";
 import { Button } from "@/components/ui/button";
 import { TopBar } from "./top-bar";
@@ -17,7 +18,11 @@ const NativePanelChrome = createContext(false);
 export const useRightPanelChrome = () => useContext(NativePanelChrome);
 
 export function RightPanelHideButton({ onHide }: { onHide(): void }) {
-	return <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label="Hide right panel" title="Hide right panel" onClick={onHide}><PanelRightCloseIcon className="size-4" aria-hidden="true" /></Button>;
+	// Phone (Phase 6): the panel covers the lesson, so hiding it reads as
+	// going back to the lesson.
+	const phone = usePhone();
+	return <Button type="button" size="icon" variant="ghost" className="shrink-0 max-md:size-10 max-md:rounded-full" aria-label={phone ? "Back to the lesson" : "Hide right panel"} title={phone ? "Back to the lesson" : "Hide right panel"} onClick={onHide}>
+		{phone ? <ChevronLeftIcon className="size-6" aria-hidden="true" /> : <PanelRightCloseIcon className="size-4" aria-hidden="true" />}</Button>;
 }
 
 /** One main-chrome reveal button, present only while entries are hidden. */

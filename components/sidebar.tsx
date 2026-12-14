@@ -8,6 +8,7 @@ import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteD
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
 import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
+import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
 import { PhoneTabBar } from "@/components/phone/tab-bar";
 import { PhoneActivityScreen } from "@/components/phone/activity-screen";
@@ -1343,6 +1344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 	const phone = usePhone();
 	const search = useSearchParams();
 	useTrackInAppNavigation();
+	usePhoneKeyboard(phone);
 	const phoneHome = phone && pathname === "/";
 	const tab = phoneTabOf(search);
 	return (

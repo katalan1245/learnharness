@@ -162,10 +162,15 @@ the plan (tap to open); full-screen demos (also full width in landscape); graph 
 touch pinch, wider touch hit area and node details as a sheet; iOS-style Settings list and
 pushed sections. Small deviation: the model and effort chips sit directly in the row above the
 composer; the "…" button opens the sheet with mode, stats and turns.
-Not done yet: side threads and the right plugin panel as sheets; drag-to-close for
-non-sheet dialogs; text-selection actions vs. the iOS menu; keyboard handling checked on a
-real iPhone (only emulated here). Turning a phone sideways crosses the 768 px breakpoint, so
-outside the demo viewer a landscape phone gets the desktop layout.
+Second pass (same day): selecting text on a phone now shows Cite / Ask (iOS long-press
+selection never sends mouseup, so the toolbar used to stay hidden), below the selection so it
+clears the iOS menu; the side question docks to the bottom as a sheet; a pinned side question
+or plugin panel covers the screen with a back arrow; every dialog gets the grabber (drag down
+to close; a dialog that refuses to close slides back); the app shrinks above the on-screen
+keyboard (layout checked in emulation; real iOS keyboard behavior still to confirm on the
+phone).
+Open: turning a phone sideways crosses the 768 px breakpoint, so outside the demo viewer a
+landscape phone gets the desktop layout — owner decision pending.
 
 ### Phase 7 — Desktop app → cloud server
 

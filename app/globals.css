@@ -1036,6 +1036,18 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 		height: calc(100dvh - env(safe-area-inset-top, 0px) - 50px - env(safe-area-inset-bottom, 0px));
 	}
 	.lh-phone-tab-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+	/* Keyboard open (components/phone/keyboard.ts): the app fits above it. */
+	html[data-lh-keyboard] [data-app-frame],
+	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] {
+		padding-bottom: 0;
+	}
+	html[data-lh-keyboard] [data-app-frame] [data-page-frame],
+	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] [data-page-frame] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--lh-keyboard, 0px));
+	}
+	html[data-lh-keyboard] .lh-phone-tab-bar {
+		display: none;
+	}
 	/* iOS zooms into any focused field under 16px: keep every field at 16. */
 	input, textarea, select, [contenteditable="true"], .lh-input { font-size: 16px; }
 	/* Dictation shows in the row above the composer only while recording;
@@ -1071,6 +1083,51 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	}
 	[data-graph-right-chrome] > div:first-child {
 		align-self: stretch;
+	}
+	/* The right panel (pinned side question, plugin panels) cannot share a
+	   phone's width with the lesson: open, it covers the screen like a pushed
+	   page; its tab row's hide button returns to the lesson. */
+	.lh-right-panel:not([hidden]) {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		width: 100%;
+		max-width: none !important;
+		border-left-width: 0;
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.lh-right-panel[data-right-panel-motion] {
+		transition: none;
+	}
+	.lh-right-panel [data-right-panel-inner] {
+		width: 100% !important;
+	}
+	.lh-right-panel > [role="separator"] {
+		display: none;
+	}
+	/* The floating side question docks to the bottom edge as a sheet. */
+	[data-testid="side-thread-popover"] {
+		left: 0 !important;
+		right: 0 !important;
+		top: auto !important;
+		bottom: 0 !important;
+		width: 100% !important;
+		height: auto !important;
+		max-height: calc(70dvh) !important;
+		border-width: 1px 0 0 0;
+		border-radius: 22px 22px 0 0;
+		padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		background: var(--card);
+		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	[data-side-resize] {
+		display: none;
+	}
+	[data-testid="side-thread-header"] button {
+		width: 2.5rem;
+		height: 2.5rem;
 	}
 	/* Full-screen views inside the session area (media viewer, plan popup):
 	   a solid surface — the blurred transcript behind reads as noise on a
