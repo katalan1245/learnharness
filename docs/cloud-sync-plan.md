@@ -101,21 +101,56 @@ Each phase is a separate commit (or a few) with tests, so it can be reviewed and
 - Safe-area insets (notch / home indicator) on the top bar and bottom dock.
 - No offline mode / service worker caching of data — the server is the source of truth.
 
-### Phase 6 — Phone layout ("everything")
+### Phase 6 — iPhone redesign ("everything", native feel)
 
-Breakpoint: below the existing sidebar auto-close width (928 px) the app uses the phone layout.
+Owner decisions (2026-12-14): bottom tab bar instead of the drawer; wide content fits with
+tap-for-fullscreen; compact composer with an options sheet; the PC layout stays unchanged.
 
-- **Drawer:** the sidebar becomes a slide-over drawer opened by a ☰ button in the top bar,
-  closing on selection, backdrop tap or swipe. Content area is full width.
-- **Session page:** transcript, composer and question/problem dock are full width; composer
-  respects the on-screen keyboard (`visualViewport`); touch-sized targets.
-- **Floating windows** (side questions, plan window, right panel, dialogs) open as full-screen
-  sheets on phones instead of movable windows.
-- **Home / new session / practice pickers, Settings, Browse plugins, plugin views:** single
-  column, no horizontal overflow.
-- **Graph / chains / plan canvas:** touch pan and pinch-zoom; context cards as bottom sheets.
-- Verified with Playwright screenshots at iPhone sizes for each screen, plus a regression check
-  that the desktop layout is unchanged above the breakpoint.
+**Breakpoint.** Below **768 px** wide the app switches to the phone layout. At 768 px and up
+(PC, iPad), today's layout is used, pixel-identical (regression screenshots before/after).
+
+**Navigation — bottom tab bar** (safe-area aware, 49 px + home-indicator inset):
+Sessions · Graph · **New (+)** · Activity · Settings. The app opens on **Sessions**.
+- *Sessions:* large-title list (search, Teaching/Practice/All filter, folders), each row with
+  title, date and kind. Swipe a row left for Delete/Move; long-press for the same menu.
+- *New (+):* a sheet choosing **Teaching** or **Practice**, then the new-session screen with
+  the composer focused (practice picker as today, single column).
+- *Graph:* the knowledge graph full screen with touch pan and pinch-zoom; search, Chains,
+  folder filter and Extract files (upload) in the top bar; node/chain context cards open as
+  bottom sheets.
+- *Activity:* background agents (today's activity dock) as a full list with progress.
+- *Settings:* iOS-style list of sections; each section opens as a pushed page with a back
+  button (Providers, Agent, Appearance, Graph, General, Data, Plugins, Browse plugins).
+
+**Session screen** (pushed full screen over the tabs; tab bar hidden while inside):
+- Top bar: back arrow, title (tap for rename / find in session / delete), Plan button,
+  mode badge. Swipe from the left edge goes back.
+- Transcript full width with comfortable phone type sizes; thinking, tool cards, quizzes and
+  graded cards restyled to fit 390 px without horizontal overflow.
+- **Wide content** (demos, SVG visuals, mermaid, images, PDF figures): shrink to fit as a
+  preview card; tap opens a **fullscreen viewer** with pinch-zoom that also works rotated to
+  landscape. Demos stay interactive in the viewer. Tables scroll sideways inline.
+- **Question / problem dock** sits above the composer full width, collapsible to a one-line
+  bar so the transcript stays readable.
+- **Composer:** one row — [+] attach, text field, mic, send — kept above the on-screen
+  keyboard (`visualViewport`). A small chip above it (model · effort) opens the **options
+  sheet**: model, effort, Teach/Practice, dictation, token/cost stats.
+- **Plan window, side questions, plugin right-panel tabs, dialogs:** bottom sheets with a
+  grabber (half / full height, swipe down to close) instead of floating windows.
+- **Selecting text** shows the same Ask / Explain actions as on PC, placed so they don't
+  collide with the iOS selection menu.
+
+**Plugins:** plugin views and plugin panels render inside the same sheets / full-screen pages.
+Plugins built for wide screens get the same fit + fullscreen treatment.
+
+**Touch quality bar:** every tap target ≥ 44 px, no horizontal page scrolling anywhere,
+no hover-only features (hover hints get a tap or long-press equivalent), smooth sheet and
+push animations, respects reduced motion.
+
+**Verification:** Playwright screenshots of every screen and sheet on iPhone SE (375×667),
+iPhone 14 (390×844) and iPhone 15 Pro Max (430×932) with the golden fixture data; an automated
+check that no screen scrolls horizontally; desktop screenshots at 1440×900 compared to the
+pre-change build to prove the PC layout is unchanged; tests for the new layout switch.
 
 ### Phase 7 — Desktop app → cloud server
 
