@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Source_Sans_3 } from "next/font/google";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
@@ -20,7 +20,16 @@ const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
 export const metadata: Metadata = {
 	title: "Learning Harness",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
+	// iPhone home-screen app: full screen, the app's background under a
+	// translucent status bar (safe-area padding in globals.css keeps content clear).
+	appleWebApp: { capable: true, title: "LearnHarness", statusBarStyle: "black-translucent" },
+	// Next emits only mobile-web-app-capable; iOS before 16.4 reads the Apple name.
+	other: { "apple-mobile-web-app-capable": "yes" },
 };
+
+// viewport-fit=cover lets the page reach under the notch and home indicator;
+// env(safe-area-inset-*) is non-zero only there.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	// The theme is server-rendered — its class AND its color variables —

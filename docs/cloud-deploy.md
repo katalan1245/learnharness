@@ -7,6 +7,23 @@ same thing at the same time — there is nothing to sync.
 
 It is **single-user**: one password, no accounts. Do not share the URL and password.
 
+## Checklist: before you leave your PC
+
+Everything that needs your PC, in order. The rest (choosing a host, deploying, installing on
+the iPhone) works from anywhere.
+
+1. Get this repository on the PC and run `npm install` once.
+2. `npm run cloud:hash-password` and save the two lines it prints somewhere private (a
+   password manager note).
+3. `claude setup-token` and save the token the same way.
+4. Quit the desktop app, then `npm run backup:local`. Put the zip somewhere you can open
+   from the iPhone (for example iCloud Drive): you restore it from the phone later.
+   It contains your provider keys, so keep it private.
+5. Make sure the LearnHarness fork is pushed to GitHub, so a host can build it.
+
+Then, from the phone or any computer: deploy (Railway is the easiest, Option A), sign in,
+**Settings → Data → Restore backup** with the zip, and add the app to the home screen.
+
 ## What you need
 
 1. **A password hash and a session secret.** On your PC, in this repository:
@@ -126,6 +143,13 @@ Then `fly deploy`.
    then choose a Claude Code model. (Or add API keys under Providers; they are stored on the
    server in `/data/auth.json`.)
 3. Start a session — or first bring your desktop data over (next section).
+
+## Install on your iPhone
+
+Open the server's URL in **Safari**, tap **Share → Add to Home Screen**, and keep the name
+"LearnHarness". It opens full screen like an app. The home-screen app keeps its own sign-in,
+separate from Safari, so sign in once more inside it (it then stays signed in for 90 days).
+Nothing is stored for offline use: it needs a connection to the server.
 
 ## Move your desktop data to the server
 

@@ -1008,3 +1008,16 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	outline: 1px solid var(--border);
 	border-radius: 0.25rem;
 }
+
+/* Safe areas (iPhone home-screen app, viewport-fit=cover in app/layout.tsx):
+   keep the app clear of the notch, status bar and home indicator. The
+   insets are 0 everywhere else, so desktop and ordinary browsers are
+   unchanged. Page frames are h-dvh; shrink them by the vertical insets so
+   they fit inside the padded app frame. Unlayered, so these win over the
+   Tailwind utilities. */
+[data-app-frame] {
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+[data-app-frame] [data-page-frame] {
+	height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
