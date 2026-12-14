@@ -36,6 +36,9 @@ const { desktopAPIHeaders } = require("./desktop-api.cjs");
 const { repointDesktopEntries } = require("./desktop-entry.cjs");
 const { registerUIPreferences } = require("./ui-preferences.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
+const { readServerTarget, writeServerTarget } = require("./server-target.cjs");
+const { openConnectDialog } = require("./connect-dialog.cjs");
+const { UPDATES_ENABLED } = require("./update-policy.cjs");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -158,6 +161,10 @@ let subscriptions = null;
 let subscriptionChild = null;
 // Per-launch request capability, never OAuth tokens and never renderer state.
 let desktopAPISecret = null;
+// Phase 7: which server the window talks to (electron/server-target.cjs).
+// Remote = your own cloud server: nothing is spawned and the window gets no
+// local-only powers (preload reads --lh-remote).
+let serverTarget = { mode: "local" };
 let reopenWindow = null;
 const trustedAppWindows = new Set();
 
@@ -351,7 +358,8 @@ function createWindow(url, beforeLoad) {
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
-			...(process.env.LH_DEV_URL ? { additionalArguments: ["--lh-web-subscriptions"] } : {}),
+			...(process.env.LH_DEV_URL ? { additionalArguments: ["--lh-web-subscriptions"] }
+				: serverTarget.mode === "remote" ? { additionalArguments: ["--lh-remote"] } : {}),
 			preload: path.join(__dirname, "preload.cjs"),
 		},
 		// Live-resize + first-paint flash (owner, 2026-09-17): during a resize
@@ -407,6 +415,15 @@ function createWindow(url, beforeLoad) {
 		return { action: "deny" };
 	});
 	attachContextMenu(win, { Menu });
+	// Remote server unreachable (offline, server down): say so in the window
+	// instead of a blank page; View → Reload retries, the app menu switches.
+	if (serverTarget.mode === "remote") {
+		win.webContents.on("did-fail-load", (_event, code, description, _failedUrl, isMainFrame) => {
+			if (!isMainFrame || code === -3 /* aborted by a newer navigation */) return;
+			log(`remote server load failed (${code} ${description})`);
+			void win.loadURL(remoteFailurePage(new URL(url).host));
+		});
+	}
 
 	beforeLoad?.(win);
 	void win.loadURL(url);
@@ -429,6 +446,30 @@ function createWindow(url, beforeLoad) {
 
 	win.once("ready-to-show", () => win.show());
 	return win;
+}
+
+/** The offline page for remote mode: static text, no script, no links. */
+function remoteFailurePage(host) {
+	const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+	const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${PRODUCT_NAME}</title>
+<style>body{margin:0;display:grid;place-items:center;height:100vh;background:#141414;color:#e6e6e6;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:440px;padding:24px}h1{font-size:18px;margin:0 0 8px}p{color:#9a9a9a;margin:0 0 10px}</style>
+<main><h1>Can't reach your server</h1><p>${esc(host)} didn't answer. Check your internet connection and that the server is running, then choose View → Reload.</p><p>To work with the data on this PC instead, choose ${esc(PRODUCT_NAME)} → Use Local Server (on Windows, press Alt to show the menu).</p></main>`;
+	return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/** Save a new server target and restart the app on it (Phase 7). The child
+ *  server (local mode) dies through before-quit like any other quit. */
+function switchServerTarget(target) {
+	try {
+		writeServerTarget(app.getPath("userData"), target);
+	} catch (err) {
+		log(`server target save failed: ${err?.message ?? err}`);
+		dialog.showErrorBox("Couldn't save the server setting", String(err?.message ?? err));
+		return;
+	}
+	log(`server target → ${target.mode === "remote" ? target.url : "local"}; restarting`);
+	app.relaunch();
+	app.quit();
 }
 
 /* ── Zoom (owner round 7, 2026-10-05): ⌘±/⌘0 as an OWNED ladder ──────────
@@ -542,6 +583,11 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
+	if (!UPDATES_ENABLED) {
+		log("auto-update: off for this fork's builds (electron/update-policy.cjs)");
+		reportUpdateStatus("disabled");
+		return;
+	}
 	if (!app.isPackaged) {
 		log("auto-update: dev build — updater disabled");
 		reportUpdateStatus("disabled");
@@ -644,6 +690,20 @@ function installMenu() {
 				// Manual checks report their result in Settings → General.
 				{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() },
 				{ type: "separator" },
+				// Phase 7: which server this window uses. Each switch restarts.
+				...(process.env.LH_DEV_URL ? [] : [
+					{ label: serverTarget.mode === "remote" ? `Server: ${new URL(serverTarget.url).host}` : "Server: this PC", enabled: false },
+					{
+						label: "Connect to Server…",
+						click: () => openConnectDialog({
+							BrowserWindow, ipcMain, parent: BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+							current: serverTarget.mode === "remote" ? serverTarget.url : "",
+							onConnect: (origin) => switchServerTarget({ mode: "remote", url: origin }),
+						}),
+					},
+					{ label: "Use Local Server", enabled: serverTarget.mode === "remote", click: () => switchServerTarget({ mode: "local" }) },
+					{ type: "separator" },
+				]),
 				{ role: "hide" },
 				{ role: "hideOthers" },
 				{ type: "separator" },
@@ -654,7 +714,18 @@ function installMenu() {
 		{
 			label: "View",
 			submenu: [
-				{ role: "reload" },
+				{
+					// Same as the reload role, except on the "Can't reach your
+					// server" page (a data: URL): reloading that would only redraw
+					// the error, so Reload retries the server instead.
+					label: "Reload",
+					accelerator: "CmdOrCtrl+R",
+					click: (_item, win) => {
+						if (!win) return;
+						if (serverTarget.mode === "remote" && win.webContents.getURL().startsWith("data:")) void win.loadURL(serverTarget.url);
+						else win.webContents.reload();
+					},
+				},
 				{ role: "toggleDevTools" },
 				{ type: "separator" },
 				// OWNED zoom (see applyZoom): the roles change zoomLevel
@@ -713,8 +784,18 @@ async function main() {
 	// spawn, no packaging, full HMR. The rest of this shell still applies
 	// (guards, menu, single instance).
 	const devUrl = process.env.LH_DEV_URL;
-	const url = devUrl ?? `http://127.0.0.1:${await freePort()}`;
-	if (!devUrl) {
+	// The dev shell always follows LH_DEV_URL; only real launches read the
+	// saved server target.
+	if (!devUrl) serverTarget = readServerTarget(app.getPath("userData"));
+	const remote = !devUrl && serverTarget.mode === "remote";
+	const url = devUrl ?? (remote ? serverTarget.url : `http://127.0.0.1:${await freePort()}`);
+	if (remote) {
+		// Remote mode: no local server, no ChatGPT/subscription brokers, and
+		// NO per-launch desktop secret header — it belongs to the local
+		// server only and must never reach another host. You log in on the
+		// server's own page; its session cookie persists in this app.
+		log(`remote server: ${url}`);
+	} else if (!devUrl) {
 		desktopAPISecret = randomBytes(32).toString("hex");
 		const ownedOrigin = new URL(url).origin;
 		// All URLs, not only /api: remove the header again on external redirects.
@@ -791,13 +872,15 @@ async function main() {
 		await openWebSubscriptionBrowser(action, new URL(url).origin, { openExternal: (target) => shell.openExternal(target) });
 	});
 
-	ipcMain.handle("lh:attachment:pick", (event, mode) => pickAttachmentPath(event, mode, {
+	ipcMain.handle("lh:attachment:pick", (event, mode) => remote ? null : pickAttachmentPath(event, mode, {
 		BrowserWindow, dialog, trustedAppWindows, origin: new URL(url).origin,
 	}));
 
 	// Only the trusted app window can open this fixed directory. The
 	// renderer supplies no path (and this channel cannot open a file).
 	ipcMain.handle("lh:plugins:open-folder", async (event) => {
+		// A remote page never opens folders on this PC (Phase 7).
+		if (remote) throw new Error("The plugins folder lives on your server in remote mode.");
 		if (!trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) || !trustedSender(event, new URL(url).origin, BrowserWindow)) throw new Error("Untrusted desktop request.");
 		const folder = path.join(dataDir, "plugins");
 		if (!(await fs.promises.lstat(folder)).isDirectory() || await shell.openPath(folder)) throw new Error("Could not open the plugins folder.");

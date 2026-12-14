@@ -31,9 +31,17 @@
  *   (theme wave, 2026-11-04): main sets nativeTheme.themeSource and
  *   repaints the native window background / control overlay to match.
  *
+ *   REMOTE MODE (Phase 7, --lh-remote): the window shows your own cloud
+ *   server, so the page gets NO local-only powers — no file paths, folder
+ *   picker, plugins folder, or ChatGPT/subscription sign-in brokers.
+ *   Attachments then use upload, as in a browser, and nothing on this PC is
+ *   reachable from a remote page.
+ *
  * Channel names are mirrored in Electron main handlers — keep them in sync.
  */
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+const remote = Boolean(process.argv?.includes("--lh-remote"));
 
 let openSettingsListener = null;
 let pendingOpenSettings = null;
@@ -46,11 +54,14 @@ contextBridge.exposeInMainWorld("lh", {
 	platform: process.platform,
 	takeStartupMessage: () => ipcRenderer.invoke("lh:startup-message:take"),
 	dismissStartupMessage: (id) => ipcRenderer.invoke("lh:startup-message:dismiss", id),
-	// Resolve only a renderer-supplied, OS-backed File. No filesystem API,
-	// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
-	getPathForFile: (file) => webUtils.getPathForFile(file),
-	chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
-	openPluginsFolder: () => ipcRenderer.invoke("lh:plugins:open-folder"),
+	// Local server only (absent in remote mode — see the header).
+	...(remote ? {} : {
+		// Resolve only a renderer-supplied, OS-backed File. No filesystem API,
+		// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
+		getPathForFile: (file) => webUtils.getPathForFile(file),
+		chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
+		openPluginsFolder: () => ipcRenderer.invoke("lh:plugins:open-folder"),
+	}),
 	// Host-owned preferences only. Main checks the exact sender and key/codec.
 	uiPreferences: {
 		// One cached snapshot per renderer document, before any layout action.
@@ -65,35 +76,38 @@ contextBridge.exposeInMainWorld("lh", {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),
 	} : {}),
-	chatgpt: {
-		status: () => ipcRenderer.invoke("lh:chatgpt:control", { op: "status" }),
-		login: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "login", id }),
-		cancel: () => ipcRenderer.invoke("lh:chatgpt:control", { op: "cancel" }),
-		select: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "select", id }),
-		disconnect: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "disconnect", id }),
-		logout: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "logout", id }),
-		consent: (enabled) => ipcRenderer.invoke("lh:chatgpt:control", { op: "consent", enabled }),
-		onChange: (cb) => {
-			const listener = (_event, notifyCatalogReaders) => cb(notifyCatalogReaders);
-			ipcRenderer.on("lh:chatgpt:changed", listener);
-			return () => ipcRenderer.removeListener("lh:chatgpt:changed", listener);
+	// The sign-in brokers live beside the local server only.
+	...(remote ? {} : {
+		chatgpt: {
+			status: () => ipcRenderer.invoke("lh:chatgpt:control", { op: "status" }),
+			login: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "login", id }),
+			cancel: () => ipcRenderer.invoke("lh:chatgpt:control", { op: "cancel" }),
+			select: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "select", id }),
+			disconnect: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "disconnect", id }),
+			logout: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "logout", id }),
+			consent: (enabled) => ipcRenderer.invoke("lh:chatgpt:control", { op: "consent", enabled }),
+			onChange: (cb) => {
+				const listener = (_event, notifyCatalogReaders) => cb(notifyCatalogReaders);
+				ipcRenderer.on("lh:chatgpt:changed", listener);
+				return () => ipcRenderer.removeListener("lh:chatgpt:changed", listener);
+			},
 		},
-	},
-	subscriptions: {
-		status: () => ipcRenderer.invoke("lh:subscriptions:control", { op: "status" }),
-		login: (providerId, enabled) => ipcRenderer.invoke("lh:subscriptions:control", { op: "login", providerId, enabled }),
-		cancel: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "cancel", providerId }),
-		respond: (providerId, attemptId, promptId, value) => ipcRenderer.invoke("lh:subscriptions:control", { op: "respond", providerId, attemptId, promptId, value }),
-		open: (providerId, attemptId, actionId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "open", providerId, attemptId, actionId }),
-		retry: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "retry", providerId }),
-		disconnect: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "disconnect", providerId }),
-		consent: (providerId, enabled) => ipcRenderer.invoke("lh:subscriptions:control", { op: "consent", providerId, enabled }),
-		onChange: (cb) => {
-			const listener = () => cb();
-			ipcRenderer.on("lh:subscriptions:changed", listener);
-			return () => ipcRenderer.removeListener("lh:subscriptions:changed", listener);
+		subscriptions: {
+			status: () => ipcRenderer.invoke("lh:subscriptions:control", { op: "status" }),
+			login: (providerId, enabled) => ipcRenderer.invoke("lh:subscriptions:control", { op: "login", providerId, enabled }),
+			cancel: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "cancel", providerId }),
+			respond: (providerId, attemptId, promptId, value) => ipcRenderer.invoke("lh:subscriptions:control", { op: "respond", providerId, attemptId, promptId, value }),
+			open: (providerId, attemptId, actionId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "open", providerId, attemptId, actionId }),
+			retry: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "retry", providerId }),
+			disconnect: (providerId) => ipcRenderer.invoke("lh:subscriptions:control", { op: "disconnect", providerId }),
+			consent: (providerId, enabled) => ipcRenderer.invoke("lh:subscriptions:control", { op: "consent", providerId, enabled }),
+			onChange: (cb) => {
+				const listener = () => cb();
+				ipcRenderer.on("lh:subscriptions:changed", listener);
+				return () => ipcRenderer.removeListener("lh:subscriptions:changed", listener);
+			},
 		},
-	},
+	}),
 	expandWindow: (minimumCssWidth) => minimumCssWidth === undefined ? ipcRenderer.send("lh:expand-window") : ipcRenderer.send("lh:expand-window", minimumCssWidth),
 	setAppearance: (a) => ipcRenderer.send("lh:appearance", a),
 	onZoom: (cb) => {

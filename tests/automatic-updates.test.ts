@@ -93,6 +93,9 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 			// The actual dev readiness helper is tested separately; keep this
 			// updater shell fixture entirely offline and already ready.
 			if (id === "./dev-server-readiness.cjs") return { waitForDevServer: async () => {} };
+			// The fork ships with updates off (electron/update-policy.cjs); these
+			// tests cover the updater itself, so they run with the policy on.
+			if (id === "./update-policy.cjs") return { UPDATES_ENABLED: true };
 			if (id === "electron-updater") {
 				if (updaterMissing) throw new Error("missing updater");
 				return { autoUpdater: updater };

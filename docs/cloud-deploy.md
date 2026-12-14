@@ -151,6 +151,72 @@ Open the server's URL in **Safari**, tap **Share → Add to Home Screen**, and k
 separate from Safari, so sign in once more inside it (it then stays signed in for 90 days).
 Nothing is stored for offline use: it needs a connection to the server.
 
+## Use the desktop app with the server
+
+The desktop app from this fork can show your cloud server instead of its own local data, so
+your PC and your iPhone see the same sessions. The original author's downloads cannot do
+this; build the app from this repository once on each computer.
+
+### Build it
+
+You need Node.js 26 (the version the release builds use) and Git. In a checkout of this repository:
+
+```bash
+npm ci
+```
+
+```bash
+npm run plugins:setup
+```
+
+```bash
+npm run build
+```
+
+```bash
+node scripts/build-server.mjs
+```
+
+Then, on **Windows**:
+
+```bash
+npx electron-builder --win --x64 --publish never
+```
+
+It writes `dist\LearnHarness-<version>-x64-setup.exe`. Run it. The installer is not signed,
+so Windows SmartScreen may warn: choose **More info → Run anyway**.
+
+On a **Mac** with Apple silicon (for an Intel Mac use `--x64` instead of `--arm64`):
+
+```bash
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --publish never -c.mac.notarize=false
+```
+
+It writes a `.dmg` in `dist/`. Open it and drag LearnHarness to Applications. The app is
+not signed; if macOS refuses to open it, Control-click it in Applications and choose
+**Open**.
+
+Installing over the original app keeps your local data: both use the same data folder.
+
+This build **never updates itself**. The original app updates from its author's releases,
+which would replace your version. To update, pull this repository and build again.
+
+### Connect it
+
+1. Open the app menu: **LearnHarness** at the top left of the window. On Windows, press
+   **Alt** if the menu bar is hidden.
+2. Choose **Connect to Server…**, type your server's address (for example
+   `learn.example.com`; `https://` is added for you), and choose **Connect and Restart**.
+3. The app restarts on the server's sign-in page. Sign in once; it stays signed in.
+
+The menu shows which server is in use. **Use Local Server** switches back to the data on this
+PC; nothing in either place is deleted or merged by switching.
+
+When connected to the server, the app behaves like the server in a browser, with the same
+limits as described under "What is different in cloud mode": attachments are uploaded, and
+the app opens no files or folders on your PC for the server. If the server can't be reached,
+the window says so; choose **View → Reload** to try again.
+
 ## Move your desktop data to the server
 
 Do this once, on a fresh server, before you start any session there (restore refuses to

@@ -185,6 +185,22 @@ landscape phone gets the desktop layout — owner decision pending.
   updates keep working.
 - Local mode is unchanged.
 
+**Status (built):** done as planned, with these owner decisions and details:
+
+- **Updates are off** in this fork's builds (`electron/update-policy.cjs`): the update feed
+  is the original author's releases, which would replace the fork. Update by rebuilding.
+- The address must be `https://` (typed without a scheme, https is assumed); plain `http://`
+  is accepted only for this PC (`localhost`, `127.0.0.1`). Only the origin is saved, in
+  `<user data>/server.json` (mode 600). Switching restarts the app.
+- If the server can't be reached, the window shows a "Can't reach your server" page; View →
+  Reload retries the server.
+- Verified by driving the real app (Playwright + Electron): remote sign-in and use, no
+  local-only bridge keys in remote mode, menu items, the dialog's validation and Escape, the
+  unreachable page and Reload recovery; and a packaged Linux build in local mode (own server,
+  every local power present) saving a target from the dialog.
+- Windows/macOS installers are not built or tested here; the steps are in
+  `docs/cloud-deploy.md` → "Use the desktop app with the server".
+
 ## Out of scope / known limits
 
 - ChatGPT / Copilot **subscription logins** and **Antigravity** are not made to work in cloud
