@@ -326,7 +326,7 @@ const KIND_ICON: Record<JobKind, typeof SearchIcon> = {
 /** Abort states per blob id: pending (fired) / failed (backend absent). */
 type AbortState = "pending" | "failed";
 
-export function ActivitySection({ feed: feedProp }: { feed?: ActivityFeed }) {
+export function ActivitySection({ feed: feedProp, phone = false }: { feed?: ActivityFeed; /** Phone Activity tab: full-height list, no sidebar chrome. */ phone?: boolean }) {
 	const ctx = useContext(ActivityContext);
 	const feed = feedProp ?? ctx.feed;
 	const refresh = ctx.refresh;
@@ -382,8 +382,8 @@ export function ActivitySection({ feed: feedProp }: { feed?: ActivityFeed }) {
 	// rows match the session rows' hover. Empty means empty: the header sits
 	// alone (the cost span is population, not decoration).
 	return (
-		<section data-testid="activity-section" className="border-t border-border px-3 pb-3 pt-2">
-			<div className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground/70">
+		<section data-testid="activity-section" className={phone ? "flex min-h-0 flex-1 flex-col px-4 pb-4" : "border-t border-border px-3 pb-3 pt-2"}>
+			<div className={phone ? (blobs.length > 0 ? "mb-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" : "hidden") : "mb-1 flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground/70"}>
 				<ActivityIcon className="size-3" />
 				Background agents
 				{blobs.length > 0 && (
@@ -393,7 +393,7 @@ export function ActivitySection({ feed: feedProp }: { feed?: ActivityFeed }) {
 				)}
 			</div>
 			{blobs.length > 0 && (
-				<div className="flex max-h-[40dvh] flex-col gap-1 overflow-y-auto">
+				<div className={phone ? "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto text-[15px]" : "flex max-h-[40dvh] flex-col gap-1 overflow-y-auto"}>
 					{blobs.map((blob) => (
 						<ActivityBlobRow
 							key={blob.id}

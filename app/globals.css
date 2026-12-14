@@ -1021,3 +1021,78 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 [data-app-frame] [data-page-frame] {
 	height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
+
+/* ── Phone layout (Phase 6) ──────────────────────────────────────────────
+   Below 48rem — the same query as usePhone() (components/phone/use-phone.ts)
+   and Tailwind's max-md. Nothing here applies at desktop widths. */
+@media (width < 48rem) {
+	html { -webkit-text-size-adjust: 100%; }
+	body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+	/* The tabbed home keeps its pages clear of the bottom tab bar. */
+	[data-app-frame][data-phone-tabs] {
+		padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+	}
+	[data-app-frame][data-phone-tabs] [data-page-frame] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - 50px - env(safe-area-inset-bottom, 0px));
+	}
+	.lh-phone-tab-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+	/* iOS zooms into any focused field under 16px: keep every field at 16. */
+	input, textarea, select, [contenteditable="true"], .lh-input { font-size: 16px; }
+	/* Dictation shows in the row above the composer only while recording;
+	   the idle mic lives in the composer row (components/phone/mic-button.tsx). */
+	.lh-phone-dictation:not(:has([data-testid="dictation-bar"])) { display: none; }
+	/* Tables keep readable columns and scroll sideways inside their own
+	   wrapper (md-blocks.tsx) instead of crushing every cell. */
+	[data-streamdown="table"] :is(td, th) { min-width: 8.5rem; }
+	[data-streamdown="table"] :is(td, th):first-child { min-width: 6rem; }
+	[data-streamdown="table"] [data-streamdown="inline-code"] { overflow-wrap: normal; word-break: normal; }
+	/* Every dialog becomes an iOS bottom sheet: full width, rounded top,
+	   clear of the home indicator, sliding up from the bottom edge. */
+	[data-host-backdrop] { align-items: flex-end; justify-content: center; padding: 0; }
+	[data-host-frame] {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+		border-radius: 22px 22px 0 0;
+		border-width: 1px 0 0 0;
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		animation: lh-sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+	}
+	[data-host-frame][data-phone-full] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+	}
+	/* The graph's top chrome spans the screen (no sidebar toggle on the
+	   phone home): the row stretches and the search takes the free width. */
+	[data-graph-right-chrome].lh-wco-floating {
+		left: 0.75rem;
+		right: calc(0.75rem + var(--lh-panel-reveal-offset, 0px));
+		max-width: none;
+	}
+	[data-graph-right-chrome] > div:first-child {
+		align-self: stretch;
+	}
+	/* Full-screen views inside the session area (media viewer, plan popup):
+	   a solid surface — the blurred transcript behind reads as noise on a
+	   small screen — and a 44px close target. */
+	[data-page-surface-frame] {
+		background: var(--background);
+		backdrop-filter: none;
+	}
+	[data-page-surface-corner-close] {
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 9999px;
+	}
+	[data-page-surface-corner-close] svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+}
+@keyframes lh-sheet-up {
+	from { transform: translateY(100%); }
+	to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-host-frame] { animation: none; }
+}

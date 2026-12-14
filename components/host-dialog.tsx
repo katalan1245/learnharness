@@ -133,9 +133,11 @@ function OpenHostDialog({
 		// transform/clip freely without changing fixed viewport menu geometry.
 		role: undefined,
 		"aria-modal": undefined,
-	}, children);
+		// Phone layout (Phase 6): globals.css turns every dialog into a bottom sheet.
+		"data-host-frame": "",
+	} as FrameProps, children);
 	const gestureKeys = Object.keys(backdropGesture) as (keyof typeof backdropGesture)[];
-	const composedBackdrop = { ...backdropProps };
+	const composedBackdrop = { ...backdropProps, "data-host-backdrop": "" };
 	for (const key of gestureKeys) {
 		const caller = backdropProps[key];
 		const shared = backdropGesture[key];

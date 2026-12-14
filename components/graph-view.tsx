@@ -87,6 +87,8 @@ import { DeleteNodeDialog } from "@/components/delete-node-dialog.tsx";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Hint } from "@/components/ui/hint";
+import { usePhone } from "@/components/phone/use-phone";
+import { PhoneSheet } from "@/components/phone/sheet";
 import {
 	ARROW_LENGTH_LADDER,
 	CHARGE_RANGE,
@@ -457,7 +459,7 @@ function GraphSettingsControl({
 				type="button"
 				aria-expanded={open}
 				onClick={() => setOpen((o) => !o)}
-				className={`flex size-9 items-center justify-center rounded-xl border bg-card/85 shadow-lg backdrop-blur transition-colors hover:bg-accent ${
+				className={`flex size-9 items-center justify-center rounded-xl border bg-card/85 shadow-lg backdrop-blur transition-colors hover:bg-accent max-md:size-11 ${
 					open ? "text-foreground" : "text-muted-foreground hover:text-foreground"
 				}`}
 			>
@@ -825,7 +827,7 @@ export function GraphChromeRow({
 	return (
 		<>
 			{!isEmpty && (
-				<div className="graph-chrome-fade-in w-56 min-w-0 shrink rounded-xl border bg-card/85 px-1 py-[3px] shadow-lg backdrop-blur">
+				<div className="graph-chrome-fade-in w-56 min-w-0 shrink rounded-xl max-md:w-auto max-md:flex-1 border bg-card/85 px-1 py-[3px] shadow-lg backdrop-blur">
 					<Hint
 						// ⌘F focuses node search (surface-scoped registry action).
 						label="Search nodes"
@@ -841,7 +843,7 @@ export function GraphChromeRow({
 							placeholder="Search nodes…"
 							aria-label="Search nodes"
 							spellCheck={false}
-							className="h-7 w-full rounded-lg border bg-background pl-8 text-xs outline-none placeholder:text-muted-foreground focus:border-ring"
+							className="h-7 w-full rounded-lg border bg-background pl-8 text-xs outline-none placeholder:text-muted-foreground focus:border-ring max-md:h-9"
 						/>
 					</div>
 					</Hint>
@@ -858,10 +860,11 @@ export function GraphChromeRow({
 							type="button"
 							onClick={onOpenChains}
 							data-testid="open-chain-table"
-							className="flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+							aria-label="Chains"
+							className="flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent max-md:h-9 max-md:px-2.5"
 						>
-							<ListTreeIcon className="size-3" />
-							Chains
+							<ListTreeIcon className="size-3 max-md:size-4" />
+							<span className="max-md:hidden">Chains</span>
 						</button>
 					</Hint>
 				</div>
@@ -980,6 +983,7 @@ export function GraphView({
 	const [snapshot, setSnapshot] = useState<GraphSnapshot | null>(null);
 	// Until the first successful /api/graph answer, the graph is unknown, not empty.
 	const [loadFailed, setLoadFailed] = useState(false);
+	const phone = usePhone();
 	const [selected, setSelected] = useState<Selection | null>(null);
 	// The latest snapshot for the renderer's click callbacks (they are
 	// constructed once, so they read through this ref, never a closure).
@@ -1518,6 +1522,45 @@ export function GraphView({
 		folderFilterSlot,
 	) : null;
 
+	// The node detail card's content: a floating card on desktop, a sheet on phone.
+	const nodeCardBody = selected && (
+		<>
+			<NodeCardText name={selected.node.name} statement={selected.node.statement} />
+			{selected.sourceIds.length > 0 ? (
+				<div className="mt-3 flex flex-col gap-1">
+					<div className="text-xs text-muted-foreground">Sessions</div>
+					{selected.sourceIds.map((sourceId) => {
+						// An imported-notes file: a STATIC entry — the path,
+						// plain text, never a link (no session to open).
+						if (snapshot?.fileSources?.[sourceId] !== undefined) {
+							return (
+								<div key={sourceId} className="flex items-center gap-1.5">
+									<FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
+									<span className="min-w-0 flex-1 truncate px-2 py-1.5 text-sm text-muted-foreground">
+										{snapshot.fileSources[sourceId]}
+									</span>
+								</div>
+							);
+						}
+						// A real session: deep-linkable provenance.
+						return (
+							<div key={sourceId} className="flex items-center gap-1.5">
+								<Link
+									href={propositionSessionHref(selected.node, sourceId)}
+									scroll={false}
+									className="min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
+								>
+									{snapshot?.sessions[sourceId] ?? sourceId}
+								</Link>
+							</div>
+						);
+					})}
+				</div>
+			) : (
+				<div className="mt-3 text-xs text-muted-foreground">No sessions recorded.</div>
+			)}
+		</>
+	);
 	return (
 		<div className="relative h-full w-full">
 			{loading ? (
@@ -1666,7 +1709,7 @@ export function GraphView({
 			))}
 			</div>
 
-			{selected && !isEmpty && (
+			{selected && !isEmpty && !phone && (
 				<div
 					ref={cardRef}
 					// Positioned imperatively in the layout effect above; hidden
@@ -1677,42 +1720,13 @@ export function GraphView({
 					// over home.tsx's drag surface (2026-09-17).
 					className="lh-no-drag absolute z-10 w-80 max-w-[calc(100%-1rem)] rounded-xl border bg-card p-4 text-left shadow-lg"
 				>
-					<NodeCardText name={selected.node.name} statement={selected.node.statement} />
-					{selected.sourceIds.length > 0 ? (
-						<div className="mt-3 flex flex-col gap-1">
-							<div className="text-xs text-muted-foreground">Sessions</div>
-							{selected.sourceIds.map((sourceId) => {
-								// An imported-notes file: a STATIC entry — the path,
-								// plain text, never a link (no session to open).
-								if (snapshot?.fileSources?.[sourceId] !== undefined) {
-									return (
-										<div key={sourceId} className="flex items-center gap-1.5">
-											<FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
-											<span className="min-w-0 flex-1 truncate px-2 py-1.5 text-sm text-muted-foreground">
-												{snapshot.fileSources[sourceId]}
-											</span>
-										</div>
-									);
-								}
-								// A real session: deep-linkable provenance.
-								return (
-									<div key={sourceId} className="flex items-center gap-1.5">
-										<Link
-											href={propositionSessionHref(selected.node, sourceId)}
-											scroll={false}
-											className="min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
-										>
-											{snapshot?.sessions[sourceId] ?? sourceId}
-										</Link>
-									</div>
-								);
-							})}
-						</div>
-					) : (
-						<div className="mt-3 text-xs text-muted-foreground">No sessions recorded.</div>
-					)}
+					{nodeCardBody}
 				</div>
 			)}
+			{/* Phone (Phase 6): the node card is a bottom sheet. */}
+			<PhoneSheet open={phone && selected !== null && !isEmpty} onClose={() => setSelected(null)} testid="graph-node-sheet">
+				<div className="min-h-0 overflow-y-auto px-5 pt-3 pb-4 [--lh-prose-size:var(--text-base)]">{nodeCardBody}</div>
+			</PhoneSheet>
 			{/* The chain table overlay (chains-overlay plan, 2026-09-29):
 			    ABSOLUTE INSIDE the graph area (the session-overlay idiom —
 			    never a body portal) so the app chrome stays sharp and

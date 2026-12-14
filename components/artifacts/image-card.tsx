@@ -6,6 +6,7 @@ import { downloadFile } from "@/components/artifacts/download";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
 import type { ArtifactPartProps, ImageSnapshot, ShowImageDetails } from "@/src/core";
 import { useImageSnapshot } from "./use-image-snapshot";
+import { usePhone } from "@/components/phone/use-phone";
 
 /**
  * The show_image card (issue #363): one of the learner's own images, as
@@ -68,6 +69,7 @@ function StoredImageCard({ details }: { details: ShowImageDetails }) {
 /** Resolved presentation shared by inline display, download and fullscreen. */
 export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowImageDetails, "path" | "caption"> }) {
 	const overlay = useSessionMermaid();
+	const phone = usePhone();
 	const save = () => {
 		const bytes = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
 		downloadFile(imageDownloadName(image), bytes, image.mimeType);
@@ -77,7 +79,11 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 		   proportionally, never enlarge it. The wrapper hugs its displayed width;
 		   w-0 + min-w-full keeps the caption from widening the card. */
 		<figure className="my-4 mx-auto w-fit max-w-full" data-testid="image-card">
-			<div className="w-fit max-w-full overflow-hidden rounded-lg">
+			<div
+				className="w-fit max-w-full overflow-hidden rounded-lg"
+				// Phone: tapping the image opens the pinch-zoom viewer.
+				onClick={phone && overlay ? () => overlay.openFigure(imageSvgDocument(image), false) : undefined}
+			>
 				{/* An in-memory image from the record; no Next image optimization. */}
 				{/* eslint-disable-next-line @next/next/no-img-element */}
 				<img
@@ -105,7 +111,7 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 						title="Download image"
 						onClick={save}
 						data-testid="image-download"
-						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:p-2.5"
 					>
 						<DownloadIcon className="size-3.5" />
 					</button>
@@ -116,7 +122,7 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 							title="Open fullscreen"
 							onClick={() => overlay.openFigure(imageSvgDocument(image), false)}
 							data-testid="image-open"
-							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:p-2.5"
 						>
 							<MaximizeIcon className="size-3.5" />
 						</button>

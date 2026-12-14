@@ -41,6 +41,7 @@ import { MERMAID_FONT_SIZE, renderMermaid } from "@/components/mermaid-render";
 import { MermaidError } from "@/components/mermaid-error";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useChartFont, useSessionMermaid } from "@/components/session-overlay";
+import { usePhone } from "@/components/phone/use-phone";
 import { Hint } from "@/components/ui/hint";
 import { BUILTIN_MERMAID_LANGUAGE, PluginCodeBlock } from "@/components/plugin-renderers";
 
@@ -148,6 +149,7 @@ function MermaidInline({ chart }: { chart: string }) {
 	const holderRef = useRef<HTMLDivElement>(null);
 	const [attempt, setAttempt] = useState(0);
 	const overlay = useSessionMermaid();
+	const phone = usePhone();
 	const incomplete = useIsCodeFenceIncomplete();
 	const { fontFamily: chartFont, fontEpoch } = useChartFont(holderRef);
 	const rendered = useMemo(() => {
@@ -183,6 +185,8 @@ function MermaidInline({ chart }: { chart: string }) {
 				ref={holderRef}
 				className="mx-auto flex w-full justify-center"
 				style={capEm === null ? undefined : { maxWidth: `${capEm}em` }}
+				// Phone: tapping the diagram opens the pinch-zoom viewer.
+				onClick={phone && overlay && !displayOnly ? () => overlay.openMermaid(chart) : undefined}
 				dangerouslySetInnerHTML={{ __html: svg ?? "" }}
 			/>
 			{!displayOnly && <div className="absolute top-0 right-0 flex items-start gap-0.5">
@@ -198,7 +202,7 @@ function MermaidInline({ chart }: { chart: string }) {
 						type="button"
 						aria-label="Expand diagram"
 						data-testid="md-mermaid-expand"
-												className="flex size-6 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100"
+												className="flex size-6 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100 max-md:size-9 max-md:opacity-100"
 						onClick={(e) => {
 							blurAfterPointerClick(e);
 							overlay.openMermaid(chart);

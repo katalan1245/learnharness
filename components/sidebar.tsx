@@ -2,11 +2,17 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
 import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
+import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
+import { PhoneTabBar } from "@/components/phone/tab-bar";
+import { PhoneActivityScreen } from "@/components/phone/activity-screen";
+import { PhoneLongPressArea, PhoneSessionSwipe, usePhoneLongPress, PhoneMoveSheet } from "@/components/phone/session-actions";
+import { PhoneSheet, SheetRow } from "@/components/phone/sheet";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
@@ -132,6 +138,9 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	// mismatch); the stored value is applied after mount.
 	const [open, setOpen] = useState(false);
 	const [narrow, setNarrow] = useState(false);
+	// Phone layout (Phase 6): the sidebar never shows; Sessions is a tab.
+	const phone = usePhone();
+	const pathname = usePathname();
 	const [mounted, setMounted] = useState(false);
 
 	useEffect(() => {
@@ -206,9 +215,9 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	}, [toggle]);
 
 	return (
-		<SidebarContext.Provider value={{ open: open && !narrow, requestedOpen: open, toggle }}>
+		<SidebarContext.Provider value={{ open: open && !narrow && !phone, requestedOpen: open, toggle }}>
 			{/* transitions gated on mount: no slide-in flash on page load */}
-			<div data-app-frame="" className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+			<div data-app-frame="" data-phone-tabs={phone && pathname === "/" ? "" : undefined} className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
 		</SidebarContext.Provider>
 	);
 }
@@ -226,6 +235,11 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
  *  The icon fades with the slot and is clipped by it as it collapses —
  *  no popping in either direction. */
 export function SidebarToggle() {
+	// Phone layout: the top bar's leading control is the back arrow.
+	return usePhone() ? <PhoneBackButton /> : <DesktopSidebarToggle />;
+}
+
+function DesktopSidebarToggle() {
 	const { open, toggle } = useSidebar();
 	return (
 		<span
@@ -312,7 +326,12 @@ function sessionMeta(chat: ChatListItem): string {
  * state-aware meta. Exported for render tests — pure function of the
  * list item.
  */
-export function SessionRow({
+export function SessionRow(props: Parameters<typeof SessionRowView>[0]) {
+	const longPress = usePhoneLongPress(props.phone ? props.onLongPress : undefined);
+	return <SessionRowView {...props} longPress={longPress} />;
+}
+
+function SessionRowView({
 	chat,
 	active,
 	onOpen,
@@ -320,8 +339,15 @@ export function SessionRow({
 	onContextMenu,
 	depth = 0,
 	compact = false,
+	phone = false,
+	onLongPress: _onLongPress,
+	longPress,
 }: {
 	chat: ChatListItem;
+	/** Phone layout: taller rows, larger type, long-press opens the menu. */
+	phone?: boolean;
+	onLongPress?: (anchor: HTMLElement) => void;
+	longPress?: ReturnType<typeof usePhoneLongPress>;
 	compact?: boolean;
 	active: boolean;
 	onOpen: () => void;
@@ -336,13 +362,14 @@ export function SessionRow({
 	return (
 		<button
 			type="button"
-			onClick={onOpen}
+			onClick={(e) => { if (longPress?.consumeClick()) { e.preventDefault(); return; } onOpen(); }}
 			onContextMenu={onContextMenu}
+			{...longPress?.handlers}
 			data-testid={kbdSelected ? "session-row-kbd" : "session-row"}
 			data-session-id={chat.id}
 			className={cn(
 				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent",
-				compact ? SIDEBAR_COMPACT_ROW : "py-2",
+				phone ? "min-h-15 gap-3 py-2.5 pr-4 active:bg-accent [-webkit-touch-callout:none] select-none" : compact ? SIDEBAR_COMPACT_ROW : "py-2",
 				active && "bg-accent",
 				kbdSelected && !active && "bg-accent/60 ring-1 ring-inset ring-border",
 			)}
@@ -350,8 +377,8 @@ export function SessionRow({
 		>
 			<SessionStatus busy={chat.busy || chat.compacting} />
 			<span className="min-w-0 flex-1">
-				<span className={cn("block truncate", sidebarNameFont(compact))}>{chat.title}</span>
-				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat)}</span>}
+				<span className={cn("block truncate", phone ? "font-sans text-[17px] leading-snug" : sidebarNameFont(compact))}>{chat.title}</span>
+				{(phone || !compact) && <span className={cn("block text-muted-foreground", phone ? "mt-0.5 font-sans text-[13px]" : "text-xs")}>{sessionMeta(chat)}</span>}
 			</span>
 			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
 			    was left of the name; right-aligned keeps the titles flush with
@@ -423,10 +450,12 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
-function SessionsSidebar() {
+function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
-	const { open, toggle } = useSidebar();
+	const { open: sidebarOpen, toggle } = useSidebar();
+	// Phone layout (Phase 6): this list IS the Sessions tab — always open.
+	const open = phone || sidebarOpen;
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -607,17 +636,22 @@ function SessionsSidebar() {
 
 	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
 		e.preventDefault(); // suppress the native menu
-		ctxAnchorRef.current = e.currentTarget;
+		openContextAt(e.currentTarget, chat);
+	};
+	const openContextAt = (anchor: HTMLElement, chat: ChatListItem) => {
+		ctxAnchorRef.current = anchor;
 		setCtxFolderId(null);
 		setCtxChatId(chat.id);
 	};
+	// Phone: touch has no drag-and-drop, so folders are picked in a sheet.
+	const [movingChatId, setMovingChatId] = useState<string | null>(null);
 
 	// The menu contract (agent-section's): any pointerdown outside the menu
 	// or its row closes it; Esc is CLAIMED so it never also aborts a turn
 	// or folds the sidebar. Right-clicking another row re-anchors: its
 	// pointerdown closes this menu, its contextmenu opens the next.
 	useEffect(() => {
-		if (ctxChatId === null) return;
+		if (ctxChatId === null || phone) return; // phone: the sheet owns dismissal
 		const onPointerDown = (e: PointerEvent) => {
 			if (!interactions.isElementEligible(document.querySelector<HTMLElement>('[data-testid="session-context-menu"]'))) return;
 			const target = e.target as Node;
@@ -627,7 +661,7 @@ function SessionsSidebar() {
 		};
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [ctxChatId, interactions]);
+	}, [ctxChatId, interactions, phone]);
 
 	// Inline rename (owner ruling, wave 6): the row swaps to a text input;
 	// commit rides the SAME plumbing as the header rename — PUT the title,
@@ -702,12 +736,15 @@ function SessionsSidebar() {
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
 	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
 		e.preventDefault();
-		folderAnchorRef.current = e.currentTarget;
+		openFolderContextAt(e.currentTarget, id);
+	};
+	const openFolderContextAt = (anchor: HTMLElement, id: string) => {
+		folderAnchorRef.current = anchor;
 		setCtxChatId(null);
 		setCtxFolderId(id);
 	};
 	useEffect(() => {
-		if (ctxFolderId === null) return;
+		if (ctxFolderId === null || phone) return; // phone: the sheet owns dismissal
 		const onPointerDown = (e: PointerEvent) => {
 			if (!interactions.isElementEligible(document.querySelector<HTMLElement>('[data-testid="folder-context-menu"]'))) return;
 			const target = e.target as Node;
@@ -717,7 +754,7 @@ function SessionsSidebar() {
 		};
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [ctxFolderId, interactions]);
+	}, [ctxFolderId, interactions, phone]);
 	// A folder deletion's success: the session Delete's, for every session
 	// that went (list patch, home if the open one died, graph refetch).
 	const onFolderDeleted = useCallback(({ deletedChatIds, graphRevision }: { deletedChatIds: string[]; graphRevision: number }) => {
@@ -775,6 +812,22 @@ function SessionsSidebar() {
 							onCancel={() => setRenamingId(null)}
 						/>
 					) : (
+						phone ? (
+							<PhoneSessionSwipe
+								onMove={organization ? () => setMovingChatId(c.id) : undefined}
+								onDelete={() => setDeleting(c)}
+							>
+								<SessionRow
+									chat={c}
+									depth={depth}
+									phone
+									active={false}
+									onOpen={() => router.push(`/chat/${c.id}`)}
+									onContextMenu={(e) => openContext(e, c)}
+									onLongPress={(anchor) => openContextAt(anchor, c)}
+								/>
+							</PhoneSessionSwipe>
+						) : (
 						<SessionRow
 							chat={c}
 							depth={depth}
@@ -787,6 +840,7 @@ function SessionsSidebar() {
 							}}
 							onContextMenu={(e) => openContext(e, c)}
 						/>
+						)
 					)}
 				</SourceDragRow>
 			);
@@ -805,6 +859,7 @@ function SessionsSidebar() {
 					<div aria-hidden="true" data-testid={`sidebar-folder-thread-${folder.id}`} className="pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50"
 						style={{ left: sidebarRail(depth) }} />
 				)}
+				<PhoneLongPressArea enabled={phone} onLongPress={(anchor) => openFolderContextAt(anchor, folder.id)}>
 				<SidebarFolderRow
 					folder={folder}
 					depth={depth}
@@ -818,6 +873,7 @@ function SessionsSidebar() {
 					onRename={(name) => changeFolders({ action: "rename-folder", id: folder.id, name })}
 					onRenameDone={() => setRenamingFolderId(null)}
 				/>
+				</PhoneLongPressArea>
 				{folderOpen && creatingHere && (
 					<NewFolderRow depth={depth + 1} compact={compactSessionList} onDone={() => setCreatingFolder(null)}
 						onCreate={(name) => changeFolders({ action: "create-folder", name, parentId: folder.id })} />
@@ -830,10 +886,24 @@ function SessionsSidebar() {
 
 	return (
 		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			className={cn(phone ? "flex h-full min-w-0 flex-1 flex-col" : "sidebar-motion shrink-0 overflow-hidden duration-200 max-md:hidden", !phone && (open ? "w-72" : "w-0"))}
 			aria-hidden={!open}
+			data-testid={phone ? "phone-sessions" : undefined}
 		>
-			<div className="flex h-full w-72 flex-col border-r bg-background">
+			<div className={cn("flex h-full flex-col bg-background", phone ? "w-full" : "w-72 border-r")}>
+				{phone && (
+					<div className="flex items-end justify-between px-5 pt-3 pb-2">
+						<h1 className="font-title text-[32px] leading-tight tracking-tight">Sessions</h1>
+						{organization && (
+							<button type="button" aria-label="Add folder" data-testid="sidebar-add-folder"
+								onClick={() => setCreatingFolder({ parentId: null })}
+								className="mb-1 flex size-10 items-center justify-center rounded-full text-muted-foreground active:bg-accent">
+								<FolderPlusIcon className="size-5" />
+							</button>
+						)}
+					</div>
+				)}
+				{!phone && (<>
 				{/* LH wordmark — the owner's header; close toggle sits at the edge.
 				    Merged chrome (2026-09-17): in Electron this band is the
 				    window's drag surface and starts after the traffic lights
@@ -875,8 +945,10 @@ function SessionsSidebar() {
 					</Hint>
 				</div>
 
+				</>)}
 				{/* Core doors always lead explicit plugin sidebar placements. */}
 				<PluginSidebarActions>
+					{!phone && <>
 					<button
 						type="button"
 						data-testid="new-session"
@@ -899,10 +971,11 @@ function SessionsSidebar() {
 						<span className="min-w-0 truncate">Practice</span>
 						<span className="sr-only">create a new practice session</span>
 					</button>
+					</>}
 				</PluginSidebarActions>
 
-				<div className="mx-3 mb-2 flex items-center gap-2">
-					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
+				<div className={cn("flex items-center gap-2", phone ? "mx-4 mb-3" : "mx-3 mb-2")}>
+					{!phone && <span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>}
 					<Hint label="Search sessions" action="sessions-search" side="bottom">
 					<span className="relative flex-1">
 						<Input
@@ -957,12 +1030,14 @@ function SessionsSidebar() {
 							}}
 							placeholder="Search…"
 							aria-label="Search sessions"
-							className="h-6 rounded-sm border-border bg-background pl-6 text-xs placeholder:text-muted-foreground/60"
+							className={phone
+								? "h-10 rounded-xl border-transparent bg-accent/70 pl-9 font-sans text-[16px] placeholder:text-muted-foreground/70"
+								: "h-6 rounded-sm border-border bg-background pl-6 text-xs placeholder:text-muted-foreground/60"}
 						/>
-						<SearchIcon className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
+						<SearchIcon className={cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground/70", phone ? "left-3 size-4" : "left-1.5 size-3")} />
 					</span>
 					</Hint>
-					{organization && (
+					{organization && !phone && (
 						<Hint label="Add folder" side="bottom">
 							<button
 								type="button"
@@ -984,8 +1059,8 @@ function SessionsSidebar() {
 				    Practice / All — the real modes first, "All" as the escape
 				    hatch on the right, mirroring the create-buttons above.
 				    Persisted client-side. */}
-				<div data-testid="session-kind-filter-band" className="pb-2">
-				<div className="mx-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
+				<div data-testid="session-kind-filter-band" className={phone ? "pb-3" : "pb-2"}>
+				<div className={cn("flex items-center gap-0.5 border-border/60 bg-background p-0.5", phone ? "mx-4 rounded-xl border-0 bg-accent/50" : "mx-3 rounded-md border")} data-testid="session-kind-filter">
 					{(["teach", "practice", "all"] as const).map((f) => (
 						<button
 							key={f}
@@ -993,7 +1068,9 @@ function SessionsSidebar() {
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
+								"flex-1 transition-colors",
+								phone ? "rounded-[10px] py-1.5 font-sans text-[14px] font-medium" : "rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider",
+								phone && kindFilter === f && "shadow-sm",
 								kindFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
@@ -1047,12 +1124,12 @@ function SessionsSidebar() {
 					    populates and grows when processes run. The session list is
 					    flex-1, so this pins to the bottom. Sidebar closed = the
 					    learner opted out (no ambient signal, user decision). */}
-					<ActivitySection />
+					{!phone && <ActivitySection />}
 
 					{/* Settings entry (settings-app wave): same row language as
 					    New session — quiet, bottom-pinned, opens the centered
 					    dialog (also mod+, in the keyboard registry). */}
-					<div className="px-3 pb-3 pt-1">
+					{!phone && <div className="px-3 pb-3 pt-1">
 						<Hint label="Settings" action="open-settings" side="right">
 							<button
 								type="button"
@@ -1064,14 +1141,70 @@ function SessionsSidebar() {
 								Settings
 							</button>
 						</Hint>
-					</div>
+					</div>}
 				</div>
 
 				{/* The context menu (wave 6 + the extraction-UX redesign): the
 				    coverage block above, then exactly two management actions
 				    (owner ruling — no more). MenuShell owns placement/focus/arrow
 				    cycling; the dismissal effect above owns the contract. */}
-				{ctxChatId !== null && (
+				{/* Phone: the same actions in a bottom sheet (long-press a row). */}
+				{phone && (() => {
+					const target = chats?.find((c) => c.id === ctxChatId);
+					return (
+						<PhoneSheet open={ctxChatId !== null && !!target} onClose={() => setCtxChatId(null)} title={target?.title} testid="session-context-menu">
+							<div className="pb-3">
+								<SheetRow testid="ctx-rename" label="Rename" onClick={() => { setRenamingId(ctxChatId); setCtxChatId(null); }} />
+								{organization && <SheetRow testid="ctx-move" label="Move to folder…" onClick={() => { setMovingChatId(ctxChatId); setCtxChatId(null); }} />}
+								<SheetRow testid="ctx-export-md" label="Export as Markdown…" onClick={() => {
+									const chatId = ctxChatId;
+									setCtxChatId(null);
+									const a = document.createElement("a");
+									a.href = `/api/chats/${chatId}/markdown`;
+									a.download = "";
+									document.body.appendChild(a);
+									a.click();
+									a.remove();
+								}} />
+								<SheetRow testid="ctx-delete" destructive label="Delete…" onClick={() => { if (target) setDeleting(target); setCtxChatId(null); }} />
+								{target && target.kind !== "practice" && ctxChatId && (
+									<div className="mx-5 mt-2 border-t border-border/60 pt-2 text-sm"><CoverageMenuBlock chatId={ctxChatId} /></div>
+								)}
+							</div>
+						</PhoneSheet>
+					);
+				})()}
+				{phone && organization && (
+					<PhoneMoveSheet
+						open={movingChatId !== null}
+						folders={organization.folders}
+						current={movingChatId ? placementOf(organization, movingChatId)?.folderId ?? null : null}
+						onClose={() => setMovingChatId(null)}
+						onPick={(parentId) => {
+							const id = movingChatId;
+							setMovingChatId(null);
+							if (id) void changeFolders({ action: "move", kind: "source", id, parentId }).catch(() => {});
+						}}
+					/>
+				)}
+				{phone && (
+					<PhoneSheet open={ctxFolderId !== null} onClose={() => setCtxFolderId(null)}
+						title={organization?.folders.find((f) => f.id === ctxFolderId)?.name} testid="folder-context-menu">
+						<div className="pb-3">
+							<SheetRow testid="folder-ctx-rename" label="Rename" onClick={() => { setRenamingFolderId(ctxFolderId); setCtxFolderId(null); }} />
+							<SheetRow testid="folder-ctx-new-subfolder" label="New subfolder" onClick={() => {
+								const id = ctxFolderId;
+								setCtxFolderId(null);
+								if (!id) return;
+								if (searching) setSearchFolds((previous) => ({ query, ids: new Set([...(previous.query === query ? previous.ids : [])].filter((f) => f !== id)) }));
+								else setFolderOpen(id, true);
+								setCreatingFolder({ parentId: id });
+							}} />
+							<SheetRow testid="folder-ctx-delete" destructive label="Delete" onClick={() => { if (ctxFolderId) deleteFolder(ctxFolderId); }} />
+						</div>
+					</PhoneSheet>
+				)}
+				{ctxChatId !== null && !phone && (
 					<MenuShell onClose={() => { setCtxChatId(null); return "closed"; }}
 						anchorRef={ctxAnchorRef}
 						testid="session-context-menu"
@@ -1141,7 +1274,7 @@ function SessionsSidebar() {
 				{/* The folder menu (approved plan): Rename, New subfolder, Delete.
 				    Delete only removes folders that are empty everywhere and
 				    otherwise explains why, keeping the menu open. */}
-				{ctxFolderId !== null && (
+				{ctxFolderId !== null && !phone && (
 					<MenuShell onClose={() => { setCtxFolderId(null); return "closed"; }}
 						anchorRef={folderAnchorRef}
 						testid="folder-context-menu"
@@ -1205,12 +1338,24 @@ function SessionsSidebar() {
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
 	const pathname = usePathname();
+	// Phone layout (Phase 6): "/" is the tabbed home — Sessions and Activity
+	// replace the page; Graph shows the home page itself.
+	const phone = usePhone();
+	const search = useSearchParams();
+	useTrackInAppNavigation();
+	const phoneHome = phone && pathname === "/";
+	const tab = phoneTabOf(search);
 	return (
 		<HostRouteLifetimeProvider pathname={pathname}>
 		<HostContentRootContext.Provider value={contentRoot}>
 			<InteractionLayersProvider><SettingsDialogProvider>
-				<SessionsSidebar />
-				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{children}</FilePathDropZone>
+				{!phone && <SessionsSidebar />}
+				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>
+					{phoneHome && tab === "sessions" ? <SessionsSidebar phone />
+						: phoneHome && tab === "activity" ? <PhoneActivityScreen />
+						: children}
+				</FilePathDropZone>
+				{phoneHome && <PhoneTabBar />}
 				{/* The single document-level keydown listener (keyboard wave A) —
 				    after the content in the tree, but it's window-level so order only
 				    matters for the events it dispatches, never for DOM priority. */}

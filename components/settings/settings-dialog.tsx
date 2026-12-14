@@ -33,8 +33,9 @@ import {
 	type ReactNode,
 	type RefObject,
 } from "react";
-import { BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
+import { usePhone } from "@/components/phone/use-phone";
 import { PluginIcon } from "@/components/plugin-icon";
 import { useInteractionLayers, type CloseOutcome } from "@/components/interaction-layers";
 import {
@@ -119,6 +120,9 @@ export function SettingsDialogProvider({
 	const [show, setShow] = useState(false);
 	const [landOn, setLandOn] = useState<SectionId>("keys");
 	const [landOnRow, setLandOnRow] = useState<string | null>(null);
+	// Phone (Phase 6): a plain "open settings" lands on the section list;
+	// a deep link (a specific section) opens that page directly.
+	const [landOnList, setLandOnList] = useState(true);
 	const [navigationRequest, setNavigationRequest] = useState(0);
 	const open = useCallback((section?: string, row?: string) => {
 		// Returning to this singleton is a bounded request, not a forced pop.
@@ -127,6 +131,7 @@ export function SettingsDialogProvider({
 		interactions.invalidateOpening();
 		setNavigationRequest(request => request + 1);
 		setLandOn(section ? section as SectionId : "keys");
+		setLandOnList(!section);
 		setLandOnRow(row ?? null);
 		setShow(true);
 	}, [interactions, layerId]);
@@ -144,7 +149,7 @@ export function SettingsDialogProvider({
 		<ChatGPTUIProvider><NativeSubscriptionUIProvider><WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open }}>
 			{children}
 			{show && (
-				<SettingsDialog onClose={close} initialSection={landOn} initialRow={landOnRow} navigationRequest={navigationRequest} layerId={layerId} />
+				<SettingsDialog onClose={close} initialSection={landOn} initialRow={landOnRow} navigationRequest={navigationRequest} layerId={layerId} startOnList={landOnList} />
 			)}
 		</DialogContext.Provider></WriteOrderContext.Provider></NativeSubscriptionUIProvider></ChatGPTUIProvider>
 	);
@@ -160,7 +165,9 @@ function SettingsDialog({
 	initialRow,
 	navigationRequest,
 	layerId,
+	startOnList = true,
 }: {
+	startOnList?: boolean;
 	onClose: () => CloseOutcome;
 	initialSection: SectionId;
 	navigationRequest: number;
@@ -171,7 +178,7 @@ function SettingsDialog({
 	// Keep the original visual frame and plain dim backdrop. The shared
 	// untransformed boundary also contains this modal's portaled menus.
 	return <SettingsDialogBody onClose={onClose} initialSection={initialSection}
-		initialRow={initialRow} navigationRequest={navigationRequest}
+		initialRow={initialRow} navigationRequest={navigationRequest} startOnList={startOnList}
 		renderFrame={frame => <HostDialog open layerId={layerId} ownerId={null}
 			onClose={onClose} frame={frame} aria-label="Settings"
 			backdropProps={{
@@ -188,7 +195,10 @@ export function SettingsDialogBody({
 	initialRow = null,
 	navigationRequest = 0,
 	renderFrame,
+	startOnList = true,
 }: {
+	/** Phone: open on the section list rather than a section page. */
+	startOnList?: boolean;
 	onClose: () => void;
 	/** The runtime supplies the shared modal shell; standalone SSR retains the frame. */
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
@@ -242,6 +252,11 @@ export function SettingsDialogBody({
 		};
 	}, []);
 	const [active, setActive] = useState<SectionId>(initialSection);
+	// Phone layout (Phase 6): iOS-style list → pushed section page.
+	const phone = usePhone();
+	const [phoneList, setPhoneList] = useState(startOnList);
+	useEffect(() => { setPhoneList(startOnList); }, [startOnList, navigationRequest]);
+	const showSection = (id: SectionId) => { setActive(id); setPhoneList(false); };
 	// A deep-link fired while the dialog is ALREADY open (first exercised by
 	// the wave-6 embedding picker's "Add a provider key first…" link — the
 	// picker itself died with wave 7, the mechanism is general) changes
@@ -411,12 +426,20 @@ export function SettingsDialogBody({
 			aria-modal="true"
 			aria-label="Settings"
 			data-testid="settings-dialog"
+			data-phone-full=""
 			className="settings-dialog-pop flex h-[620px] max-h-[85vh] w-[920px] max-w-[90vw] flex-col overflow-hidden rounded-md border border-border bg-card shadow-xl"
 			onClick={(e) => e.stopPropagation()}
 		>
 			{/* Header — the app's quiet CMU title language. */}
-			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
+			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5 max-md:px-3">
+				{phone && !phoneList ? (
+					<button type="button" data-testid="settings-phone-back" onClick={() => setPhoneList(true)}
+						className="-ml-1 flex h-10 items-center gap-0.5 rounded-full pr-2 font-sans text-[17px] text-foreground active:bg-accent">
+						<ChevronLeftIcon className="size-6" />Settings
+					</button>
+				) : (
 				<h2 className="font-title text-2xl tracking-tight">Settings</h2>
+				)}
 				<Hint
 						// Esc closes through the shared interaction owner.
 						label="Close"
@@ -427,7 +450,7 @@ export function SettingsDialogBody({
 					type="button"
 					aria-label="Close settings"
 					data-testid="settings-close"
-					className="ml-auto size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="ml-auto size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:size-10 max-md:rounded-full max-md:[&_svg]:size-4"
 					onClick={onClose}
 				>
 					<svg
@@ -449,7 +472,7 @@ export function SettingsDialogBody({
 				<nav
 					aria-label="Settings sections"
 					data-testid="settings-nav"
-					className="flex min-h-0 w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-2"
+					className={`flex min-h-0 w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-2 max-md:w-full max-md:gap-0 max-md:border-r-0 max-md:px-3 max-md:py-3${phone && !phoneList ? " hidden" : ""}`}
 				>
 					{navSections.map((s, index) => (
 						<div key={s.id} className="shrink-0">
@@ -458,16 +481,24 @@ export function SettingsDialogBody({
 								type="button"
 								data-testid={`settings-nav-${s.id}`}
 								aria-current={selected === s.id}
-								className={`flex w-full items-center gap-2 break-words rounded-sm px-3 py-1.5 text-left font-ui text-sm transition-colors ${
+								className={phone
+									? "flex min-h-13 w-full items-center gap-3.5 rounded-xl px-3 py-2 text-left font-sans text-[17px] text-foreground transition-colors active:bg-accent"
+									: `flex w-full items-center gap-2 break-words rounded-sm px-3 py-1.5 text-left font-ui text-sm transition-colors ${
 									selected === s.id
 										? "bg-accent text-foreground"
 										: "text-muted-foreground hover:bg-accent hover:text-foreground"
 								}`}
-								onClick={() => setActive(s.id)}
+								onClick={() => (phone ? showSection(s.id) : setActive(s.id))}
 							>
-								{"icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
+								{phone ? (
+									<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-foreground">
+										{"icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-[18px]" />
+											: <PluginIcon name={s.pluginIcon} className="size-[18px]" />}
+									</span>
+								) : "icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
 									: <PluginIcon name={s.pluginIcon} className="size-3.5 shrink-0" />}
-								<span className="min-w-0">{s.label}</span>
+								<span className="min-w-0 flex-1">{s.label}</span>
+								{phone && <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/60" />}
 							</button>
 							{s.id === "plugins" && <hr className="my-2 border-border" />}
 						</div>
@@ -482,7 +513,7 @@ export function SettingsDialogBody({
 				    nothing may shift when the lock engages. */}
 				<div
 					ref={contentRef}
-					className="min-w-0 flex-1 overflow-y-auto"
+					className={`min-w-0 flex-1 overflow-y-auto${phone && phoneList ? " hidden" : ""}`}
 					data-testid="settings-content"
 				>
 					{error && !activePluginId && selected !== "plugins" && selected !== "core-plugins" && (
@@ -494,7 +525,7 @@ export function SettingsDialogBody({
 							{error}
 						</p>
 					)}
-					{selected === "plugins" || selected === "core-plugins" ? <PluginsSection origin={selected === "core-plugins" ? "core" : "community"} onOpenSettings={pluginId => setActive(`plugin:${pluginId}`)} />
+					{selected === "plugins" || selected === "core-plugins" ? <PluginsSection origin={selected === "core-plugins" ? "core" : "community"} onOpenSettings={pluginId => showSection(`plugin:${pluginId}`)} />
 						: activePlugin ? <PluginSettingsPage key={`${activePlugin.info.id}/${activePlugin.info.revision}`} plugin={activePlugin} />
 							: activePluginId !== null ? <p role="status" className="px-6 py-5 text-xs text-muted-foreground">Loading plugins…</p>
 								: record === undefined ? (

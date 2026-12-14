@@ -318,6 +318,13 @@ const PICKING_PAD = 10;
 
 /** Click vs drag threshold: pointer travel under this many px is a click. */
 const CLICK_SLOP = 4;
+/** Touch (Phase 6): a fingertip covers far more than a cursor — a wider
+ *  pick pad and click slop, so a tap lands on the node it covers and a
+ *  slightly wobbly tap still reads as a tap. */
+const TOUCH_PICKING_PAD = 22;
+const TOUCH_CLICK_SLOP = 10;
+const slopFor = (e: PointerEvent) => (e.pointerType === "touch" ? TOUCH_CLICK_SLOP : CLICK_SLOP);
+const padFor = (e: PointerEvent) => (e.pointerType === "touch" ? TOUCH_PICKING_PAD : PICKING_PAD);
 /** Live-sim tuning — see the class doc comment. */
 const LIVE_ALPHA_DECAY = 0.05; // snappier anneal than the settle's 0.0228
 const DRAG_ALPHA_TARGET = 0.3; // d3-drag's own reheat constant
@@ -963,7 +970,7 @@ export class GraphCanvasRenderer {
 			if (n) {
 				const moved =
 					this.dragOrigin !== null &&
-					Math.hypot(pos.x - this.dragOrigin.x, pos.y - this.dragOrigin.y) > CLICK_SLOP;
+					Math.hypot(pos.x - this.dragOrigin.x, pos.y - this.dragOrigin.y) > slopFor(e);
 				if (moved) {
 					// First real movement: reheat and glue the node to the cursor.
 					if (this.commitTimer) {
@@ -992,7 +999,7 @@ export class GraphCanvasRenderer {
 		// used to open under the menu).
 		if (e.button !== 0) return;
 		const pos = this.eventPos(e);
-		const node = this.pickAt(pos.x, pos.y);
+		const node = this.pickAt(pos.x, pos.y, padFor(e));
 		if (node && this.sim) {
 			// Node press: pin the node (at ITS OWN position — the cursor
 			// may be inside the pick pad, off-center). preventDefault kills
@@ -1053,8 +1060,8 @@ export class GraphCanvasRenderer {
 		const pos = this.eventPos(e);
 		const moved = Math.hypot(pos.x - this.downPos.x, pos.y - this.downPos.y);
 		this.downPos = null;
-		if (moved > CLICK_SLOP) return; // that was a drag (pan), not a click
-		const node = this.pickAt(pos.x, pos.y);
+		if (moved > slopFor(e)) return; // that was a drag (pan), not a click
+		const node = this.pickAt(pos.x, pos.y, padFor(e));
 		if (node) this.callbacks.onSelect(node.id, pos);
 		else this.callbacks.onStageClick();
 	};
@@ -1081,7 +1088,7 @@ export class GraphCanvasRenderer {
 		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 	}
 
-	private pickAt(px: number, py: number): CanvasNode | null {
+	private pickAt(px: number, py: number, pad: number = PICKING_PAD): CanvasNode | null {
 		if (!this.data || !this.settings) return null;
 		// Screen positions, filtered to visible nodes.
 		const { x: tx, y: ty, k } = this.transform;
@@ -1090,7 +1097,7 @@ export class GraphCanvasRenderer {
 		// nodeSize is world units now (2026-09-15): the on-screen hit radius
 		// is the disc's world radius × the camera zoom, plus the constant
 		// screen pad — the whole halo stays hit-testable.
-		const maxDist = this.settings.nodeSize * k + PICKING_PAD;
+		const maxDist = this.settings.nodeSize * k + pad;
 		const projected: { id: string; x: number; y: number }[] = [];
 		for (const n of this.data.nodes) {
 			if (this.visible && !this.visible.has(n.id)) continue;

@@ -1,13 +1,14 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon, MaximizeIcon } from "lucide-react";
 import { Toggle } from "@/components/settings/controls";
 import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { ChatActionsContext } from "@/components/chat";
 import { downloadFile, slugFilename } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import type { ArtifactPartProps, DemoResult } from "@/src/core";
+import { PhoneSheet } from "@/components/phone/sheet";
 
 /**
  * Demo artifact card (W6): while the part is input-available, a job activity
@@ -157,17 +158,10 @@ function DemoFrame({
 		}).catch(() => {});
 	};
 	const srcDoc = useMemo(() => buildDemoSrcDoc(html), [html]);
-
-	useEffect(() => {
-		const onMessage = (event: MessageEvent) => {
-			// Only messages from THIS demo's iframe (the sandbox gives it an
-			// opaque origin; the window reference still matches).
-			if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
-			setState((prev) => reduceDemoBridgeState(prev, event.data));
-		};
-		window.addEventListener("message", onMessage);
-		return () => window.removeEventListener("message", onMessage);
-	}, []);
+	useDemoBridge(iframeRef, setState);
+	// Phone (Phase 6): the expand button opens the demo full-screen in a
+	// sheet — a second live copy at the full screen width (landscape too).
+	const [expanded, setExpanded] = useState(false);
 
 	return (
 		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card">
@@ -182,6 +176,15 @@ function DemoFrame({
 					<span className="truncate text-xs font-medium tracking-wide text-foreground">{title}</span>
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
+					<button
+						type="button"
+						aria-label="Open demo full-screen"
+						onClick={() => setExpanded(true)}
+						data-testid="demo-expand"
+						className="flex size-9 items-center justify-center rounded-full text-muted-foreground active:bg-accent md:hidden"
+					>
+						<MaximizeIcon className="size-4" />
+					</button>
 					<Toggle
 						checked={inverted}
 						onChange={toggleInverted}
@@ -195,7 +198,7 @@ function DemoFrame({
 						title="Download as HTML"
 						onClick={() => downloadFile(`${slugFilename(title)}.html`, html, "text/html")}
 						data-testid="demo-download"
-						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:p-2.5"
 					>
 						<DownloadIcon className="size-3.5" />
 					</button>
@@ -231,6 +234,55 @@ function DemoFrame({
 					filter: inverted ? "invert(1) hue-rotate(180deg)" : undefined,
 				}}
 				data-testid="demo-iframe"
+			/>
+			<PhoneSheet open={expanded} onClose={() => setExpanded(false)} title={title} full testid="demo-fullscreen"
+				// A phone turned sideways is wider than the phone breakpoint: keep
+				// the viewer full-screen there too, clear of the notch.
+				className="md:h-dvh md:w-screen md:max-w-none md:rounded-none md:pr-[env(safe-area-inset-right)] md:pl-[env(safe-area-inset-left)]">
+				{expanded && <DemoFullView title={title} srcDoc={srcDoc} inverted={inverted} />}
+			</PhoneSheet>
+		</div>
+	);
+}
+
+/** Route bridge messages from ONE iframe into its state. Only messages from
+ *  that iframe count (the sandbox gives it an opaque origin; the window
+ *  reference still matches). */
+function useDemoBridge(
+	iframeRef: React.RefObject<HTMLIFrameElement | null>,
+	setState: React.Dispatch<React.SetStateAction<DemoBridgeState>>,
+) {
+	useEffect(() => {
+		const onMessage = (event: MessageEvent) => {
+			if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
+			setState((prev) => reduceDemoBridgeState(prev, event.data));
+		};
+		window.addEventListener("message", onMessage);
+		return () => window.removeEventListener("message", onMessage);
+	}, [iframeRef, setState]);
+}
+
+/** The phone full-screen copy: full sheet width, its own bridge-sized
+ *  height, scrolled by the sheet body when taller than the screen. */
+function DemoFullView({ title, srcDoc, inverted }: { title: string; srcDoc: string; inverted: boolean }) {
+	const iframeRef = useRef<HTMLIFrameElement | null>(null);
+	const [state, setState] = useState<DemoBridgeState>(INITIAL_DEMO_BRIDGE_STATE);
+	useDemoBridge(iframeRef, setState);
+	return (
+		<div className="min-h-0 flex-1 overflow-auto overscroll-contain px-2 pb-2" data-testid="demo-fullscreen-body">
+			<iframe
+				ref={iframeRef}
+				title={title}
+				sandbox="allow-scripts"
+				srcDoc={srcDoc}
+				scrolling="no"
+				className="w-full rounded-lg border bg-white"
+				style={{
+					height: state.height ?? 360,
+					boxSizing: "content-box",
+					filter: inverted ? "invert(1) hue-rotate(180deg)" : undefined,
+				}}
+				data-testid="demo-fullscreen-iframe"
 			/>
 		</div>
 	);

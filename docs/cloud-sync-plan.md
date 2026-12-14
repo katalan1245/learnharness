@@ -1,6 +1,6 @@
 # Plan: LearnHarness in the cloud, synced between iPhone and PC
 
-Status: **approved**. Phases 1–3 implemented. Owner leaves the PC within days, so Phases 4–5
+Status: **approved**. Phases 1–5 implemented; Phase 6 first pass implemented (see its status). Owner leaves the PC within days, so Phases 4–5
 and a deploy checklist come first; the rest ships from GitHub while the owner is away.
 
 ## Decisions already made (by the owner)
@@ -151,6 +151,21 @@ push animations, respects reduced motion.
 iPhone 14 (390×844) and iPhone 15 Pro Max (430×932) with the golden fixture data; an automated
 check that no screen scrolls horizontally; desktop screenshots at 1440×900 compared to the
 pre-change build to prove the PC layout is unchanged; tests for the new layout switch.
+
+**Status (first pass, 2026-12-14):** implemented and checked on iPhone 17 (402×874, the owner's
+phone), iPhone SE and iPhone 15 Pro Max emulation; no screen scrolls sideways; the desktop
+1440×900 screenshots match the pre-change build except for graph layout and scroll timing.
+Done: bottom tab bar and Sessions/Graph/Activity tabs; swipe and long-press session actions;
+pushed session screen with title menu; compact composer with mic and an options sheet; bottom
+sheets for menus and dialogs; full-screen pinch-zoom viewer for figures, images, diagrams and
+the plan (tap to open); full-screen demos (also full width in landscape); graph search row,
+touch pinch, wider touch hit area and node details as a sheet; iOS-style Settings list and
+pushed sections. Small deviation: the model and effort chips sit directly in the row above the
+composer; the "…" button opens the sheet with mode, stats and turns.
+Not done yet: side threads and the right plugin panel as sheets; drag-to-close for
+non-sheet dialogs; text-selection actions vs. the iOS menu; keyboard handling checked on a
+real iPhone (only emulated here). Turning a phone sideways crosses the 768 px breakpoint, so
+outside the demo viewer a landscape phone gets the desktop layout.
 
 ### Phase 7 — Desktop app → cloud server
 
