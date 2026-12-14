@@ -157,6 +157,8 @@ export function browserServiceSpawnEnv(
 	// The artifact renderer is not an authorized app API client.
 	delete out.LH_DESKTOP_API_SECRET;
 	delete out.LH_DESKTOP_SERVER;
+	delete out.LH_SESSION_SECRET;
+	delete out.LH_PASSWORD_HASH;
 	return out;
 }
 

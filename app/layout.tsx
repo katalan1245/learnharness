@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Source_Sans_3 } from "next/font/google";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
@@ -9,7 +10,7 @@ import { ServerEventsProvider } from "@/components/server-events";
 import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
-import { readThemeBoot } from "@/src/server";
+import { cloudMode, readThemeBoot, requestAuthenticated } from "@/src/server";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -28,6 +29,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// prerendered route (settings) would bake the BUILD machine's record.
 	await connection();
 	const { appearance, theme, vars } = readThemeBoot();
+	// Cloud mode without a session: Proxy has already redirected every other
+	// page to /login, so this is the login page. Skip the app shell, whose
+	// providers would open API streams that can only answer 401.
+	if (cloudMode() && !requestAuthenticated(new Request("http://lh.invalid/", { headers: { cookie: (await cookies()).toString() } }))) {
+		return (
+			<html lang="en" className={`${theme.mode} ${ui.variable} ${prose.variable}`} style={vars as React.CSSProperties} suppressHydrationWarning>
+				<body className="min-h-dvh antialiased">{children}</body>
+			</html>
+		);
+	}
 	return (
 		<html
 			lang="en"

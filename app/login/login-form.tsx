@@ -1,0 +1,66 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { LhMark } from "@/components/lh-mark";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+/** Only same-site relative paths are followed after sign-in. */
+function safeNext(value: string | undefined): string {
+	if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\") || value.startsWith("/login")) return "/";
+	return value;
+}
+
+export default function LoginForm({ next }: { next?: string }) {
+	const [password, setPassword] = useState("");
+	const [error, setError] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
+
+	async function submit(event: FormEvent) {
+		event.preventDefault();
+		if (!password || busy) return;
+		setBusy(true);
+		setError(null);
+		try {
+			const response = await fetch("/api/auth/login", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ password }),
+			});
+			if (response.ok) {
+				// Full navigation: the root layout renders the app shell only with a session.
+				window.location.replace(safeNext(next));
+				return;
+			}
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			setError(body?.error ?? `Sign-in failed (${response.status}).`);
+		} catch {
+			setError("Could not reach the server.");
+		}
+		setBusy(false);
+	}
+
+	return (
+		<main className="flex min-h-dvh items-center justify-center bg-background px-6 text-foreground">
+			<form onSubmit={submit} className="flex w-full max-w-xs flex-col items-center gap-5">
+				<LhMark className="size-14" />
+				<h1 className="font-ui text-sm tracking-widest text-muted-foreground uppercase">LearnHarness</h1>
+				<Input
+					type="password"
+					autoComplete="current-password"
+					autoFocus
+					placeholder="Password"
+					aria-label="Password"
+					aria-invalid={error ? true : undefined}
+					value={password}
+					onChange={(event) => setPassword(event.target.value)}
+					className="h-11 text-base"
+				/>
+				{error && <p role="alert" className="w-full text-sm text-error">{error}</p>}
+				<Button type="submit" className="h-11 w-full" disabled={busy || !password}>
+					{busy ? "Signing in…" : "Sign in"}
+				</Button>
+			</form>
+		</main>
+	);
+}

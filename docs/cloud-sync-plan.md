@@ -1,0 +1,147 @@
+# Plan: LearnHarness in the cloud, synced between iPhone and PC
+
+Status: **draft for owner approval**. Nothing below is implemented yet.
+
+## Decisions already made (by the owner)
+
+| Topic | Decision |
+| --- | --- |
+| Sync model | One always-on **cloud server** is the single source of truth. No file-merging between devices. |
+| Phone scope | **Everything** works on the iPhone (sessions, practice, graph, settings, plugins). |
+| Login | **Built-in single-user password login**. |
+| Hosting | **Undecided** — ship a host-agnostic Dockerfile + guide; pick a provider later. |
+| PC client | **Desktop (Electron) app connects to the cloud** via an app menu item; local mode stays. |
+| Files | Attachments **upload to the server** in cloud mode (phone + PC). |
+| Providers | **Claude Code CLI** runs on the server (token from `claude setup-token`). |
+| Existing data | **Migrate** via in-app backup/restore. |
+| Demos | **Include headless Chromium** in the image. |
+| Phone navigation | **Slide-over drawer** for the existing sidebar. |
+
+## Architecture after the change
+
+```
+iPhone (Safari "Add to Home Screen" PWA) ─┐
+                                          ├─ HTTPS ─> reverse proxy / platform TLS ─> LearnHarness server (Docker)
+PC (Electron app, "Connect to server…")  ─┘                                              │
+                                                                                         ├─ /data/data      (chats, graph, settings, uploads)
+                                                                                         ├─ /data/auth.json (provider keys)
+                                                                                         └─ claude CLI (CLAUDE_CODE_OAUTH_TOKEN env)
+```
+
+Both devices talk to the same server, so everything is "synced" by construction, including live
+sessions (the existing stream/reattach logic already supports reopening a running session from
+another view).
+
+A new switch, **`LH_CLOUD=1`**, turns on cloud mode. With it unset, behaviour is exactly as today.
+
+## Phases
+
+Each phase is a separate commit (or a few) with tests, so it can be reviewed and stopped at any point.
+
+### Phase 1 — Cloud mode + password login (security first)
+
+- `LH_CLOUD=1` requires `LH_PASSWORD_HASH` (scrypt hash; a `npm run cloud:hash-password` helper
+  prints it) and `LH_SESSION_SECRET` (≥ 32 random bytes). The server refuses to start in cloud
+  mode if either is missing.
+- `/login` page (password field only). On success: an **HttpOnly, Secure, SameSite=Lax** signed
+  session cookie, valid for **90 days**, so the home-screen app stays logged in. `/logout` clears it.
+- Login attempts are **rate-limited** (5 failures / 15 min per IP, then 429).
+- `proxy.ts` is extended to gate **pages as well as `/api`** in cloud mode (unauthenticated page
+  → redirect to `/login`; unauthenticated API → 401). The one streamed route that bypasses the
+  proxy gets the same check inside its handler (it already mirrors the API policy).
+- Reverse-proxy support: `LH_TRUST_PROXY=1` lets the existing same-origin write check use
+  `X-Forwarded-Proto`/`Host`, otherwise HTTPS-terminated deployments would refuse every write.
+  `LH_ALLOWED_HOSTS` (existing) names the public domain.
+- New secrets are stripped from child processes (`externalCliEnv`, browser-service helper), as
+  `LH_DESKTOP_API_SECRET` already is.
+- **File access lockdown:** in cloud mode the agent's learner-file tools are restricted to the
+  uploads folder only (today's default is unrestricted, which on a server would expose
+  `auth.json`). Not changeable from Settings while in cloud mode.
+
+### Phase 2 — Docker image + deploy guide
+
+- Multi-stage `Dockerfile` (Node 22): `npm ci` → `npm run build` → `scripts/build-server.mjs`
+  standalone payload. Runtime stage adds **Chromium** (for demos; `CHROME_PATH` set) and the
+  **Claude Code CLI** (npm global, version ≥ the app's minimum).
+- One volume at `/data` (`LH_DATA_DIR=/data/data`, `LH_AUTH_FILE=/data/auth.json`), non-root
+  user, `HEALTHCHECK`, listens on `0.0.0.0:$PORT`.
+- `.dockerignore` keeps local `data/`, `auth.json`, credentials and `.env*` out of the image.
+- `docs/cloud-deploy.md`: env-var reference, how to get the Claude token
+  (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`), and short recipes for Railway, a Hetzner
+  VPS (docker compose + Caddy for automatic HTTPS) and Fly.io, with rough costs, so you can choose later.
+- Verified here by building the image and running the smoke checks against it.
+
+### Phase 3 — File uploads
+
+- `POST /api/uploads` (cloud mode, authenticated): multipart, stores to
+  `<data>/uploads/<random-id>/<sanitized-name>`, max **50 MB** per file, returns the server path.
+- Paperclip, drag-and-drop and paste in the composer use upload when the page has no desktop
+  path bridge (iPhone, browser, and Electron-in-cloud-mode). The returned path is inserted as the
+  same file chip used today, so agents' existing file tools work unchanged. iOS picker offers
+  Photos / Camera / Files via a normal `<input type="file">`.
+- Notes import (graph) uses the same upload path in cloud mode.
+- Uploads are included in backups. (No automatic deletion; a later Settings list could manage them.)
+
+### Phase 4 — Backup & restore (migration)
+
+- Settings → **Data**: "Download backup" streams a zip of the data dir + `auth.json` + the
+  subscription credential files beside it.
+- "Restore backup" is only allowed while the server has **no sessions and no graph** (fresh
+  server), so it can never overwrite live data. Validates the zip layout and paths (no `..`,
+  no absolute paths) before writing, then asks you to reload.
+- `npm run backup:local` (run on your PC) zips your existing desktop data from the default
+  location (`~/Library/Application Support/LearnHarness` on macOS, `%APPDATA%\LearnHarness` on
+  Windows, `~/.config/LearnHarness` on Linux) into the same format.
+
+### Phase 5 — Installable iPhone web app (PWA)
+
+- Web app manifest (name, icons from `build/icon.png`, `display: standalone`, theme colours),
+  `apple-touch-icon`, `apple-mobile-web-app-*` meta, correct `viewport` (with `viewport-fit=cover`).
+- Safe-area insets (notch / home indicator) on the top bar and bottom dock.
+- No offline mode / service worker caching of data — the server is the source of truth.
+
+### Phase 6 — Phone layout ("everything")
+
+Breakpoint: below the existing sidebar auto-close width (928 px) the app uses the phone layout.
+
+- **Drawer:** the sidebar becomes a slide-over drawer opened by a ☰ button in the top bar,
+  closing on selection, backdrop tap or swipe. Content area is full width.
+- **Session page:** transcript, composer and question/problem dock are full width; composer
+  respects the on-screen keyboard (`visualViewport`); touch-sized targets.
+- **Floating windows** (side questions, plan window, right panel, dialogs) open as full-screen
+  sheets on phones instead of movable windows.
+- **Home / new session / practice pickers, Settings, Browse plugins, plugin views:** single
+  column, no horizontal overflow.
+- **Graph / chains / plan canvas:** touch pan and pinch-zoom; context cards as bottom sheets.
+- Verified with Playwright screenshots at iPhone sizes for each screen, plus a regression check
+  that the desktop layout is unchanged above the breakpoint.
+
+### Phase 7 — Desktop app → cloud server
+
+- App menu: **"Connect to server…"** (dialog asking for the URL, saved in the app's user-data
+  folder) and **"Use local server"**. Restart of the window on switch.
+- Remote mode: no local server is spawned; the window loads the cloud URL, you log in once
+  (cookie persists in the app's session). Navigation guards are pinned to that origin; the
+  per-launch desktop secret header is **not** sent to the remote server.
+- In remote mode the preload bridge does **not** expose local-only powers (`getPathForFile`,
+  folder picker, open plugins folder, ChatGPT/subscription login IPC), so attachments use
+  upload and nothing on your PC is exposed to a remote page. Zoom, appearance, menus and
+  updates keep working.
+- Local mode is unchanged.
+
+## Out of scope / known limits
+
+- ChatGPT / Copilot **subscription logins** and **Antigravity** are not made to work in cloud
+  mode (you said you use Claude Code). API-key providers do work.
+- A **custom endpoint on your PC** (e.g. a local model) is not reachable from the cloud.
+- In-app **dictation**: cloud dictation services work; iOS keyboard dictation always works.
+  On-device Parakeet would run on the server, not the phone — not targeted.
+- **Plugins** installed on the server are shared by both devices; installing from Browse works
+  as today. Plugin "open folder" is unavailable in cloud mode.
+- Server and desktop app versions should be kept in step (deploying from the same fork).
+
+## Open questions for the owner (proposed defaults in bold)
+
+1. Session lifetime **90 days**, password-only (no username). OK?
+2. Upload size limit **50 MB** per file. OK?
+3. Phase order **1 → 2 → 3 → 4 → 5 → 6 → 7**. OK, or do you want e.g. the phone layout earlier?
