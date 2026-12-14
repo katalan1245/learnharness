@@ -51,6 +51,7 @@ export { customSttKeyGet, customSttKeyMutation, clearCustomSttKey } from "./cust
 export { localSttStatusResponse, localSttDownloadResponse, localSttRemoveResponse, transcribeParakeet } from "./local-stt/http.ts";
 export { fileAccessConfigurationError } from "./file-access.ts";
 export { cloudLogin, cloudLogout } from "./cloud-login.ts";
+export { handleUpload } from "./uploads.ts";
 export { cloudMode, requestAuthenticated, safeNextPath } from "./cloud-auth.ts";
 export * from "./turn-liveness.ts";
 export * from "./turn-runs.ts";

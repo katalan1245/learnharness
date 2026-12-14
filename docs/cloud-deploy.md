@@ -125,8 +125,11 @@ Then `fly deploy`.
 
 ## What is different in cloud mode
 
-- **Files:** agents can only read files you upload to the server, never the server's own
-  disk. The Settings → Agent → Tools → File access folders are not used.
+- **Files:** the paperclip (or drag-and-drop) uploads the file to the server — on iPhone it
+  offers Photo Library, Take Photo and Files — and attaches the uploaded copy. Up to 50 MB per
+  file; folders cannot be uploaded. Uploads are kept in `/data/data/uploads`. Agents can only
+  read uploaded files, never the server's own disk; the Settings → Agent → Tools → File access
+  folders are not used. Notes import (graph) already sends the file itself and works as usual.
 - **Not available:** ChatGPT/Copilot subscription sign-ins, Antigravity, and custom model
   endpoints that only exist on your PC (the cloud server cannot reach them).
 - **Plugins** installed on the server are shared by all your devices.

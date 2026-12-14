@@ -43,6 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 		<html
 			lang="en"
 			className={`${theme.mode} ${ui.variable} ${prose.variable}`}
+			// Cloud mode (LH_CLOUD=1): attachments upload to the server (components/cloud-uploads.ts).
+			data-lh-cloud={cloudMode() ? "1" : undefined}
 			style={vars as React.CSSProperties}
 			suppressHydrationWarning
 		>
