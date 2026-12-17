@@ -43,9 +43,9 @@ COPY --from=build /app/.next/standalone ./
 COPY docker/entrypoint.sh /usr/local/bin/lh-entrypoint
 RUN chmod 0755 /usr/local/bin/lh-entrypoint
 
-# Everything you create lives here: sessions, graph, settings, uploads,
-# provider keys (auth.json) and the CLI's home folder. Back it up.
-VOLUME ["/data"]
+# Everything you create lives in /data: sessions, graph, settings, uploads,
+# provider keys (auth.json) and the CLI's home folder. Mount a volume there
+# and back it up. No VOLUME instruction: Railway rejects Dockerfiles with one.
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
