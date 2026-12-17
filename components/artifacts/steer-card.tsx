@@ -10,6 +10,7 @@ import { VisualOutputCard } from "@/components/artifacts/visual-card";
 import { VideoOutputCard } from "@/components/artifacts/video-card";
 import { PluginWorkerCard } from "@/components/artifacts/plugin-worker-card";
 import { WorkerResultDetails } from "@/components/artifacts/worker-result-presentation";
+import { LessonMediaChip, lessonMediaOf, useLessonDock } from "@/components/phone/lesson-media-dock";
 
 /**
  * The sub-agent result delivery card (contracts.ts "THE ASYNC PROTOCOL" §4).
@@ -30,7 +31,12 @@ import { WorkerResultDetails } from "@/components/artifacts/worker-result-presen
  *   plugin — the separate later task outcome, with an optional registered
  *     tool renderer and a persisted readable fallback (the call keeps its ack).
  */
-export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
+export function SubagentSteerCard({ message, inDock = false }: { message: LhViewMessage; inDock?: boolean }) {
+	// Sideways phone lesson: media lives in the dock on the left; the chat
+	// keeps a one-line chip in its place (docs/landscape-iphone-plan.md).
+	const dock = useLessonDock();
+	const media = dock && !inDock ? lessonMediaOf(message) : null;
+	if (media) return <LessonMediaChip item={media} />;
 	const artifactPart = message.parts.find((p) => p.type === "data-subagent-artifact");
 	const data = artifactPart?.data as SubagentArtifactData | undefined;
 	// The abort steer (2026-09 dock semantics): its message-type part is
@@ -77,7 +83,7 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
 		case "visual":
 			return <VisualOutputCard output={data.result} messageId={message.id} initialInverted={data.ui?.inverted ?? false} />;
 		case "video":
-			return <VideoOutputCard output={data.result} messageId={message.id} initialWatched={data.ui?.watched ?? false} />;
+			return <VideoOutputCard output={data.result} messageId={message.id} initialWatched={(data.ui?.watched ?? false) || (dock?.isWatched(message.id) ?? false)} compact={inDock} />;
 	}
 }
 
