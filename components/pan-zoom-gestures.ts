@@ -1,0 +1,95 @@
+"use client";
+
+import { useRef, type Dispatch, type PointerEvent, type RefObject, type SetStateAction } from "react";
+import { zoomedGraphView, type Viewport } from "@/components/pan-zoom";
+
+/**
+ * Pointer gestures for a pan/zoom viewport (the plan popup and the media
+ * overlay share them). One pointer pans — only while zoomed past the fit
+ * floor. Two pointers pinch (touch, Phase 6): zoom about their midpoint and
+ * pan as the midpoint moves. Lifting one finger of a pinch hands the pan to
+ * the other. Returns the four handlers for the viewport element.
+ */
+export function usePointerPanZoom({
+	viewportRef, view, setView, fitZoom, box, size, setPanning, onAdjust,
+}: {
+	viewportRef: RefObject<HTMLElement | null>;
+	view: Viewport;
+	setView: Dispatch<SetStateAction<Viewport>>;
+	fitZoom: number;
+	box: { w: number; h: number };
+	size: { w: number; h: number };
+	setPanning: (panning: boolean) => void;
+	/** The user moved the view (pan or pinch) — fit no longer follows resizes. */
+	onAdjust: () => void;
+}) {
+	const atFloor = view.zoom <= fitZoom + 1e-9;
+	const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+	const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+	const pinchRef = useRef<{ dist: number; mx: number; my: number } | null>(null);
+	const pinchState = () => {
+		const [a, b] = [...pointersRef.current.values()];
+		if (!a || !b) return null;
+		const rect = viewportRef.current?.getBoundingClientRect();
+		return {
+			dist: Math.hypot(a.x - b.x, a.y - b.y),
+			mx: (a.x + b.x) / 2 - (rect?.left ?? 0),
+			my: (a.y + b.y) / 2 - (rect?.top ?? 0),
+		};
+	};
+	const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+		if (e.button !== 0) return;
+		if ((e.target as HTMLElement).closest("button")) return;
+		pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+		if (pointersRef.current.size === 2) {
+			dragRef.current = null;
+			pinchRef.current = pinchState();
+			setPanning(true);
+			return;
+		}
+		if (atFloor) return;
+		dragRef.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
+		setPanning(true);
+		e.currentTarget.classList.add("cursor-grabbing");
+	};
+	const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+		if (pointersRef.current.has(e.pointerId)) pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		const prev = pinchRef.current;
+		if (prev) {
+			const next = pinchState();
+			if (!next || !prev.dist || !next.dist) return;
+			pinchRef.current = next;
+			onAdjust();
+			setView((v) => {
+				const zoomed = zoomedGraphView(v, next.dist / prev.dist, fitZoom, { x: next.mx, y: next.my }, box, size);
+				return zoomed.zoom <= fitZoom + 1e-9 ? zoomed : { ...zoomed, x: zoomed.x + next.mx - prev.mx, y: zoomed.y + next.my - prev.my };
+			});
+			return;
+		}
+		const d = dragRef.current;
+		if (!d) return;
+		d.moved = true;
+		setView((v) =>
+			v.zoom <= fitZoom + 1e-9 ? v : { ...v, x: d.x + (e.clientX - d.px), y: d.y + (e.clientY - d.py) },
+		);
+	};
+	const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+		pointersRef.current.delete(e.pointerId);
+		if (pinchRef.current) {
+			pinchRef.current = null;
+			const [rest] = [...pointersRef.current.values()];
+			dragRef.current = rest ? { px: rest.x, py: rest.y, x: view.x, y: view.y, moved: true } : null;
+			if (!rest) setPanning(false);
+			return;
+		}
+		const d = dragRef.current;
+		if (d) {
+			dragRef.current = null;
+			if (d.moved) onAdjust();
+		}
+		setPanning(false);
+		e.currentTarget.classList.remove("cursor-grabbing");
+	};
+	return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp };
+}

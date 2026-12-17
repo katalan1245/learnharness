@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhone } from "@/components/phone/use-phone";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CornerDownLeft, GripVertical, MessageCircleQuestion, Mic, Pin, PinOff, Square } from "lucide-react";
 import { actionForBinding, collectCitations, eventBinding, isAntigravitySideContinuationUnavailable, SIDE_QUOTE_MAX_CHARS, SIDE_QUESTION_MAX_CHARS, type TextSelector, type TutorCitation } from "@/src/core";
@@ -288,9 +289,12 @@ export function SideThreadPopover({ state, chatId, composer, ...handlers }: { st
 	};
 	const style: React.CSSProperties = frame ? { left: frame.x, top: frame.y, width: frame.width, height: frame.height }
 		: placement ? { ...placement.style, maxHeight: placement.maxHeight } : { left: 0, top: 0, visibility: "hidden" };
+	// Phone (Phase 6): docked to the bottom edge as a sheet (globals.css), so
+	// no dragging — the header is not a grip there.
+	const phone = usePhone();
 	return <div ref={boxRef} role="dialog" aria-label="Side question" data-testid="side-thread-popover"
 		style={{ position: "fixed", zIndex: 60, ...style }} className="lh-no-drag flex flex-col overflow-hidden rounded-xl border bg-background/50 p-3 text-sm shadow-xl backdrop-blur-[18px]">
-		<SideThreadBody key={state.threadId} state={state} chatId={chatId} {...handlers} onDragStart={startDrag} />
+		<SideThreadBody key={state.threadId} state={state} chatId={chatId} {...handlers} onDragStart={phone ? undefined : startDrag} />
 		{RESIZE_HANDLES.map(({ edge, className }) => <div key={edge} aria-hidden="true" data-side-resize={edge}
 			data-testid={edge === "s" ? "side-thread-resize" : `side-thread-resize-${edge}`} className={`absolute touch-none ${className}`}
 			onPointerDown={(event) => startResize(event, edge)} />)}

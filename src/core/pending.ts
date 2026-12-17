@@ -84,7 +84,7 @@ export const JOB_TOOLS = ["research", "demo", "visual"] as const;
  *  lenient for forward-compat. The names are the MODEL-FACING tool names
  *  (research, not researcher; pdf is the PDF-reader dispatch, sources v0
  *  2026-09). */
-export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
+export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf", "video"] as const;
 
 export const QUERY_SESSIONS_TOOL = "query_sessions";
 

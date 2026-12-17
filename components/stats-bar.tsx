@@ -8,6 +8,9 @@ import { ModelControl, catalogLimits, useModelCatalog } from "@/components/model
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 import { useInteractionLayers } from "@/components/interaction-layers";
+import { EllipsisIcon } from "lucide-react";
+import { usePhone } from "@/components/phone/use-phone";
+import { PhoneSheet } from "@/components/phone/sheet";
 
 export function formatContextMeasurement(tokens: number | null, limit: number | null): string {
 	const numerator = tokens === null ? "?" : formatTokens(tokens);
@@ -105,50 +108,7 @@ export function StatsBar({
 	const cliBilled = turns.some((turn) => turn.model.startsWith(`${CLAUDE_CODE_PROVIDER}:`) || turn.model.startsWith(`${ANTIGRAVITY_PROVIDER}:`));
 	const costLabel = planCostLabel(pricedCount > 0 ? cost : null, cliBilled ? [...providers, "CLI"] : providers);
 
-	return (
-		<div
-			data-testid="stats-bar"
-			// pointer-events-auto: the sticky composer wrapper is pointer-events-none
-			// (so its transparent gradient area never blocks scrolling) — this row
-			// must re-enable events or every control on it is dead (the model-
-			// control wave caught this live: buttons rendered, clicks never landed).
-			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
-		>
-			{/* The summary button + its popover: the popover anchors to this
-			    wrapper, CENTERED over the button itself (owner, stats round 2)
-			    — not over the whole bar row, which made it line up oddly. The
-			    outside-close ref anchors HERE too (owner, round 3): on the whole
-			    bar it wrapped the model control, so clicking model/thinking never
-			    counted as outside — the asymmetry the owner observed. */}
-			{/* The leading slot (2026-10-04): the leftmost control surface —
-			    the home composer's mode switch. */}
-			{leadingSlot}
-			{/* The left side: the session-data summary — only once a session
-			    exists (turns). Pre-chat renders nothing (see the header). */}
-			{(chatId || turns.length > 0) && (
-			<div ref={barRef} style={{ anchorName }}>
-				{/* No tooltip — the numbers describe themselves and the popover
-			    speaks on click (owner, subtlety round 2026-09-25). */}
-			<button
-				type="button"
-				onClick={() => setOpen((o) => !o)}
-				aria-expanded={open}
-				data-testid="stats-summary"
-				className="flex items-center gap-1.5 tabular-nums transition-colors hover:text-foreground"
-			>
-				<span data-testid="stats-context">
-					{contextLabel}
-				</span>
-				<span aria-hidden>·</span>
-				<span data-testid="stats-cost">{costLabel}</span>
-			</button>
-				{portal && createPortal(
-					<div
-						ref={panelRef}
-						data-testid="stats-detail"
-						style={{ positionAnchor: anchorName, zIndex: INTERACTION_LAYER_Z_BASE + popupLayer.order }}
-						className="lh-stats-detail mb-1.5 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-xl"
-					>
+	const detail = (<>
 						<div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 							Session stats
 						</div>
@@ -203,6 +163,89 @@ export function StatsBar({
 								</ul>
 							</>
 						)}
+	</>);
+	// Phone layout (Phase 6): a slim row ABOVE the composer — the model and
+	// thinking chips stay one tap away; the mode switch and the session
+	// numbers live in an options sheet. Dictation shows here only while
+	// recording (the mic sits in the composer row).
+	const phone = usePhone();
+	const [sheetOpen, setSheetOpen] = useState(false);
+	if (phone) {
+		return (
+			<div data-testid="stats-bar" className="pointer-events-auto order-first flex min-w-0 items-center gap-2 px-0.5 pb-2 text-xs text-muted-foreground">
+				{dictationSlot && <div className="lh-phone-dictation flex min-w-0 flex-1 items-center">{dictationSlot}</div>}
+				<div className="lh-phone-model flex min-w-0 items-center gap-1.5 [&_button]:min-h-8 [&_button]:min-w-0 [&_button]:whitespace-nowrap [&_button_span]:truncate">
+					<ModelControl chatId={chatId} onModelChange={modelChanged} />
+				</div>
+				<span className="flex-1" aria-hidden="true" />
+				{(chatId || turns.length > 0) && (
+					<span data-testid="stats-summary" className="shrink-0 tabular-nums text-muted-foreground/80 max-[359px]:hidden">{costLabel}</span>
+				)}
+				{(leadingSlot || chatId || turns.length > 0) && (
+					<button type="button" aria-label="Session options" data-testid="phone-session-options" onClick={() => setSheetOpen(true)}
+						className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground active:bg-accent">
+						<EllipsisIcon className="size-4" />
+					</button>
+				)}
+				<PhoneSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title="Session options" testid="phone-session-options-sheet">
+					<div className="flex flex-col gap-5 px-5 pb-6 font-sans text-[15px] text-muted-foreground">
+						{leadingSlot && <div className="lh-phone-mode flex justify-center [&_button]:min-h-9 [&_button]:px-4 [&_button]:text-[13px]">{leadingSlot}</div>}
+						<div className="flex flex-col gap-2">
+							<span className="text-[13px] uppercase tracking-wide">Model</span>
+							<div className="flex flex-wrap gap-2 [&_button]:min-h-9"><ModelControl chatId={chatId} onModelChange={modelChanged} /></div>
+						</div>
+						{(chatId || turns.length > 0) && <div className="text-[14px] [&_.text-xs]:text-[13px]">{detail}</div>}
+					</div>
+				</PhoneSheet>
+			</div>
+		);
+	}
+
+	return (
+		<div
+			data-testid="stats-bar"
+			// pointer-events-auto: the sticky composer wrapper is pointer-events-none
+			// (so its transparent gradient area never blocks scrolling) — this row
+			// must re-enable events or every control on it is dead (the model-
+			// control wave caught this live: buttons rendered, clicks never landed).
+			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+		>
+			{/* The summary button + its popover: the popover anchors to this
+			    wrapper, CENTERED over the button itself (owner, stats round 2)
+			    — not over the whole bar row, which made it line up oddly. The
+			    outside-close ref anchors HERE too (owner, round 3): on the whole
+			    bar it wrapped the model control, so clicking model/thinking never
+			    counted as outside — the asymmetry the owner observed. */}
+			{/* The leading slot (2026-10-04): the leftmost control surface —
+			    the home composer's mode switch. */}
+			{leadingSlot}
+			{/* The left side: the session-data summary — only once a session
+			    exists (turns). Pre-chat renders nothing (see the header). */}
+			{(chatId || turns.length > 0) && (
+			<div ref={barRef} style={{ anchorName }}>
+				{/* No tooltip — the numbers describe themselves and the popover
+			    speaks on click (owner, subtlety round 2026-09-25). */}
+			<button
+				type="button"
+				onClick={() => setOpen((o) => !o)}
+				aria-expanded={open}
+				data-testid="stats-summary"
+				className="flex items-center gap-1.5 tabular-nums transition-colors hover:text-foreground"
+			>
+				<span data-testid="stats-context">
+					{contextLabel}
+				</span>
+				<span aria-hidden>·</span>
+				<span data-testid="stats-cost">{costLabel}</span>
+			</button>
+				{portal && createPortal(
+					<div
+						ref={panelRef}
+						data-testid="stats-detail"
+						style={{ positionAnchor: anchorName, zIndex: INTERACTION_LAYER_Z_BASE + popupLayer.order }}
+						className="lh-stats-detail mb-1.5 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-xl"
+					>
+{detail}
 					</div>,
 					portal,
 				)}

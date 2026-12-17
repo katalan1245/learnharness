@@ -91,7 +91,7 @@ const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 };
 
 /** The job-tool rows (the memory switch carries its own label and help). */
-export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
+export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf", "video"] as const;
 
 function ModelCatalogRefreshRow() {
 	const [state, setState] = useState<keyof typeof CATALOG_REFRESH_MESSAGES>();

@@ -11,6 +11,7 @@ import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { SvgImage } from "@/components/artifacts/svg-image";
 import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
 import { useImageSnapshot } from "./use-image-snapshot";
+import { usePhone } from "@/components/phone/use-phone";
 
 /**
  * Visual artifact card (W6 → ack protocol): the tool part's output is the
@@ -55,6 +56,7 @@ export function VisualOutputCard({
 	const snapshot = useImageSnapshot(result?.image?.snapshotId);
 	const svg = result?.image && snapshot.image ? embedLearnerImage(result.svg, snapshot.image) : result?.svg ?? "";
 	const overlay = useSessionMermaid();
+	const phone = usePhone();
 	const actions = useContext(ChatActionsContext);
 	// Brightness inversion (owner, 2026-10-07): the switch state PERSISTS on
 	// the steer record (details.ui.inverted) — seeded here, written through
@@ -124,6 +126,8 @@ export function VisualOutputCard({
 				}
 				style={{ filter: shownInverted ? "invert(1) hue-rotate(180deg)" : undefined }}
 				data-testid="visual-svg"
+				// Phone: tapping the figure opens the pinch-zoom viewer.
+				onClick={phone && overlay ? () => overlay.openFigure(svg, shownInverted) : undefined}
 			>
 				<SvgImage
 					svg={svg}
@@ -159,7 +163,7 @@ export function VisualOutputCard({
 						title="Download as SVG"
 						onClick={() => downloadFile("figure.svg", svg, "image/svg+xml")}
 						data-testid="visual-download"
-						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:p-2.5"
 					>
 						<DownloadIcon className="size-3.5" />
 					</button>
@@ -170,7 +174,7 @@ export function VisualOutputCard({
 							title="Open fullscreen"
 							onClick={() => overlay.openFigure(svg, shownInverted)}
 							data-testid="visual-open"
-							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:p-2.5"
 						>
 							<MaximizeIcon className="size-3.5" />
 						</button>

@@ -39,7 +39,7 @@ import { preparePluginQuestionSubmission, reconcilePluginQuestionCompatibility, 
 import { searchAvailable, searchProvider } from "./search.ts";
 import { prepareSubmissionImages, prepareSubmissionImageChannels, prepareProblemSubmissionImageChannels, submissionImagePolicyKey } from "./submission-images.ts";
 import { preparePluginProblemSubmission, requirePluginProblemTarget, type ProblemTypeResolver } from "./plugin-problems.ts";
-import { providerKeyPresent } from "./keys.ts";
+import { keyValue, providerKeyPresent } from "./keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
 import { ANTIGRAVITY_PROVIDER } from "../core/contracts/antigravity.ts";
 import { closeLiveAcpSession, verifyAcpResumePrefix } from "../agent/antigravity/acp-agent.ts";
@@ -182,6 +182,8 @@ const jobRunner = createJobRunner({
 	// null = honestly unavailable; the dispatch-level drop (below) uses the
 	// same signal so keyless servers never see the research tool at all.
 	searchProvider,
+	// Videos (owner plan, 2026-12-14): the finder's YouTube key, read fresh.
+	youtubeKey: () => keyValue("YOUTUBE_API_KEY"),
 });
 /** The app's ONE extraction pipeline instance — both front doors share it:
  *  quiz-triggered session runs (turn-service) and notes imports
@@ -913,6 +915,7 @@ export async function handleChatInput(
 						// The registry drop's signal (2026-09-20): no live engine
 						// = no research tool in the teacher's registry.
 						searchAvailable,
+						videoAvailable: () => Boolean(keyValue("YOUTUBE_API_KEY")),
 					},
 					agentOpts,
 				)

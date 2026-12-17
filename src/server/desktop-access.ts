@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { cloudMode, effectiveHost, effectiveOrigin, requestAuthenticated } from "./cloud-auth.ts";
 
 /** Browser-only mode: `next dev` / `next start` without the desktop shell's
  * per-launch secret. */
@@ -26,8 +27,11 @@ export function desktopAPIAuthorized(
 
 /** Same-origin browser controls, not user authentication. Web/dev deliberately
  * retains the existing shared-server/API-key trust model. Never trust forwarded
- * origins or add CORS grants here. A public deployment needs its own access gate. */
-export function subscriptionRequestOrigin(request: Request): string | undefined {
+ * origins or add CORS grants here. A public deployment needs its own access gate:
+ * cloud mode (LH_CLOUD=1) is that gate, and only there does the owner's explicit
+ * LH_TRUST_PROXY=1 let the reverse proxy's X-Forwarded-* name the origin. */
+export function subscriptionRequestOrigin(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (cloudMode(env)) return effectiveOrigin(request, env);
 	try {
 		const url = new URL(request.url);
 		const host = request.headers.get("host") ?? url.host;
@@ -57,6 +61,7 @@ export function browserHostAllowed(host: string | null, env: Record<string, stri
 /** Shared by Proxy and the streamed document route that deliberately bypasses
  * Proxy's truncated body clone. Check before any route-specific work. */
 export function apiRequestRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (cloudMode(env)) return cloudAPIRefusal(request, env);
 	if (browserOnlyMode(env)) return browserAPIRefusal(request, env);
 	if (!desktopAPIAuthorized(request.headers, env)) return "Desktop API access requires the trusted LearnHarness window.";
 }
@@ -76,4 +81,22 @@ export function browserAPIRefusal(request: Request, env: Record<string, string |
 	if ((site !== null && site !== "same-origin") || (origin !== null && origin !== subscriptionRequestOrigin(request))) {
 		return "Cross-site requests to the LearnHarness API are not allowed.";
 	}
+}
+
+export const CLOUD_SIGN_IN_REQUIRED = "Sign in required.";
+
+/** Cloud mode (LH_CLOUD=1): the browser-only Host and cross-site checks,
+ * reverse-proxy aware, plus a valid session cookie on every request. */
+export function cloudAPIRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (!browserHostAllowed(effectiveHost(request, env), env)) {
+		return "This host name is not allowed. Add it to LH_ALLOWED_HOSTS.";
+	}
+	if (!READ_METHODS.has(request.method.toUpperCase())) {
+		const site = request.headers.get("sec-fetch-site");
+		const origin = request.headers.get("origin");
+		if ((site !== null && site !== "same-origin") || (origin !== null && origin !== effectiveOrigin(request, env))) {
+			return "Cross-site requests to the LearnHarness API are not allowed.";
+		}
+	}
+	if (!requestAuthenticated(request, env)) return CLOUD_SIGN_IN_REQUIRED;
 }

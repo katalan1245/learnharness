@@ -63,7 +63,10 @@ export function ChatSessionComposer({
 	onNext,
 	pendingInput = false,
 	clipboard,
+	phoneMic,
 }: {
+	/** Phone layout: the mic button in the composer row (hidden on desktop). */
+	phoneMic?: React.ReactNode;
 	busy: boolean;
 	value: string;
 	revision: number;
@@ -104,6 +107,7 @@ export function ChatSessionComposer({
 			nextProblem={nextProblem}
 			onNext={onNext}
 			clipboard={clipboard}
+			phoneMic={phoneMic}
 		/>
 	);
 }
@@ -124,7 +128,10 @@ export function Composer({
 	defaultDropTarget = true,
 	fileInsertion = true,
 	clipboard,
+	phoneMic,
 }: {
+	/** Phone layout: the mic button in the composer row (hidden on desktop). */
+	phoneMic?: React.ReactNode;
 	busy: boolean;
 	value: string;
 	onChange: (v: string) => void;
@@ -207,7 +214,10 @@ export function Composer({
 				autoFocus={autoFocus}
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
-			<AttachFilesButton editorRef={editorRef} />
+			<span className="flex max-md:order-first">
+				<AttachFilesButton editorRef={editorRef} />
+			</span>
+			{phoneMic}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -227,9 +237,9 @@ export function Composer({
 						type="submit"
 						data-testid="next-problem-button"
 						aria-label="Next problem"
-						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui text-xs font-medium uppercase tracking-wide text-background transition-colors hover:bg-success/85"
+						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui text-xs font-medium uppercase tracking-wide text-background transition-colors hover:bg-success/85 max-md:rounded-full max-md:px-3.5"
 					>
-						Next problem
+						Next<span className="max-md:hidden"> problem</span>
 						<ArrowRightIcon className="size-4" />
 					</button>
 				) : (
@@ -238,7 +248,7 @@ export function Composer({
 						aria-label={busy && !canSend ? "Stop" : "Send"}
 						disabled={!busy && !canSend}
 						className={cn(
-							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors",
+							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors max-md:rounded-full",
 							busy && !canSend
 								? "bg-secondary text-foreground hover:bg-accent"
 								: "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40",

@@ -2,6 +2,13 @@
  * must not prevent access to existing learning data or teaching/practice. */
 export async function register() {
 	if (process.env.NEXT_RUNTIME === "nodejs") {
+		// Cloud mode must never run half-configured (no password = open server).
+		const { cloudConfigError } = await import("./src/server/cloud-auth.ts");
+		const cloudError = cloudConfigError();
+		if (cloudError) {
+			console.error(`[cloud] ${cloudError}`);
+			process.exit(1);
+		}
 		// Node's 250 ms per-address default abandons slow IPv4 connects on DNS64 networks with no IPv6 route.
 		(await import("node:net")).setDefaultAutoSelectFamilyAttemptTimeout(2000);
 		const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");

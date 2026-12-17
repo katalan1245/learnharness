@@ -1,0 +1,34 @@
+# LearnHarness cloud server on your own VPS (e.g. Hetzner), with Caddy for
+# automatic HTTPS. Usage: docs/cloud-deploy.md → "Option B".
+services:
+  learnharness:
+    build: ..
+    restart: unless-stopped
+    env_file: cloud.env
+    environment:
+      LH_TRUST_PROXY: "1"
+    volumes:
+      - lh-data:/data
+    # Only Caddy talks to it; never publish port 3000 to the internet.
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      LH_DOMAIN: ${LH_DOMAIN:?set LH_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - learnharness
+
+volumes:
+  lh-data:
+  caddy-data:
+  caddy-config:

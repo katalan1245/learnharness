@@ -9,7 +9,7 @@
  * Guards: 404 unknown chat, 400 for a body that isn't
  * { input: { messageId, inverted } } or targets no demo/visual steer.
  */
-import { setSteerUiInverted, type SteerDetails } from "@/src/core";
+import { setSteerUiInverted, setSteerUiWatched, type SteerDetails } from "@/src/core";
 import { getChat, stores } from "@/src/server";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -18,7 +18,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 	if (!chat) return Response.json({ error: "Unknown chat" }, { status: 404 });
 
 	const body = (await req.json().catch(() => null)) as { input?: unknown } | null;
-	const input = body?.input as { messageId?: unknown; inverted?: unknown } | null | undefined;
+	const input = body?.input as { messageId?: unknown; inverted?: unknown; watched?: unknown } | null | undefined;
+	// Videos (owner plan, 2026-12-14): { messageId, watched: true } marks a
+	// video steer watched — same silence as the invert switch.
+	if (input && typeof input === "object" && typeof input.messageId === "string" && input.watched === true) {
+		const target = chat.messages.find((m) => m.id === input.messageId);
+		const details = target ? ((target as { details?: unknown }).details as Partial<SteerDetails> | undefined) : undefined;
+		if (details?.kind !== "video") return Response.json({ error: "No video steer with that message id" }, { status: 400 });
+		stores.chatStore.saveMessages(id, setSteerUiWatched(chat.messages, input.messageId));
+		return Response.json({ ok: true });
+	}
 	if (
 		!input ||
 		typeof input !== "object" ||

@@ -29,3 +29,7 @@ xai-credentials.json*
 
 # dev-fresh launcher scratch (fresh-user sim): disposable per launch
 .fresh-data/
+
+# Cloud deployment secrets (deploy/cloud.env.example is the template)
+deploy/cloud.env
+deploy/.env

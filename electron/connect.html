@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Connect to Server</title>
+<style>
+	:root { color-scheme: light dark; --bg: #141414; --fg: #e6e6e6; --muted: #8d8d8d; --border: #333; --field: #1c1c1c; --error: #ef4444; }
+	@media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1a1a1a; --muted: #666; --border: #d4d4d4; --field: #fff; } }
+	* { box-sizing: border-box; }
+	body { margin: 0; padding: 22px 24px; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+	h1 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+	p { margin: 0 0 14px; color: var(--muted); }
+	label { display: block; margin-bottom: 6px; font-size: 13px; }
+	input { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); color: var(--fg); font: inherit; }
+	input:focus { outline: 2px solid #7c8cff; outline-offset: 0; }
+	.error { min-height: 20px; margin: 8px 0 0; color: var(--error); font-size: 13px; }
+	.row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+	button { padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+	button[type=submit] { border-color: transparent; background: var(--fg); color: var(--bg); font-weight: 600; }
+	button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+	<form id="form">
+		<h1>Connect to your server</h1>
+		<p>The app restarts and opens your LearnHarness server instead of the data on this PC. Choose Use Local Server in the same menu to switch back.</p>
+		<label for="url">Server address</label>
+		<input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://learnharness.example.com" required autofocus>
+		<div class="error" id="error" role="alert"></div>
+		<div class="row">
+			<button type="button" id="cancel">Cancel</button>
+			<button type="submit" id="submit">Connect and Restart</button>
+		</div>
+	</form>
+	<script src="connect.js"></script>
+</body>
+</html>

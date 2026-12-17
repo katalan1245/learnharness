@@ -66,6 +66,12 @@ export const AUTH_KEYS: readonly AuthKeyInfo[] = [
 		description: "Hosted web search at ollama.com — requires an Ollama API key. Setting it activates search, not local models.",
 		docsUrl: "https://ollama.com/settings/keys",
 	},
+	{
+		id: "YOUTUBE_API_KEY",
+		label: "YouTube",
+		description: "YouTube Data API v3 key for videos in lessons: the teacher can find and play a YouTube clip. Free, about 90 video searches a day.",
+		docsUrl: "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+	},
 ] as const;
 
 const AUTH_KEY_IDS: ReadonlySet<string> = new Set(AUTH_KEYS.map((k) => k.id));
@@ -205,6 +211,11 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 			return value.startsWith("fc-")
 				? nonEmpty(20)
 				: { ok: false, error: `${id} must start with "fc-" (Firecrawl's key format)` };
+		case "YOUTUBE_API_KEY":
+			// Google API keys: "AIza" + 35 characters.
+			return value.startsWith("AIza")
+				? nonEmpty(30)
+				: { ok: false, error: `${id} must start with "AIza" (a Google API key)` };
 		case "DEEPGRAM_API_KEY":
 			// No public format — the length floor only catches truncated pastes.
 			return nonEmpty(20);

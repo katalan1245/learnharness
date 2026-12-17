@@ -20,8 +20,9 @@ import { InteractionLayersProvider, useInteractionLayers, type InteractionLayers
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
-async function fixture({ desktop = true } = {}) {
+async function fixture({ desktop = true, cloud = false, fetch: fetchImpl }: { desktop?: boolean; cloud?: boolean; fetch?: typeof fetch } = {}) {
 	const { window: win, document: doc } = parseHTML("<html><body><div id='root'></div></body></html>");
+	if (cloud) doc.documentElement.setAttribute("data-lh-cloud", "1");
 	let active: Element = doc.body;
 	Object.defineProperty(doc, "activeElement", { get: () => active });
 	const selection = {
@@ -44,6 +45,7 @@ async function fixture({ desktop = true } = {}) {
 	for (const [name, next] of Object.entries({
 		React, window: win, document: doc, Node: win.Node, HTMLElement: win.HTMLElement, Element: win.Element,
 		Event: win.Event, CustomEvent: win.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, innerWidth: 1000, innerHeight: 800,
+		...(fetchImpl ? { fetch: fetchImpl } : {}),
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
 		Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: next });
@@ -294,5 +296,57 @@ describe("composer attach button", () => {
 		assert.equal(f.pickerClicks, 0);
 		await f.pick([f.file("a.pdf", "/a.pdf")]);
 		assert.equal(f.value, "readthis");
+	});
+});
+
+describe("composer attach button on a cloud server", () => {
+	function fakeServer(reply: (name: string, body: unknown) => { status: number; body: object }) {
+		const calls: { url: string; method?: string; body: unknown }[] = [];
+		const impl = (async (url: string, init?: RequestInit) => {
+			calls.push({ url, method: init?.method, body: init?.body });
+			const name = decodeURIComponent(new URL(url, "http://lh.test").searchParams.get("name") ?? "");
+			const { status, body } = reply(name, init?.body);
+			return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+		}) as unknown as typeof fetch;
+		return { impl, calls };
+	}
+
+	it("without the desktop bridge the paperclip opens the picker directly, uploads, and attaches the server paths", async () => {
+		const server = fakeServer((name) => ({ status: 201, body: { path: `/data/data/uploads/x/${name}` } }));
+		const f = await fixture({ desktop: false, cloud: true, fetch: server.impl });
+		assert.equal(f.button.getAttribute("aria-disabled"), "false");
+		assert.equal(f.button.getAttribute("aria-haspopup"), null, "no Files/Folder menu: folders cannot be uploaded");
+		f.caret(4);
+		await act(async () => { f.button.click(); });
+		assert.equal(f.pickerClicks, 1);
+		const photo = new File(["jpeg bytes"], "board photo.jpg", { type: "image/jpeg" });
+		const notes = new File(["%PDF"], "week 3.pdf", { type: "application/pdf" });
+		await f.pick([photo, notes]);
+		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+		assert.deepEqual(server.calls.map((call) => [call.method, call.url]), [
+			["PUT", "/api/uploads?name=board%20photo.jpg"],
+			["PUT", "/api/uploads?name=week%203.pdf"],
+		]);
+		assert.equal(server.calls[0]!.body, photo, "the File itself is the request body (streamed, not read into memory)");
+		assert.equal(f.value, `read ${["/data/data/uploads/x/board photo.jpg", "/data/data/uploads/x/week 3.pdf"].map(quoteFilePath).join(" ")} this`);
+	});
+
+	it("reports files the server refused and still attaches the rest", async () => {
+		const server = fakeServer((name) => name === "huge.mov" ? { status: 413, body: { error: "Files can be at most 50 MB." } } : { status: 201, body: { path: `/u/${name}` } });
+		const f = await fixture({ desktop: false, cloud: true, fetch: server.impl });
+		await act(async () => { f.button.click(); });
+		await f.pick([new File(["a"], "huge.mov"), new File(["b"], "ok.txt")]);
+		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+		assert.match(f.value, /\/u\/ok\.txt/);
+		assert.match(f.doc.querySelector('[data-testid="attachment-popup"]')?.textContent ?? "", /huge\.mov: Files can be at most 50 MB\./);
+	});
+
+	it("a plain browser (not cloud) keeps the explanation and never uploads", async () => {
+		const server = fakeServer(() => ({ status: 500, body: {} }));
+		const f = await fixture({ desktop: false, cloud: false, fetch: server.impl });
+		assert.equal(f.button.getAttribute("aria-disabled"), "true");
+		await act(async () => { f.button.click(); });
+		assert.equal(f.pickerClicks, 0);
+		assert.equal(server.calls.length, 0);
 	});
 });

@@ -26,11 +26,14 @@ export interface JobToolContext {
 	/** Fire the background runner for a fresh job — fire-and-forget. The
 	 *  input rides along because the spawn happens MID-STREAM, before
 	 *  onFinish persists the tool part — a transcript scan would race it. */
-	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput) => void;
+	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput | VideoInput) => void;
 	/** Search-provider availability, retained for existing composition seams.
 	 *  Research dispatch does not depend on it: web_fetch is keyless and
 	 *  web_search reports a missing provider as a recoverable tool result. */
 	searchAvailable?: () => boolean;
+	/** Videos (owner plan, 2026-12-14): the `video` tool is offered only
+	 *  while a YouTube key is set. Absent = never offered. */
+	videoAvailable?: () => boolean;
 }
 
 export const researchInputSchema = Type.Object({
@@ -82,6 +85,16 @@ export const visualInputSchema = Type.Object({
 	),
 });
 
+export const videoInputSchema = Type.Object({
+	topic: Type.String({ minLength: 1, description: "Short topic for the card while the video is found, e.g. 'Eigenvectors, geometric intuition'." }),
+	brief: Type.String({
+		minLength: 1,
+		description:
+			"What the video must show or explain, the learner's level and what they already know, and anything to avoid. " +
+			"The finder sees NOTHING else of the lesson.",
+	}),
+});
+
 export const pdfInputSchema = Type.Object({
 	path: Type.String({ description: "Path to the learner's PDF (relative or absolute), exactly as they gave it." }),
 	question: Type.String({
@@ -100,7 +113,7 @@ function dispatch(
 	kind: JobRecord["kind"],
 	toolCallId: string,
 	ack: string,
-	input: ResearchInput | DemoInput | VisualInput | PdfInput,
+	input: ResearchInput | DemoInput | VisualInput | PdfInput | VideoInput,
 ): string {
 	const existing = ctx.jobStore.findJobByToolCallId(ctx.chatId, toolCallId);
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
@@ -120,6 +133,17 @@ const VISUAL_ACK =
 const PDF_ACK =
 	"This call is fire-and-forget: continue your turn and keep teaching — do not wait, poll, or mention waiting. " +
 	"The document brief arrives as a new message when ready; weave it into the lesson and cite its pages.";
+
+const VIDEO_ACK =
+	"This call is fire-and-forget: continue your turn and keep teaching — do not wait, poll, or mention waiting. " +
+	"The chosen video arrives as a new message when ready and plays in the lesson; introduce it then.";
+
+const VIDEO_DESCRIPTION =
+	"Dispatch a background sub-agent that finds an existing English YouTube video for the lesson and marks the part to watch " +
+	"(it searches, reads captions where it can, and checks the video). The video appears in the lesson as a player cued to " +
+	"that part. Use it when a real video would explain something better than text or a demo (a physical process, a famous " +
+	"lecture, a worked example on a board), and whenever the learner asks for a video. Not for every concept; one at a time. " +
+	"The call is ASYNC and fire-and-forget — it resolves immediately and your turn continues; the video arrives later as a new message.";
 
 const RESEARCH_DESCRIPTION =
 	"Dispatch a background web-research agent: fact verification, current data, or niche specifics you are not certain about. " +
@@ -204,6 +228,19 @@ export function jobTools(ctx: JobToolContext): Record<string, AgentTool<any>> {
 				return dispatch(ctx, "visual", toolCallId, VISUAL_ACK, input);
 			}),
 		},
+		...(ctx.videoAvailable?.()
+			? {
+					video: {
+						name: "video",
+						label: "video",
+						description: VIDEO_DESCRIPTION,
+						parameters: videoInputSchema,
+						execute: serverExecute("video", videoInputSchema, (input, { toolCallId }) =>
+							dispatch(ctx, "video", toolCallId, VIDEO_ACK, input),
+						),
+					} satisfies AgentTool<any>,
+				}
+			: {}),
 		pdf: {
 			name: "pdf",
 			label: "pdf",
@@ -227,3 +264,4 @@ export type ResearchInput = Static<typeof researchInputSchema>;
 export type DemoInput = Static<typeof demoInputSchema>;
 export type VisualInput = Static<typeof visualInputSchema>;
 export type PdfInput = Static<typeof pdfInputSchema>;
+export type VideoInput = Static<typeof videoInputSchema>;

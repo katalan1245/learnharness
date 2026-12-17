@@ -17,7 +17,10 @@ export interface ResolvedFileAccessPolicy {
 }
 
 const OPEN_POLICY: FileAccessPolicy = { restricted: false, folders: [] };
-let currentPolicy: () => FileAccessPolicy = () => OPEN_POLICY;
+/** Until the server composition root installs its policy: open as before,
+ *  except in cloud mode (LH_CLOUD=1), where nothing is readable. */
+const CLOSED_POLICY: FileAccessPolicy = { restricted: true, folders: [] };
+let currentPolicy: () => FileAccessPolicy = () => process.env.LH_CLOUD === "1" ? CLOSED_POLICY : OPEN_POLICY;
 
 export function setFileAccessPolicy(provider: () => FileAccessPolicy): void { currentPolicy = provider; }
 

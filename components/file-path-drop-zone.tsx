@@ -5,11 +5,24 @@ import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
 import { appendToPrimaryInput } from "@/components/dictation";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { cloudUploadsEnabled, uploadFailureNotice, uploadFilesToCloud } from "@/components/cloud-uploads";
 
 export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
 
+/** Where dropped paths go: the focused path input in the zone, else the
+ * primary composer. Returns a notice when neither exists. */
+function insertDroppedPaths(zone: HTMLElement, paths: string[]): string | null {
+	const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
+	if (focused && zone.contains(focused)) {
+		focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
+		return null;
+	}
+	return appendToPrimaryInput(paths.map(quoteFilePath).join(" ")) ? null : "Open a chat to attach file paths.";
+}
+
 /** The content area only: the sidebar is deliberately outside this zone.
- * Existing files stay where they are; only quoted path strings enter drafts. */
+ * Existing files stay where they are; only quoted path strings enter drafts.
+ * On a cloud server (no desktop bridge) dropped files upload first. */
 export function FilePathDropZone({ children, className, onContentRoot }: {
 	children: React.ReactNode;
 	className?: string;
@@ -68,6 +81,17 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				event.stopPropagation();
 				clearDrag();
 				const resolve = window.lh?.getPathForFile;
+				if (!resolve && cloudUploadsEnabled()) {
+					const zone = event.currentTarget;
+					const files = Array.from(event.dataTransfer.files);
+					if (files.length === 0) return;
+					setNotice(files.length === 1 ? `Uploading ${files[0]!.name}…` : `Uploading ${files.length} files…`);
+					void uploadFilesToCloud(files).then(({ paths, failures }) => {
+						const missing = paths.length > 0 ? insertDroppedPaths(zone, paths) : null;
+						setNotice(missing ?? uploadFailureNotice(failures));
+					});
+					return;
+				}
 				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
 				// Inspect only the dropped item's type, never traverse its entries.
 				// Positively known directories get a durable trailing separator.
@@ -89,13 +113,8 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					setNotice("No local file paths were available. Drop existing files or folders from your computer.");
 					return;
 				}
-				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
-				if (focused && event.currentTarget.contains(focused)) {
-					focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
-				} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
-					setNotice("Open a chat to attach file paths.");
-					return;
-				}
+				const missing = insertDroppedPaths(event.currentTarget, paths);
+				if (missing) { setNotice(missing); return; }
 				setNotice(skipped ? "Some dropped items had no available file path." : "");
 			}}
 		>
@@ -104,7 +123,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				<div data-testid="file-path-drop-indicator" className="pointer-events-none absolute inset-2 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/85 p-6 text-center backdrop-blur-sm">
 					<div className="flex max-w-md flex-col items-center gap-3">
 						<FileSymlinkIcon className="size-8 text-primary" aria-hidden />
-						<span className="font-ui text-sm">{window.lh?.getPathForFile ? "Drop to attach file paths" : BROWSER_NOTICE}</span>
+						<span className="font-ui text-sm">{window.lh?.getPathForFile ? "Drop to attach file paths" : cloudUploadsEnabled() ? "Drop to upload and attach" : BROWSER_NOTICE}</span>
 					</div>
 				</div>
 			)}

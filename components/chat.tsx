@@ -39,6 +39,9 @@ import { AnsweredCard } from "@/components/answered-card";
 import { MalformedQuestion } from "@/components/malformed-question";
 import { SubagentSteerCard } from "@/components/artifacts/steer-card";
 import { ChatSessionComposer } from "@/components/composer";
+import { PhoneMicButton } from "@/components/phone/mic-button";
+import { PhoneSessionMenu } from "@/components/phone/session-menu";
+import { usePhone } from "@/components/phone/use-phone";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { dockStateKey } from "@/components/dock-state-key";
@@ -145,7 +148,7 @@ import { toggleAllDisclosures } from "@/components/disclosure-store";
  * Full (unset) is exactly the full-bleed column above.
  */
 const COLUMN = "lh-transcript-column mx-auto w-full px-6";
-const DOCK = "mx-auto w-full max-w-[46rem] px-4";
+const DOCK = "mx-auto w-full max-w-[46rem] px-4 max-md:flex max-md:flex-col max-md:px-3";
 // The DOCK container's fixed width (46rem, questionCardGeometry at the
 // root font size — with its horizontal chrome, px-4 + the shell's 1px
 // borders: an adapted card's content width plus that chrome is the
@@ -394,6 +397,9 @@ export function Chat({
 	// its 2.5s poll is only a backstop.
 	const [titleText, setTitleText] = useState(title);
 	const [renaming, setRenaming] = useState(false);
+	// Phone (Phase 6): tapping the title opens the session menu sheet.
+	const phone = usePhone();
+	const [phoneMenu, setPhoneMenu] = useState(false);
 	const [titleDraft, setTitleDraft] = useState("");
 	const titleInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1837,7 +1843,7 @@ export function Chat({
 								data-plugin-chrome-title
 								aria-label="Session title"
 								title="Rename this session"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content]"
+								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content] max-md:max-w-full max-md:text-[21px]"
 							/>
 							{/* flex-1 spacer during rename too, so the chips stay at
 							    the right edge; clicks here commit via the header
@@ -1855,11 +1861,13 @@ export function Chat({
 <button
 							type="button"
 														onClick={() => {
+								if (phone) { setPhoneMenu(true); return; }
 								setTitleDraft(titleText);
 								setRenaming(true);
 							}}
 							data-plugin-chrome-title
-							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent"
+							data-testid="session-title"
+							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent max-md:-mx-1 max-md:cursor-pointer max-md:px-1 max-md:text-[21px] max-md:leading-tight"
 						>
 							{titleText}
 							</button>
@@ -1911,8 +1919,8 @@ export function Chat({
 							aria-hidden="true"
 							className="pointer-events-none flex shrink-0 select-none items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
 						>
-							<DumbbellIcon className="size-3" />
-							Practice
+							<DumbbellIcon className="size-3 max-md:size-4" />
+							<span className="max-md:sr-only">Practice</span>
 						</span>
 					) : (
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
@@ -1920,6 +1928,10 @@ export function Chat({
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
 				</TopBar>
 
+				{phone && (
+					<PhoneSessionMenu open={phoneMenu} onClose={() => setPhoneMenu(false)} chatId={chatId} title={titleText}
+						onRename={() => { setTitleDraft(titleText); setRenaming(true); }} />
+				)}
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} data-page-main-body="" className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
@@ -2309,6 +2321,7 @@ export function Chat({
 							nextProblem={nextReady}
 							onNext={sendNext}
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
+							phoneMic={<PhoneMicButton dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 						/>
 					}
 					onSubmitAnswer={(output) => {

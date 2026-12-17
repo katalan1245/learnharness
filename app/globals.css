@@ -1008,3 +1008,148 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	outline: 1px solid var(--border);
 	border-radius: 0.25rem;
 }
+
+/* Safe areas (iPhone home-screen app, viewport-fit=cover in app/layout.tsx):
+   keep the app clear of the notch, status bar and home indicator. The
+   insets are 0 everywhere else, so desktop and ordinary browsers are
+   unchanged. Page frames are h-dvh; shrink them by the vertical insets so
+   they fit inside the padded app frame. Unlayered, so these win over the
+   Tailwind utilities. */
+[data-app-frame] {
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+[data-app-frame] [data-page-frame] {
+	height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Phone layout (Phase 6) ──────────────────────────────────────────────
+   Below 48rem — the same query as usePhone() (components/phone/use-phone.ts)
+   and Tailwind's max-md. Nothing here applies at desktop widths. */
+@media (width < 48rem) {
+	html { -webkit-text-size-adjust: 100%; }
+	body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+	/* The tabbed home keeps its pages clear of the bottom tab bar. */
+	[data-app-frame][data-phone-tabs] {
+		padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+	}
+	[data-app-frame][data-phone-tabs] [data-page-frame] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - 50px - env(safe-area-inset-bottom, 0px));
+	}
+	.lh-phone-tab-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+	/* Keyboard open (components/phone/keyboard.ts): the app fits above it. */
+	html[data-lh-keyboard] [data-app-frame],
+	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] {
+		padding-bottom: 0;
+	}
+	html[data-lh-keyboard] [data-app-frame] [data-page-frame],
+	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] [data-page-frame] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--lh-keyboard, 0px));
+	}
+	html[data-lh-keyboard] .lh-phone-tab-bar {
+		display: none;
+	}
+	/* iOS zooms into any focused field under 16px: keep every field at 16. */
+	input, textarea, select, [contenteditable="true"], .lh-input { font-size: 16px; }
+	/* Dictation shows in the row above the composer only while recording;
+	   the idle mic lives in the composer row (components/phone/mic-button.tsx). */
+	.lh-phone-dictation:not(:has([data-testid="dictation-bar"])) { display: none; }
+	/* Tables keep readable columns and scroll sideways inside their own
+	   wrapper (md-blocks.tsx) instead of crushing every cell. */
+	[data-streamdown="table"] :is(td, th) { min-width: 8.5rem; }
+	[data-streamdown="table"] :is(td, th):first-child { min-width: 6rem; }
+	[data-streamdown="table"] [data-streamdown="inline-code"] { overflow-wrap: normal; word-break: normal; }
+	/* Every dialog becomes an iOS bottom sheet: full width, rounded top,
+	   clear of the home indicator, sliding up from the bottom edge. */
+	[data-host-backdrop] { align-items: flex-end; justify-content: center; padding: 0; }
+	[data-host-frame] {
+		position: relative;
+		width: 100%;
+		max-width: 100%;
+		max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+		border-radius: 22px 22px 0 0;
+		border-width: 1px 0 0 0;
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		animation: lh-sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+	}
+	[data-host-frame][data-phone-full] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+	}
+	/* The graph's top chrome spans the screen (no sidebar toggle on the
+	   phone home): the row stretches and the search takes the free width. */
+	[data-graph-right-chrome].lh-wco-floating {
+		left: 0.75rem;
+		right: calc(0.75rem + var(--lh-panel-reveal-offset, 0px));
+		max-width: none;
+	}
+	[data-graph-right-chrome] > div:first-child {
+		align-self: stretch;
+	}
+	/* The right panel (pinned side question, plugin panels) cannot share a
+	   phone's width with the lesson: open, it covers the screen like a pushed
+	   page; its tab row's hide button returns to the lesson. */
+	.lh-right-panel:not([hidden]) {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		width: 100%;
+		max-width: none !important;
+		border-left-width: 0;
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.lh-right-panel[data-right-panel-motion] {
+		transition: none;
+	}
+	.lh-right-panel [data-right-panel-inner] {
+		width: 100% !important;
+	}
+	.lh-right-panel > [role="separator"] {
+		display: none;
+	}
+	/* The floating side question docks to the bottom edge as a sheet. */
+	[data-testid="side-thread-popover"] {
+		left: 0 !important;
+		right: 0 !important;
+		top: auto !important;
+		bottom: 0 !important;
+		width: 100% !important;
+		height: auto !important;
+		max-height: calc(70dvh) !important;
+		border-width: 1px 0 0 0;
+		border-radius: 22px 22px 0 0;
+		padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		background: var(--card);
+		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	[data-side-resize] {
+		display: none;
+	}
+	[data-testid="side-thread-header"] button {
+		width: 2.5rem;
+		height: 2.5rem;
+	}
+	/* Full-screen views inside the session area (media viewer, plan popup):
+	   a solid surface — the blurred transcript behind reads as noise on a
+	   small screen — and a 44px close target. */
+	[data-page-surface-frame] {
+		background: var(--background);
+		backdrop-filter: none;
+	}
+	[data-page-surface-corner-close] {
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 9999px;
+	}
+	[data-page-surface-corner-close] svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+}
+@keyframes lh-sheet-up {
+	from { transform: translateY(100%); }
+	to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-host-frame] { animation: none; }
+}

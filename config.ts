@@ -32,6 +32,9 @@ export const PATHS = {
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */
 	debug: path.join(/* turbopackIgnore: true */ DATA_ROOT, "debug"),
+	/** Cloud mode (LH_CLOUD=1): learner files uploaded from phone/browser.
+	 *  The only folder agents may read there (src/server/file-access.ts). */
+	uploads: path.join(/* turbopackIgnore: true */ DATA_ROOT, "uploads"),
 } as const;
 
 // ─── Models ────────────────────────────────────────────────────────────────

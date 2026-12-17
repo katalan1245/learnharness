@@ -15,6 +15,9 @@ export type SelectionDismissReason = "interaction" | "cancel";
 const EDGE = 8;
 const MULTI_CLICK_SETTLE_MS = 500;
 const SCROLL_SETTLE_MS = 150;
+/** Touch (Phase 6): iOS selects text by long-press and handle drags, with no
+ *  mouseup at the end — the toolbar shows once the selection stops changing. */
+const TOUCH_SETTLE_MS = 450;
 
 export function resolveSelectionActionPosition({ bounds, selectionRect, pointer, viewport }: {
 	bounds: RectLike;
@@ -56,6 +59,7 @@ export function observeSelectionActions({ element, getActionElement, restoreAfte
 	const document = element.ownerDocument;
 	let pointerDown = false;
 	let gesture = false;
+	let touch = false;
 	let shown = false;
 	let timer: number | undefined;
 	let frame: number | undefined;
@@ -94,9 +98,12 @@ export function observeSelectionActions({ element, getActionElement, restoreAfte
 	const pointerDownCapture = (event: PointerEvent) => {
 		if (onAction(event.target)) { clearPending(); clearScroll(); return; }
 		if (shown || timer !== undefined || frame !== undefined || scrollTimer !== undefined) dismiss("interaction");
-		pointerDown = true;
+		// A finger never ends with mouseup after a long-press selection, so a
+		// touch press is not a pointer gesture: selectionchange reports it.
+		touch = event.pointerType === "touch";
+		pointerDown = !touch;
 		const target = event.target as Element | null;
-		gesture = event.button === 0 && !event.defaultPrevented && element.contains(target) && !target?.closest("button, [role=button]");
+		gesture = !touch && event.button === 0 && !event.defaultPrevented && element.contains(target) && !target?.closest("button, [role=button]");
 	};
 	const mouseUp = (event: MouseEvent) => {
 		pointerDown = false;
@@ -132,6 +139,12 @@ export function observeSelectionActions({ element, getActionElement, restoreAfte
 	return {
 		selectionChanged() {
 			if (pointerDown) { if (shown) dismiss("cancel"); return; }
+			if (touch) {
+				// Handles are still moving: hide, and show again once it settles.
+				if (shown) { shown = false; onDismiss("cancel"); }
+				schedule(TOUCH_SETTLE_MS, null);
+				return;
+			}
 			if (timer === undefined && frame === undefined) schedule(0, null);
 		},
 		cancel() { clearPending(); clearScroll(); shown = false; },
