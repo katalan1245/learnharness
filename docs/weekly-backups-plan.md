@@ -1,6 +1,6 @@
 # Weekly backups — plan
 
-Status: **awaiting owner approval** (2026-12-17).
+Status: **dropped by the owner (2026-12-17)**, not built.
 
 ## Decisions (owner, 2026-12-17)
 
