@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { MenuSheetContext } from "@/components/menu-sheet-context";
 import { fuzzyScore } from "@/src/core";
 
 /** The model picker's search, arrow-walk, row styling and scrolling machine.
@@ -41,7 +42,8 @@ export function SearchMenuList<T>({
 	const listRef = useRef<HTMLUListElement>(null);
 	const focusSearch = () => searchRef.current?.focus();
 
-	useEffect(() => { searchRef.current?.focus(); }, []);
+	const inSheet = useContext(MenuSheetContext);
+	useEffect(() => { if (!inSheet) searchRef.current?.focus(); }, [inSheet]);
 	useEffect(() => {
 		if (menuIdx === null) return;
 		listRef.current?.querySelector(`[data-idx="${menuIdx}"]`)?.scrollIntoView({ block: "nearest" });

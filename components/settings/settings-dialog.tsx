@@ -53,6 +53,7 @@ import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
 import type { ModelsSettings } from "@/src/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
+import { SettingsDialogContext, useSettingsDialog } from "./settings-dialog-context.ts";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { KeysSection } from "./keys-section.tsx";
 import { Hint } from "@/components/ui/hint";
@@ -84,7 +85,7 @@ type SectionId = (typeof SECTIONS)[number]["id"] | "data" | "plugins" | "core-pl
  *  click lands on the Deepgram row). `row` is the KEY ID (the env-var
  *  name, e.g. DEEPGRAM_API_KEY — KeysSection's openRow state), not the
  *  row's testid. */
-const DialogContext = createContext<{ open: (section?: string, row?: string) => void }>({ open: () => {} });
+const DialogContext = SettingsDialogContext;
 // Authority belongs to the persistent Settings host, not a particular field or
 // open/close lifetime: a delayed response must not roll back a newer ACK.
 interface SettingsWriteOrder {
@@ -155,9 +156,7 @@ export function SettingsDialogProvider({
 	);
 }
 
-export function useSettingsDialog() {
-	return useContext(DialogContext);
-}
+export { useSettingsDialog };
 
 function SettingsDialog({
 	onClose,

@@ -522,7 +522,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 											{openMenu?.slot === slot && openMenu.kind === "model" && (
 												<MenuShell
 													anchorTestid={`setup-trigger-${slot}`}
-													testid={`setup-menu-${slot}`}
+													phoneSheet="Model" testid={`setup-menu-${slot}`}
 													onClose={() => { setOpenMenu(null); return "closed"; }}
 													preferredSide="down"
 													align="left"
@@ -573,7 +573,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 											{openMenu?.slot === slot && openMenu.kind === "thinking" && (
 												<MenuShell
 													anchorTestid={`setup-thinking-${slot}`}
-													testid={`setup-thinking-menu-${slot}`}
+													phoneSheet="Thinking" testid={`setup-thinking-menu-${slot}`}
 													onClose={() => { setOpenMenu(null); return "closed"; }}
 													preferredSide="down"
 													align="left"

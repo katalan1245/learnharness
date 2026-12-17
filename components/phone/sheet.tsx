@@ -21,7 +21,11 @@ export function PhoneSheet({
 	testid,
 	children,
 	className,
+	focusFields = true,
 }: {
+	/** false: open with focus on the sheet itself, never in a text field
+	 *  (no keyboard until the person taps one). */
+	focusFields?: boolean;
 	open: boolean;
 	onClose: () => void;
 	title?: string;
@@ -32,6 +36,7 @@ export function PhoneSheet({
 	className?: string;
 }) {
 	const layerId = useId();
+	const bodyRef = useRef<HTMLDivElement>(null);
 	return (
 		<HostDialog
 			open={open}
@@ -39,12 +44,18 @@ export function PhoneSheet({
 			ownerId={null}
 			onClose={() => { onClose(); return "closed"; }}
 			aria-label={title ?? "Sheet"}
+			initialFocusRef={focusFields ? undefined : bodyRef}
 			frame={<div data-phone-sheet="" data-phone-full={full ? "" : undefined} data-testid={testid}
 				className={cn("lh-phone-sheet flex flex-col bg-card text-foreground", className)} />}
 			backdropProps={{ className: "lh-phone-sheet-backdrop fixed inset-0 z-50 flex items-end bg-black/45", "data-testid": testid ? `${testid}-backdrop` : undefined }}
 		>
-			<SheetHandle title={title} onClose={onClose} />
-			{children}
+			{focusFields ? <>
+				<SheetHandle title={title} onClose={onClose} />
+				{children}
+			</> : <div ref={bodyRef} tabIndex={-1} className="flex min-h-0 flex-col outline-none">
+				<SheetHandle title={title} onClose={onClose} />
+				{children}
+			</div>}
 		</HostDialog>
 	);
 }

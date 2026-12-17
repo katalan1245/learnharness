@@ -680,7 +680,7 @@ export function AgentSection({
 									<MenuShell
 										preferredSide="down"
 											anchorTestid={`slot-model-${slot}`}
-										testid={`slot-model-menu-${slot}`}
+										phoneSheet="Model" testid={`slot-model-menu-${slot}`}
 										onClose={() => { setOpenMenu(null); return "closed"; }}
 										menuClass="flex w-[22rem] flex-col rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
 									>
@@ -709,7 +709,7 @@ export function AgentSection({
 									<MenuShell
 										preferredSide="down"
 											anchorTestid={`slot-thinking-${slot}`}
-										testid={`slot-thinking-menu-${slot}`}
+										phoneSheet="Thinking" testid={`slot-thinking-menu-${slot}`}
 										onClose={() => { setOpenMenu(null); return "closed"; }}
 										menuClass="flex w-44 flex-col gap-0.5 rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
 									>

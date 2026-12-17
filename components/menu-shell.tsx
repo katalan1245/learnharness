@@ -5,6 +5,9 @@ import { computePopupPlacement, popupAnchorRect, useAnchoredPlacement, type Popu
 import { createPortal } from "react-dom";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, type CloseOutcome, type CloseReason } from "./interaction-layers";
+import { PhoneSheet } from "./phone/sheet";
+import { usePhone } from "./phone/use-phone";
+import { MenuSheetContext } from "./menu-sheet-context";
 
 /**
  * THE shared menu shell (menu standardization, fix wave chunk B): one
@@ -61,7 +64,30 @@ export const menuAnchorRect = popupAnchorRect;
  *  ref) or `anchorTestid` (the settings section's pattern — the trigger is
  *  queried by testid at place time); `getAnchorRect` adds a virtual anchor
  *  (e.g. the cited text's last line) that wins whenever it yields a rect. */
-export function MenuShell({
+type MenuShellProps = Parameters<typeof MenuPopover>[0] & {
+	/** On the phone layout, show this menu as a bottom sheet with this
+	 *  title instead of an anchored dropdown (model and thinking menus). */
+	phoneSheet?: string;
+};
+
+export function MenuShell({ phoneSheet, ...props }: MenuShellProps) {
+	const phone = usePhone();
+	if (phone && phoneSheet !== undefined) {
+		return (
+			<PhoneSheet open title={phoneSheet} testid={props.testid} focusFields={false}
+				onClose={() => { props.onClose?.("dismiss"); }}>
+				<MenuSheetContext.Provider value={true}>
+					<div data-lh-menu="" data-lh-menu-sheet="" className="lh-phone-menu flex max-h-[75dvh] flex-col overflow-y-auto px-3 pb-[max(env(safe-area-inset-bottom),12px)] text-[15px] [&_input]:py-2.5 [&_input]:text-base [&_li>button]:py-2.5 [&>button]:py-3.5 [&_ul]:max-h-[60dvh]">
+						{props.children}
+					</div>
+				</MenuSheetContext.Provider>
+			</PhoneSheet>
+		);
+	}
+	return <MenuPopover {...props} />;
+}
+
+function MenuPopover({
 	anchorRef,
 	anchorTestid,
 	getAnchorRect,

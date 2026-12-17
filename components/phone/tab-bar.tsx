@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ActivityIcon, DumbbellIcon, GraduationCapIcon, MessagesSquareIcon, PlusIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { useActivity, toBlobs } from "@/components/activity-dock";
-import { useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
+import { useSettingsDialog } from "@/components/settings/settings-dialog-context.ts";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, SheetRow } from "./sheet";
 import { phoneTabOf, type PhoneTab } from "./use-phone";
