@@ -18,6 +18,8 @@ Turned sideways, an iPhone 17 is 874 × 402 points. That's wider than the phone 
 - **What's docked:** the **latest** media in the lesson, switching automatically when a new one
   arrives. In the chat, each media card becomes a one-line chip; tapping an older chip docks
   that one.
+- **Focus mode** (both orientations): a Focus button in the lesson header hides the menus so
+  the lesson fills the screen.
 
 ## Plan
 
@@ -73,13 +75,30 @@ Unaffected:
 - **Turning upright** returns to today's phone lesson, with the cards inline again. No state is
   lost: the video keeps its place where the browser allows, and the scroll position is kept.
 
+### 4. Focus mode (upright and sideways)
+
+- **Turning it on:** a **Focus** button in the lesson header. It hides the tab bar (upright) or
+  the side rail (sideways), and the header shrinks to a thin strip that hides itself while you
+  read.
+- **What stays:**
+  - the chat and the composer;
+  - sideways, the media dock too. It grows to take the rail's space.
+- **Getting the controls back:** tap the top edge or swipe down to show the header for a
+  moment (back, title, Focus). Tap **Focus** again to leave Focus mode.
+- **Remembered:** per device, so if you leave a lesson in focus the next lesson opens in focus
+  too.
+- **On the iPhone Home Screen app** there are no Safari bars, so Focus is truly edge to edge.
+  In a Safari tab, Safari's own bars stay: iPhones don't let web pages hide them.
+
 ## Testing
 
 - Playwright at iPhone 17 landscape (874 × 402, touch) and portrait (402 × 874):
   - Sessions, Graph, Activity, Settings, and a sheet;
   - a lesson without media, and the sample video lesson (dock, chips, switching, new-media
     pill, full screen);
-  - rotation both ways mid-lesson.
+  - rotation both ways mid-lesson;
+  - Focus on and off in both orientations, the controls coming back, and staying on after
+    reload.
 - Regressions:
   - desktop at 1440 × 900 is unchanged;
   - an iPad-size check;
