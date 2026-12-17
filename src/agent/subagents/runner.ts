@@ -20,6 +20,8 @@ import {
 	type UsageStepLike,
 	type VisualResult,
 	type VisualToolInput,
+	type VideoResult,
+	type VideoToolInput,
 } from "../../core/contracts.ts";
 import { isJobLive, registerJobAbort, unregisterJobAbort } from "./aborts.ts";
 import * as fs from "node:fs/promises";
@@ -32,6 +34,8 @@ import { runDemoBuilder } from "./demo-builder.ts";
 import { runPdfReaderAgent } from "./pdf-reader.ts";
 import { runResearcherAgent } from "./researcher.ts";
 import { runVisualMaker } from "./visual-maker.ts";
+import { failedVideo, runVideoFinder } from "./video-finder.ts";
+import type { FetchLike } from "../tools/youtube.ts";
 import { loadLearnerImage, type LearnerImage } from "../tools/learner-image.ts";
 import { loadPdfFigureSource, type PdfFigureSource } from "../tools/pdf-figure.ts";
 
@@ -66,7 +70,7 @@ export const visualModelOverride: { current?: PiEngine } = {};
 export const pdfModelOverride: { current?: PiEngine } = {};
 
 /** The dispatch-time tool input (from src/agent/tools/jobs.ts schemas). */
-type JobToolInput = ResearchToolInput | DemoToolInput | VisualToolInput | PdfToolInput;
+type JobToolInput = ResearchToolInput | DemoToolInput | VisualToolInput | PdfToolInput | VideoToolInput;
 
 export interface JobRunnerDeps {
 	chatStore: ChatStore;
@@ -98,6 +102,11 @@ export interface JobRunnerDeps {
 	 *  Injected because the agent layer may not read the key store; absent
 	 *  in tests that inject engines directly (test engines never owe a key). */
 	providerKeyMissing?: (provider: string, tier: ModelSlotName) => ProviderKeyMissing | null;
+	/** The YouTube Data API key (videos-in-lessons plan), read fresh per
+	 *  job; undefined = videos honestly unavailable. */
+	youtubeKey?: () => string | undefined;
+	/** Test seam: an offline fetch for the video finder's YouTube calls. */
+	youtubeFetch?: FetchLike;
 }
 
 export interface JobRunner {
@@ -129,6 +138,8 @@ const KIND_ROLE: Record<BuiltinJobKind, ModelRole> = {
 	demo: "demoBuilder",
 	visual: "visualMaker",
 	pdf: "pdfReader",
+	// The video finder shares the researcher's model (owner plan, 2026-12-14).
+	video: "researcher",
 };
 
 export function createJobRunner(deps: JobRunnerDeps): JobRunner {
@@ -192,6 +203,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 		demo: (jobId, engine, input, loop) => runDemoJob(jobId, engine, input, loop),
 		visual: (jobId, engine, input, loop) => runVisualJob(jobId, engine, input, loop),
 		pdf: (jobId, engine, input, loop) => runPdfJob(jobId, engine, input, loop),
+		video: (jobId, engine, input, loop) => runVideoJob(jobId, engine, input, loop),
 	};
 
 	async function runJob(jobId: string, input?: JobToolInput): Promise<void> {
@@ -224,8 +236,10 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				| PdfToolInput
 				| undefined;
 			const pdf = resolved as PdfToolInput | undefined;
-			const failure: ResearchResult | DemoResult | VisualResult | PdfResult =
-				job.kind === "research"
+			const failure: ResearchResult | DemoResult | VisualResult | PdfResult | VideoResult =
+				job.kind === "video"
+					? failedVideo(videoTopic(resolved as VideoToolInput | undefined), reason)
+					: job.kind === "research"
 					? { brief: `Research failed: ${reason}`, sources: [] }
 					: job.kind === "demo"
 						? {
@@ -323,7 +337,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 	 * Save the computation outcome and session delivery obligation together.
 	 * Worker liveness ends after cleanup, not after a lesson consumes the result.
 	 */
-	async function finishJob(jobId: string, result: ResearchResult | DemoResult | VisualResult | PdfResult): Promise<void> {
+	async function finishJob(jobId: string, result: ResearchResult | DemoResult | VisualResult | PdfResult | VideoResult): Promise<void> {
 		const job = jobStore.getJob(jobId);
 		if (!job) return;
 		// Aborted mid-run (abortJob flips the record before
@@ -423,6 +437,50 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 			await finishJob(jobId, { brief: `Research failed: ${reason}`, sources: [] });
 		} finally {
 			await fs.rm(pdfDir, { recursive: true, force: true });
+		}
+	}
+
+	// ─── video ──────────────────────────────────────────────────────────────
+
+	async function runVideoJob(
+		jobId: string,
+		model: PiEngine | undefined,
+		passedInput: JobToolInput | undefined,
+		loop: LoopContext,
+	): Promise<void> {
+		const ctx = jobContext(jobId);
+		if (!ctx) return;
+		const { job } = ctx;
+		const input = (passedInput ?? resolveInput(job, passedInput)) as VideoToolInput | undefined;
+		const topic = videoTopic(input);
+		const brief = typeof input?.brief === "string" ? input.brief : "";
+		const key = deps.youtubeKey?.();
+		if (!key) {
+			if (stillRunning(jobId)) jobStore.updateJob(jobId, { error: "no YouTube key" });
+			await finishJob(jobId, failedVideo(topic, "no YouTube key is set (Settings → Providers)"));
+			return;
+		}
+		try {
+			jobStore.updateJob(jobId, { activity: "finding a video" });
+			const result = await runVideoFinder(
+				{ topic, brief },
+				{
+					engine: model,
+					key,
+					fetch: deps.youtubeFetch,
+					abortSignal: loop.abortSignal,
+					chatId: loop.chatId,
+					onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
+					onActivity: (line) => jobStore.updateJob(jobId, { activity: line }),
+				},
+			);
+			if (!result.videoId && stillRunning(jobId)) jobStore.updateJob(jobId, { error: result.notes ?? "no video found" });
+			await finishJob(jobId, result);
+		} catch (err) {
+			if (loop.abortSignal.aborted) return;
+			const reason = err instanceof Error ? err.message : String(err);
+			if (stillRunning(jobId)) jobStore.updateJob(jobId, { error: reason });
+			await finishJob(jobId, failedVideo(topic, reason));
 		}
 	}
 
@@ -622,4 +680,8 @@ export function parseSources(brief: string, fetchedUrls: string[]): ResearchResu
 		}
 	}
 	return sources.slice(0, 10);
+}
+
+function videoTopic(input: VideoToolInput | undefined): string {
+	return typeof input?.topic === "string" && input.topic.trim() ? input.topic.trim() : "the topic";
 }

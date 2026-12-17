@@ -13,7 +13,7 @@ import { newHandoffMessage } from "../native-messages.ts";
 
 // ─── Async sub-agent jobs (docs/archive/vision.md §2.5; docs/archive/plan.md Wave 0 protocol) ────────────
 
-export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf";
+export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf" | "video";
 export type JobKind = BuiltinJobKind | "plugin";
 export function isBuiltinJobKind(kind: JobKind): kind is BuiltinJobKind {
 	return kind !== "plugin";
@@ -28,7 +28,7 @@ export interface PluginJobMetadata {
 	input?: unknown;
 	label?: string;
 }
-export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | PluginBackgroundResult;
+export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | VideoResult | PluginBackgroundResult;
 export type JobStatus = "running" | "done" | "error";
 
 export interface JobRecord {
@@ -152,7 +152,7 @@ export function accumulateJobUsage(
  * THE ASYNC PROTOCOL — "ack now, steer later" (the pi sub-agents model,
  * vision §2.5):
  *
- *  1. Job tools (research / demo / visual / pdf) are SERVER-EXECUTED. The model
+ *  1. Job tools (research / demo / visual / pdf / video) are SERVER-EXECUTED. The model
  *     calls one MID-TURN; execute creates the job record, fires the
  *     background runner, and resolves IMMEDIATELY with an acknowledgement
  *     ("dispatched — continue your turn"). The teacher's turn does NOT end
@@ -288,6 +288,35 @@ export interface PdfResult {
 	pagesConsulted: number[];
 }
 
+/** The video finder (videos-in-lessons plan, owner 2026-12-14): finds an
+ *  existing YouTube video for the lesson and the part of it that matters. */
+export interface VideoToolInput {
+	/** Short topic, shown while the finder works, e.g. "Fourier series intuition". */
+	topic: string;
+	/** What the clip must show, the learner's level, what to avoid. */
+	brief: string;
+}
+
+export interface VideoResult {
+	topic: string;
+	/** The 11-character YouTube id; "" is the failure shape (notes say why). */
+	videoId: string;
+	title: string;
+	channel: string;
+	durationSeconds: number;
+	/** Where the relevant part starts, in seconds. */
+	start: number;
+	/** Where it ends; absent = to the end of the video. */
+	end?: number;
+	/** One line for the card: what the clip shows. */
+	why: string;
+	/** For the teacher only (never rendered): what the clip says or shows. */
+	summary: string;
+	/** Whether the finder read the video's captions or worked from its description. */
+	captions: "used" | "unavailable";
+	notes?: string;
+}
+
 // ─── Sub-agent steer messages (THE ASYNC PROTOCOL §3–4) ─────────────────────
 //
 // Wave B (owner-approved 2026-09-26): steers are NATIVE record messages —
@@ -317,7 +346,7 @@ export interface SubagentArtifactData {
 	kind: JobKind;
 	result: JobResult;
 	/** The learner's pinned UI state (invert switch) riding the record. */
-	ui?: { inverted?: boolean };
+	ui?: { inverted?: boolean; watched?: boolean };
 }
 
 /** A result steer's marker details: the UI's meta + artifact in one
@@ -327,8 +356,20 @@ export interface SteerDetails extends SubagentResultMeta {
 	/** LEARNER UI state pinned onto the artifact (owner, 2026-10-07): the
 	 *  invert switch's position, persisted so navigating away and back (or
 	 *  restarting) keeps it. A VIEW preference — never enters the teacher's
-	 *  context, never exports (the markdown engine reads `result` only). */
-	ui?: { inverted?: boolean };
+	 *  context, never exports (the markdown engine reads `result` only).
+	 *  `watched` (videos): the learner pressed "Watched it". */
+	ui?: { inverted?: boolean; watched?: boolean };
+}
+
+/** Mark a video steer watched (pure): a NEW message array, or the same
+ *  array when the message is missing or not a video steer. */
+export function setSteerUiWatched(messages: readonly LhMessage[], messageId: string): LhMessage[] {
+	return messages.map((m) => {
+		if (m.id !== messageId) return m;
+		const d = (m as LhMarkerMessage).details as Partial<SteerDetails> | undefined;
+		if (!d || d.kind !== "video") return m;
+		return { ...m, details: { ...d, ui: { ...d.ui, watched: true } } } as LhMessage;
+	});
 }
 
 /** Set a steer message's ui.inverted (pure): returns a NEW message array
@@ -369,6 +410,10 @@ export function isSubagentFailure(
 		const r = result as PdfResult;
 		return /^PDF failed:/i.test(r.brief);
 	}
+	if (kind === "video") {
+		const r = result as VideoResult;
+		return typeof r.videoId !== "string" || r.videoId.length === 0;
+	}
 	const r = result as VisualResult;
 	return typeof r.svg !== "string" || r.svg.length === 0;
 }
@@ -385,12 +430,17 @@ function steerText(kind: JobKind, result: JobResult): string {
 			}. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one.`;
 		if (kind === "pdf")
 			return `${(result as PdfResult).brief}\n\nContinue with what you can establish from the session and flag the gap to the learner.`;
+		if (kind === "video")
+			return `No video was found for "${(result as VideoResult).topic}": ${
+				(result as VideoResult).notes ?? "unknown reason"
+			}. Tell the learner in one line and continue without it.`;
 		return `The figure could not be made: ${(result as VisualResult).notes ?? "unknown reason"}. Fall back to prose or mermaid, or re-call visual with a tighter brief.`;
 	}
 	if (kind === "research")
 		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings:\n\n${(result as ResearchResult).brief}`;
 	if (kind === "pdf")
 		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
+	if (kind === "video") return videoSteerText(result as VideoResult);
 	if (kind === "demo")
 		return `The demo "${(result as DemoResult).title}" is built, headlessly tested, and rendered in the lesson. Builder notes: ${
 			(result as DemoResult).notes ?? "(none)"
@@ -402,6 +452,34 @@ function steerText(kind: JobKind, result: JobResult): string {
 	return `The figure is drawn, verified by inspection, and rendered in the lesson. Maker notes: ${
 		(result as VisualResult).notes ?? "(none)"
 	}.\nReference its elements as you teach.`;
+}
+
+/** "Clip 2:15–5:40" / "From 2:15" / "Whole video" — the card's and the
+ *  teacher's shared name for the part to watch. */
+export function videoClipLabel(result: Pick<VideoResult, "start" | "end">): string {
+	const clock = (seconds: number) => {
+		const t = Math.max(0, Math.floor(seconds));
+		const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, "0");
+		return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+	};
+	if (result.end !== undefined) return `Clip ${clock(result.start)}–${clock(result.end)}`;
+	return result.start > 0 ? `From ${clock(result.start)}` : "Whole video";
+}
+
+/** What the "Watched it" button sends as the learner. */
+export function videoWatchedMessage(result: Pick<VideoResult, "title" | "start" | "end">): string {
+	const label = videoClipLabel(result);
+	if (label.startsWith("Clip ")) return `I watched the clip "${result.title}" (${label.slice("Clip ".length)}).`;
+	if (label.startsWith("From ")) return `I watched the clip "${result.title}" (from ${label.slice("From ".length)}).`;
+	return `I watched the video "${result.title}".`;
+}
+
+function videoSteerText(r: VideoResult): string {
+	const source = r.captions === "used" ? "from its captions" : "from its title, chapters and description only (captions were unavailable, so you have not seen what it actually says)";
+	return `A video is in the lesson as a player: "${r.title}" by ${r.channel || "an unknown channel"}, cued to: ${videoClipLabel(r)}. ` +
+		`What it covers, ${source}:\n${r.summary}\n\n` +
+		`Introduce it in a sentence and say what to watch for; do not retell its content first. ` +
+		`The learner presses "Watched it" when done, which sends you a message; then check their understanding of the clip with a question.`;
 }
 
 /**
@@ -468,6 +546,8 @@ function abortText(kind: JobKind): string {
 		return "Research aborted — the learner aborted the research job, so no brief is coming. Acknowledge it in one line and continue teaching without it (or offer to re-dispatch it).";
 	if (kind === "demo")
 		return "The demo job was aborted by the learner — no demo is coming. Acknowledge it in one line and teach the topic in prose instead (a re-dispatch is fine if the learner wants it).";
+	if (kind === "video")
+		return "The video search was aborted by the learner — no video is coming. Acknowledge it in one line and continue without it.";
 	if (kind === "pdf")
 		return "The PDF reading job was aborted by the learner — no brief is coming. Acknowledge it in one line and continue without it (a re-dispatch is fine if the learner wants it).";
 	return "The figure job was aborted by the learner — no figure is coming. Acknowledge it in one line and teach without it (a re-dispatch is fine if the learner wants it).";

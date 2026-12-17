@@ -151,6 +151,23 @@ Open the server's URL in **Safari**, tap **Share → Add to Home Screen**, and k
 separate from Safari, so sign in once more inside it (it then stays signed in for 90 days).
 Nothing is stored for offline use: it needs a connection to the server.
 
+## Videos in lessons: get a YouTube key
+
+The teacher can find a YouTube video for the lesson and play the right part of it (it asks
+for one when a video would help, or when you ask). This needs a free YouTube key:
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project
+   (any name).
+2. Open **APIs & Services → Library**, find **YouTube Data API v3** and choose **Enable**.
+3. Open **APIs & Services → Credentials → Create credentials → API key**. Copy the key
+   (it starts with `AIza`). Optionally restrict it to the YouTube Data API v3.
+4. In LearnHarness: **Settings → Providers**, find **YouTube** and paste the key. On the
+   server you can instead set `YOUTUBE_API_KEY` in its environment.
+
+The free allowance is about 90 video searches a day. **Settings → Agent → Tool: video** turns
+the feature off. Reading captions uses an unofficial route that YouTube often blocks from
+servers; the teacher then works from the video's chapters and description.
+
 ## Use the desktop app with the server
 
 The desktop app from this fork can show your cloud server instead of its own local data, so

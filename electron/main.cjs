@@ -396,12 +396,16 @@ function createWindow(url, beforeLoad) {
 	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts"]);
 	const fromOwnOrigin = (origin, permission) =>
 		origin === allowedOrigin() && allowedPermissions.has(permission);
+	// Videos in lessons (owner plan, 2026-12-14): the YouTube player frame
+	// may go full screen — that one permission, that one origin.
+	const youtubeFullscreen = (origin, permission) =>
+		permission === "fullscreen" && origin === "https://www.youtube-nocookie.com";
 	session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
 		const requestOrigin = details.requestingUrl ? new URL(details.requestingUrl).origin : null;
-		callback(fromOwnOrigin(requestOrigin, permission));
+		callback(fromOwnOrigin(requestOrigin, permission) || youtubeFullscreen(requestOrigin, permission));
 	});
 	session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => {
-		return fromOwnOrigin(origin, permission);
+		return fromOwnOrigin(origin, permission) || youtubeFullscreen(origin, permission);
 	});
 
 	win.webContents.on("will-navigate", (event, target) => {

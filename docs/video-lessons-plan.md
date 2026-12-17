@@ -1,6 +1,6 @@
 # Plan: videos in lessons
 
-Status: **proposed, waiting for owner approval.** After this ships: a sideways (landscape)
+Status: **approved (owner, 2026-12-17) and built.** Not yet tried against the live YouTube API (this build environment cannot reach youtube.com; it needs your key on your server). After this ships: a sideways (landscape)
 layout redesign for the iPhone (owner, 2026-12-14).
 
 ## Owner decisions (2026-12-14)
@@ -76,8 +76,8 @@ roughly 90 video finds a day. A quota error shows as "YouTube's daily limit is u
 
 ### Storage and display
 
-- The tool part's output holds `{ videoId, title, channel, durationSeconds, start, end?,
-  why, captions: "used" | "unavailable" }`, persisted in the session like other artifacts
+- The delivered result message holds `{ videoId, title, channel, durationSeconds, start, end?,
+  why, summary, captions: "used" | "unavailable" }` (the same place demos and figures keep theirs), persisted in the session like other artifacts
   (so it syncs to every device). The teacher-only `summary` goes into the steer message, not
   the card.
 - A new `VideoCard` registered in `components/artifacts/index.ts` (`video: VideoCard`);
