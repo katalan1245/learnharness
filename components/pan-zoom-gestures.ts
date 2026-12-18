@@ -8,7 +8,9 @@ import { zoomedGraphView, type Viewport } from "@/components/pan-zoom";
  * overlay share them). One pointer pans — only while zoomed past the fit
  * floor. Two pointers pinch (touch, Phase 6): zoom about their midpoint and
  * pan as the midpoint moves. Lifting one finger of a pinch hands the pan to
- * the other. Returns the four handlers for the viewport element.
+ * the other. A press on a link (the plan's node links) may still pan; a
+ * link that was dragged is not followed: clicks check wasDragged(). Returns
+ * the four handlers for the viewport element, and wasDragged.
  */
 export function usePointerPanZoom({
 	viewportRef, view, setView, fitZoom, box, size, setPanning, onAdjust,
@@ -24,7 +26,8 @@ export function usePointerPanZoom({
 	onAdjust: () => void;
 }) {
 	const atFloor = view.zoom <= fitZoom + 1e-9;
-	const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+	const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean; link: Element | null } | null>(null);
+	const draggedLinkRef = useRef<Element | null>(null);
 	const pointersRef = useRef(new Map<number, { x: number; y: number }>());
 	const pinchRef = useRef<{ dist: number; mx: number; my: number } | null>(null);
 	const pinchState = () => {
@@ -39,17 +42,24 @@ export function usePointerPanZoom({
 	};
 	const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
 		if (e.button !== 0) return;
-		if ((e.target as HTMLElement).closest("button")) return;
+		const target = e.target as Element;
+		if (target.closest("button")) return;
+		draggedLinkRef.current = null;
+		const link = target.closest("a");
 		pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-		try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+		// Capture on the link so a stationary click still targets it; its
+		// pointer events bubble to the viewport like any other pan.
+		try { (link ?? e.currentTarget).setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
 		if (pointersRef.current.size === 2) {
 			dragRef.current = null;
 			pinchRef.current = pinchState();
 			setPanning(true);
 			return;
 		}
+		// At fit there is nothing to pan, but a drag still isn't a link click.
+		if (atFloor && !link) return;
+		dragRef.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false, link };
 		if (atFloor) return;
-		dragRef.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
 		setPanning(true);
 		e.currentTarget.classList.add("cursor-grabbing");
 	};
@@ -69,6 +79,7 @@ export function usePointerPanZoom({
 		}
 		const d = dragRef.current;
 		if (!d) return;
+		if (d.link && !d.moved && e.clientX === d.px && e.clientY === d.py) return;
 		d.moved = true;
 		setView((v) =>
 			v.zoom <= fitZoom + 1e-9 ? v : { ...v, x: d.x + (e.clientX - d.px), y: d.y + (e.clientY - d.py) },
@@ -79,17 +90,26 @@ export function usePointerPanZoom({
 		if (pinchRef.current) {
 			pinchRef.current = null;
 			const [rest] = [...pointersRef.current.values()];
-			dragRef.current = rest ? { px: rest.x, py: rest.y, x: view.x, y: view.y, moved: true } : null;
+			dragRef.current = rest ? { px: rest.x, py: rest.y, x: view.x, y: view.y, moved: true, link: null } : null;
 			if (!rest) setPanning(false);
 			return;
 		}
 		const d = dragRef.current;
 		if (d) {
 			dragRef.current = null;
-			if (d.moved) onAdjust();
+			if (d.moved) {
+				draggedLinkRef.current = d.link;
+				if (!atFloor) onAdjust();
+			}
 		}
 		setPanning(false);
 		e.currentTarget.classList.remove("cursor-grabbing");
 	};
-	return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp };
+	/** True once for a link that was just dragged: its click must not follow it. */
+	const wasDragged = (el: Element) => {
+		if (draggedLinkRef.current !== el) return false;
+		draggedLinkRef.current = null;
+		return true;
+	};
+	return { handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp }, wasDragged };
 }

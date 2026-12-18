@@ -36,7 +36,7 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
 import { usePhone } from "@/components/phone/use-phone";
-import { PluginIcon } from "@/components/plugin-icon";
+import { PluginIdentityIcon } from "@/components/plugin-icon";
 import { useInteractionLayers, type CloseOutcome } from "@/components/interaction-layers";
 import {
 	CURRENT_SETTINGS_VERSION,
@@ -45,6 +45,7 @@ import {
 	type CompactionSettings,
 	type DisclosureKind,
 	type GraphSettings,
+	type PluginInfo,
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
@@ -278,13 +279,13 @@ export function SettingsDialogBody({
 		if (missingPlugin) setActive(management);
 	}, [missingPlugin, management]);
 	const selected = missingPlugin ? management : active;
-	const navSections: ({ id: SectionId; label: string } & ({ icon: LucideIcon } | { pluginIcon?: string }))[] = [
+	const navSections: ({ id: SectionId; label: string } & ({ icon: LucideIcon } | { plugin: PluginInfo }))[] = [
 		...SECTIONS,
 		// Cloud server only (LH_CLOUD=1): backup download and first-run restore.
 		...(cloudUploadsEnabled() ? [{ id: "data" as const, label: "Data", icon: DatabaseIcon }] : []),
 		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
 		{ id: "plugins", label: "Community plugins", icon: PuzzleIcon },
-		...enabledPlugins.map(({ info }) => ({ id: `plugin:${info.id}` as const, label: info.manifest?.name ?? info.id, pluginIcon: info.manifest?.icon })),
+		...enabledPlugins.map(({ info }) => ({ id: `plugin:${info.id}` as const, label: info.manifest?.name ?? info.id, plugin: info })),
 	];
 
 	// A save may finish after its original dialog closes. Publish its
@@ -492,10 +493,10 @@ export function SettingsDialogBody({
 								{phone ? (
 									<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-foreground">
 										{"icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-[18px]" />
-											: <PluginIcon name={s.pluginIcon} className="size-[18px]" />}
+											: <PluginIdentityIcon info={s.plugin} className="size-[18px]" />}
 									</span>
 								) : "icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
-									: <PluginIcon name={s.pluginIcon} className="size-3.5 shrink-0" />}
+									: <PluginIdentityIcon info={s.plugin} className="size-3.5 shrink-0" />}
 								<span className="min-w-0 flex-1">{s.label}</span>
 								{phone && <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/60" />}
 							</button>
