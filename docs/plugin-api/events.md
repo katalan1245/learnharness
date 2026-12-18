@@ -50,6 +50,9 @@ export interface ServerEvents {
     };
     "activity-changed": Record<string, never>;
     "chats-changed": Record<string, never>;
+    "courses-changed": {
+        courseId: string;
+    };
     "sources-changed": Record<string, never>;
     "subscriptions-changed": Record<string, never>;
     "record-changed": {
@@ -83,6 +86,8 @@ export interface ServerEvents {
 - ["jobs-changed".chatId](#serverevents-jobs-changedchatid)
 - ["activity-changed"](#serverevents-activity-changed)
 - ["chats-changed"](#serverevents-chats-changed)
+- ["courses-changed"](#serverevents-courses-changed)
+- ["courses-changed".courseId](#serverevents-courses-changedcourseid)
 - ["sources-changed"](#serverevents-sources-changed)
 - ["subscriptions-changed"](#serverevents-subscriptions-changed)
 - ["record-changed"](#serverevents-record-changed)
@@ -164,6 +169,22 @@ The session list changed (create, delete, title).
 
 ```ts
 "chats-changed": Record<string, never>;
+```
+
+### ServerEvents "courses-changed"
+
+A course changed (plan written, started, lesson opened/done).
+
+```ts
+"courses-changed": {
+    courseId: string;
+};
+```
+
+### ServerEvents "courses-changed".courseId
+
+```ts
+courseId: string;
 ```
 
 ### ServerEvents "sources-changed"
