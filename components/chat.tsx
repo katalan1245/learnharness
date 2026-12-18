@@ -17,6 +17,8 @@ import { NATIVE_SIDE_PANEL, NATIVE_SIDE_PANEL_IDENTITY, rightPanelOrigin } from 
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, nativeSubmissionDraftKey, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
+import type { ChatCourseLink } from "@/src/core";
+import { CourseChatBar, CourseLinkContext } from "@/components/courses/course-chat-bar";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Hint } from "@/components/ui/hint";
@@ -88,7 +90,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, DumbbellIcon, LibraryIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDockContent } from "./plugin-question-dock";
@@ -296,8 +298,11 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	course,
 }: {
 	chatId: string;
+	/** The course this chat belongs to (docs/courses-plan.md). */
+	course?: ChatCourseLink;
 	title: string;
 	initialMessages: LhMessage[];
 	/** Dispatch status from disk for the first paint, before the live feed. */
@@ -1986,6 +1991,7 @@ export function Chat({
 		<SavedDispatchReturnsContext.Provider value={dispatchReturns}>
 		<CitationActionsContext.Provider value={citationActions}>
 		<LessonDockProvider value={lessonDock}>
+		<CourseLinkContext.Provider value={course ?? null}>
 		<PaperOpenContext.Provider value={lessonPaper.openPaper}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to
@@ -2127,7 +2133,13 @@ export function Chat({
 					{kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
 					{/* Practice sessions: no phase arc — a quiet Practice tag
 					    instead of the phase chip. */}
-					{kind === "practice" ? (
+					{course && !course.lessonId ? (
+						<span data-testid="phase-chip" data-phase="course-plan" aria-hidden="true"
+							className="pointer-events-none flex shrink-0 select-none items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+							<LibraryIcon className="size-3 max-md:size-4" />
+							<span className="max-md:sr-only">Course plan</span>
+						</span>
+					) : kind === "practice" ? (
 						<span
 							data-testid="phase-chip"
 							data-phase="practice"
@@ -2149,6 +2161,7 @@ export function Chat({
 						</button>
 					)}
 				</TopBar>
+				{course && <CourseChatBar link={course} />}
 				</div>
 
 				{phone && (
@@ -2164,8 +2177,10 @@ export function Chat({
 						<div ref={transcriptColumnRef} data-session-find-root="" className={`${COLUMN} flex ${dockExitFloor ? "flex-none" : "flex-1"} flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState
-									title="New session"
-									description="The teacher will open by probing what you already know."
+									title={course && !course.lessonId ? "New course" : "New session"}
+									description={course && !course.lessonId
+										? "The planner will ask about your goal and background, then build your course."
+										: "The teacher will open by probing what you already know."}
 								/>
 							)}
 
@@ -2562,6 +2577,7 @@ export function Chat({
 			)} />
 		</div>
 		</PaperOpenContext.Provider>
+		</CourseLinkContext.Provider>
 		</LessonDockProvider>
 		</CitationActionsContext.Provider>
 		</SavedDispatchReturnsContext.Provider>

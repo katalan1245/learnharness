@@ -20,6 +20,7 @@ import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
+import { COURSE_PLAN_TOOL, LESSON_DONE_TOOL, createCoursePlanTool, createLessonDoneTool, type CoursePlanWriter } from "./tools/course.ts";
 import { createPaperNotesTool, PAPER_NOTES_TOOL, type PaperNotesSource } from "./tools/paper-notes.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
@@ -406,6 +407,9 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** The paper reader (cloud mode, owner 2026-12-18): when set, the
 	 *  `paper_notes` tool reads the learner's highlights and notes. */
 	paperNotes?: PaperNotesSource;
+	/** Course lessons (docs/courses-plan.md): set when this chat is a lesson
+	 *  of a course; adds `lesson_done`. */
+	courseLesson?: boolean;
 }
 
 /**
@@ -469,10 +473,45 @@ export function createTeacherTools(
 			// The paper reader (cloud mode, owner 2026-12-18): the learner's
 			// highlights and notes on this lesson's PDFs, read on request.
 			...(ctx.paperNotes ? { [PAPER_NOTES_TOOL]: createPaperNotesTool(ctx.paperNotes) } : {}),
+			...(ctx.courseLesson ? { [LESSON_DONE_TOOL]: createLessonDoneTool() } : {}),
 			...planTools(ctx),
 			...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable, videoAvailable: ctx.videoAvailable }),
 		},
 		withoutMechanics(enabled),
 		),
 	);
+}
+
+// ─── the course planner (docs/courses-plan.md) ───────────────────────────────
+
+export interface CoursePlannerToolContext {
+	chatId: string;
+	jobStore: JobStore;
+	spawn: ProberToolContext["spawn"];
+	searchAvailable?: () => boolean;
+	coursePlan: CoursePlanWriter;
+}
+
+/** The planner's tools: the interview (ask), the probe quiz (no nodeId),
+ *  research and pdf jobs to ground the plan, and course_plan. */
+export function createCoursePlannerTools(
+	ctx: CoursePlannerToolContext,
+	enabled?: EnabledTools,
+): Record<string, AgentTool<any>> {
+	const jobs = jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable });
+	const quizzing: Record<string, AgentTool<any>> =
+		quizMechanics(enabled) === "free" ? { recall: probeExplainTool } : { probe: probeQuizTool };
+	const plan = { [COURSE_PLAN_TOOL]: createCoursePlanTool(ctx.coursePlan) };
+	return healToolRecord({
+		...filterEnabledTools(
+			{
+				...quizzing,
+				ask_user_question: askUserQuestionTool,
+				...(jobs.research ? { research: jobs.research } : {}),
+				pdf: jobs.pdf!,
+			},
+			withoutMechanics(enabled),
+		),
+		...plan,
+	});
 }

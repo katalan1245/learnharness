@@ -41,8 +41,8 @@ export function usePhoneLandscape(): boolean {
 }
 
 /** The bottom tabs of the phone home ("/?tab=…"). Sessions is the default. */
-export type PhoneTab = "sessions" | "graph" | "activity";
+export type PhoneTab = "sessions" | "graph" | "courses" | "activity";
 export function phoneTabOf(search: URLSearchParams | null): PhoneTab {
 	const tab = search?.get("tab");
-	return tab === "graph" || tab === "activity" ? tab : "sessions";
+	return tab === "graph" || tab === "courses" || tab === "activity" ? tab : "sessions";
 }

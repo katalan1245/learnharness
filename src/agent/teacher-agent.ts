@@ -18,8 +18,10 @@ import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments, SAVED_SESSION_EVIDENCE_SEGMENT } from "./prompt-segments.ts";
 import {
 	askUserQuestionTool,
+	createCoursePlannerTools,
 	createProberTools,
 	createTeacherTools,
+	type CoursePlannerToolContext,
 	type ProbeDoneContext,
 	type ProberToolContext,
 	type TeacherToolContext,
@@ -31,6 +33,7 @@ import { sendToUserApplies, sendToUserTool } from "./tools/send-to-user.ts";
 import { createQuerySessionsTool } from "./tools/query-sessions.ts";
 import { createGrepSessionsTool, GREP_SESSIONS_TOOL } from "./tools/grep-sessions.ts";
 import { PAPER_NOTES_TOOL } from "./tools/paper-notes.ts";
+import { COURSE_PLAN_TOOL, LESSON_DONE_TOOL } from "./tools/course.ts";
 import type { SessionMemory } from "../core/session-evidence.ts";
 import { makeNarrationGuard, narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from "./narration-guard.ts";
 import { createReadTool, readTool } from "./tools/read.ts";
@@ -68,12 +71,12 @@ import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./p
 
 /** Which agent's prompt directory to compose. Practice (2026-10-04)
  *  composes ONLY its own directory — see prompt-segments.ts. */
-export type AgentKind = "prober" | "teacher" | "practice";
+export type AgentKind = "prober" | "teacher" | "practice" | "course";
 
 /** Reserve conversation builtins even when role/mechanics/settings gates hide them.
  * New builtin names must join this catalog; actual turn tools are reserved too. */
 export const CONVERSATION_TOOL_NAMES = Object.freeze([
-	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, PAPER_NOTES_TOOL, "probe_done", "read", "ls", "find", "grep",
+	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, PAPER_NOTES_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, "probe_done", "read", "ls", "find", "grep",
 	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", sendToUserTool.name,
 ] as const);
 
@@ -100,6 +103,7 @@ const composedInstructions: Record<AgentKind, string> = {
 	prober: composeInstructions("prober"),
 	teacher: composeInstructions("teacher"),
 	practice: composeInstructions("practice"),
+	course: composeInstructions("course"),
 };
 
 // Money channel (wave 4): the chat-handler passes a per-turn collector;
@@ -159,6 +163,9 @@ export interface AgentBuildOptions {
 	 *  <chatId>.jsonl via providerEventObserver — the GLM-truncation /
 	 *  DeepSeek-id incident layer. Absent or env-off → no observer. */
 	chatId?: string;
+	/** Session-specific context appended to the system prompt (a course
+	 *  lesson's course context — docs/courses-plan.md). */
+	instructionsAppendix?: string;
 }
 
 /**
@@ -338,8 +345,11 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	const composedPrompt = opts.promptSwitches || memory
 		? composeInstructions(kind, opts.promptSwitches, !!memory)
 		: composedInstructions[kind]!;
-	const builtinPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
-	const contributions = opts.tools === undefined && opts.chatId && opts.pluginContributions
+	const promptWithContext = opts.instructionsAppendix ? `${composedPrompt}\n\n---\n\n${opts.instructionsAppendix}` : composedPrompt;
+	const builtinPrompt = narrationGuard ? `${promptWithContext}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : promptWithContext;
+	// The course planner takes no plugin contributions (plugins register for
+	// the prober, teacher and practice agents).
+	const contributions = kind !== "course" && opts.tools === undefined && opts.chatId && opts.pluginContributions
 		? opts.pluginContributions({ chatId: opts.chatId, agent: kind }, [...CONVERSATION_TOOL_NAMES, ...builtinTools.map(tool => tool.name)])
 		: undefined;
 	const questionLedger = contributions?.questionTypes?.length && opts.chatId
@@ -534,8 +544,19 @@ export function createPracticeAgent(ctx: PracticeToolContext, opts: AgentBuildOp
 	return baseAgentOptions("practice", opts, Object.values(practiceTools(ctx, gate)), undefined, { gate, graphNodes: ctx.graphNodes });
 }
 
+/**
+ * The COURSE PLANNER (docs/courses-plan.md): the planning chat of a course.
+ * Interviews, probes briefly, researches and writes the plan with
+ * course_plan; never teaches. Composes the shared base, prompts/course/
+ * and the shared appendix, like the prober.
+ */
+export function createCoursePlannerAgent(ctx: CoursePlannerToolContext, opts: AgentBuildOptions = {}) {
+	return baseAgentOptions("course", opts, Object.values(opts.tools ?? createCoursePlannerTools(ctx, opts.toolToggles)));
+}
+
 export type ProberAgent = ReturnType<typeof createProberAgent>;
 export type TeacherAgent = ReturnType<typeof createTeacherAgent>;
 export type PracticeAgent = ReturnType<typeof createPracticeAgent>;
-export type TeachingAgent = ProberAgent | TeacherAgent | PracticeAgent;
+export type CoursePlannerAgent = ReturnType<typeof createCoursePlannerAgent>;
+export type TeachingAgent = ProberAgent | TeacherAgent | PracticeAgent | CoursePlannerAgent;
 

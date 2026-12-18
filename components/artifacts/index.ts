@@ -9,6 +9,7 @@ import { VideoCard } from "@/components/artifacts/video-card";
 import { ProbeDoneCard } from "@/components/artifacts/probe-done-card";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
 import { ProblemCard, ConcludeCard } from "@/components/practice-cards";
+import { CoursePlanCard, LessonDoneCard } from "@/components/courses/course-cards";
 
 /**
  * Artifact renderer registry — the extension point for tool-part UI.
@@ -57,6 +58,10 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	// discipline (their results are pre-formatted strings too).
 	list_sessions: ToolCallCard,
 	list_propositions: ToolCallCard,
+	// Courses (docs/courses-plan.md): the planner's plan, and the teacher's
+	// "lesson done?" card the learner confirms.
+	course_plan: CoursePlanCard,
+	lesson_done: LessonDoneCard,
 };
 
 export function artifactToolDisplay(Builtin: ComponentType<ArtifactPartProps>, part: LhViewPart): "plain-tool" | "visible" {
