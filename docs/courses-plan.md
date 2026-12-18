@@ -15,7 +15,7 @@ All the decisions below are the owner's answers (2026-12-18).
 |---|---|
 | Name | **Course** ("New course", "Courses") |
 | Role of the plan | The plan runs the lessons: each step opens as a lesson, progress is tracked, and the plan adapts as you learn |
-| Intake | A short interview (goal, hours per week, deadline if any, background), then a quick probe of what you already know, so known parts are skipped |
+| Intake | A short interview (goal, background, and optionally hours per week and a deadline: you can skip both), then a quick probe of what you already know, so known parts are skipped |
 | Plan shape | Modules → lessons, with prerequisites. Each lesson has a goal and a time estimate |
 | Research | The planner researches the field (key papers, good videos, classic courses) and attaches the best few to the lessons where they fit |
 | Review before start | You see the full plan and can ask for changes in chat ("less math", "add a module on RLHF") before pressing **Start course** |
@@ -25,7 +25,7 @@ All the decisions below are the owner's answers (2026-12-18).
 | Lesson kinds | Teaching lessons, reading lessons (a key paper or video, read in the app with the teacher), hands-on projects, module checkpoints, final capstone |
 | Failed checkpoint | The course proposes 1–2 short lessons on exactly what you missed, then a retest. You can still choose to move on |
 | Plan changes later | The course proposes changes after lessons; you approve or dismiss them. It never changes the plan on its own |
-| Pace | A soft pace from your time budget: estimated finish date, ahead or behind. No reminders (those come with the review reminders feature) |
+| Pace | **Optional.** Without a time budget the course shows only the total estimated hours, with no dates and no ahead or behind. If you give hours per week (at intake, or later on the course page, where you can change or clear it at any time), it shows an estimated finish date and ahead or behind. No reminders (those come with the review reminders feature) |
 | Where it lives | iPhone: a **Courses** tab in the bottom bar, in Activity's place. Activity moves to an icon in the Sessions header. PC: a **Courses** entry in the sidebar. Each course has its own page |
 | Course chats | The planning chat and the lesson chats open from the course page. They are hidden from the Sessions lists (Teaching / Practice / All) but can be found by search |
 | Paper links | Included in round 1: papers found by research (arXiv or PDF links) are saved into uploads, so reading lessons open them in the paper reader. Any lesson also gets a general "add paper from link" |
@@ -42,7 +42,7 @@ All the decisions below are the owner's answers (2026-12-18).
     id, title, subject, createdAt, updatedAt,
     status: "planning" | "review" | "active" | "finished",
     planningChatId,
-    intake?: { goal, hoursPerWeek, deadline?, background },
+    intake?: { goal, background, hoursPerWeek?, deadline? },   // both optional
     plan?: { summary, modules: Module[], revision },
   }
   Module { id, title, goal, lessons: Lesson[] }
@@ -131,7 +131,7 @@ All the decisions below are the owner's answers (2026-12-18).
 - **Module checkpoints:** a Practice-mode session targeting the module's lessons, with a pass rule. A miss produces a proposal of 1–2 fix lessons plus a retest, with "move on anyway".
 - **Plan change proposals** after lessons (add, skip, reorder, split), shown on the course page and in the lesson's done card, for you to approve or dismiss.
 - **Final capstone:** a larger project or exam that covers the whole course.
-- **Pace:** hours per week and the estimates give a finish date, and an ahead or behind line on the course page.
+- **Pace (optional):** only when you've set hours per week. Hours per week and the estimates give a finish date, and an ahead or behind line on the course page. You can set, change or clear hours per week on the course page at any time. Without it, nothing about dates is shown.
 
 ## Not included
 Reminders and notifications, sharing courses, ready-made course templates,
