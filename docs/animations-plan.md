@@ -1,0 +1,61 @@
+# Plan: animations for the teacher (then the redesign, then the desktop app)
+
+Order (your choice): **animations → redesign → desktop app**. Each ships as its own PR.
+
+## Your decisions so far
+
+| Topic | Decision |
+|---|---|
+| Approach | A new `animation` tool with its own helper, next to `demo` and `visual` |
+| What it makes | 3D scenes (three.js) and step-by-step 2D animations |
+| Model | Its own setting: **Animation maker** in Settings → Agent |
+| Player controls | Play/pause, timeline scrubber, step back/forward between labeled steps, speed 0.5×/1×/2×, a caption per step, replay, full screen. 3D scenes: drag to rotate, pinch or scroll to zoom |
+| How often | When motion helps: change, motion or 3D structure. Usually at most one or two per lesson; prose and static figures stay the default |
+
+## A. The animation tool
+
+### What the teacher sees
+- A new tool `animation` with inputs:
+  - `title`: short, for the card;
+  - `brief`: everything the helper needs (it never sees the lesson), meaning the objects, what moves, the steps with a caption for each, the camera, and any formulas or numbers.
+- Like `demo` and `visual`, it runs in the background and the result arrives as a new message (usually 1–3 minutes). The teacher keeps teaching meanwhile, then points at the steps by name when it arrives.
+
+### How the helper works
+- The app ships a small **player runtime** plus **three.js** (with orbit controls) inside the app, with no CDN. Animations therefore work offline, on the phone, and in the sandboxed frame.
+- The helper writes only the scene: a list of steps (caption and duration) and a `frame(t)` function that draws the picture at time `t`. Because each frame depends only on time, the scrubber, step buttons and speed all work the same in every animation, and the helper can render any moment exactly.
+- It checks its work by looking, as the visual maker does:
+  1. `write_animation` saves the scene.
+  2. `render_frames` loads it in the app's headless browser. It reports errors and returns pictures of the start, the end and the middle of every step.
+  3. The helper looks at the pictures, fixes what's wrong and repeats. The code refuses to finish until the current version has been rendered and looked at.
+- A failure arrives as an honest "couldn't build it" message, like demos.
+
+### The card
+- It plays inline in the message and fits the lesson's light or dark theme.
+- Controls are the full player from your decision above. Captions are shown on screen for the current step.
+- It pauses when scrolled out of view or when the tab is hidden. If the system asks for reduced motion, it starts paused.
+- Full screen works on desktop and on the phone in both orientations, matching the existing demo full screen.
+
+### Settings
+- Settings → Agent gets an **Animation maker** model row. It defaults to your **vision** model, the same default as the visual maker, because the helper has to look at frames. (Earlier I said the demo builder defaults to your strong model; it actually defaults to cheap. Vision is the right default here.)
+- An **animation** on/off switch joins the other teacher tool switches, on by default.
+
+### Teacher guidance (proposed prompt text, added to the demos section)
+> ### `animation` — animated explanations, 2D or 3D
+> A background helper builds a narrated animation and **looks at its frames** before it reaches the lesson. Use it when the idea is about change, motion or 3D structure that a still picture hides — a vector field rotating, a wave travelling, attention weights flowing between tokens, a derivation unfolding step by step, a surface seen from several angles. It is a player, not a toy: the learner watches, scrubs and steps; if they should *operate* parameters, use `demo` instead. Inputs: `title` and `brief` — the objects, what moves, the ordered steps each with a one-line caption, the camera and any numbers or formulas. The helper never sees the lesson; the brief is its whole world. Usually at most one or two per lesson — prose and static figures stay the default. When it arrives, teach with it: "scrub to step 3 and watch the queries line up with the keys".
+
+### Testing
+- **Runtime:** a frame depends only on time; steps, speed and the scrubber land on the right moments.
+- **Helper:** a scripted run that writes, renders, looks and finishes. Finishing without looking is refused, and a scene with errors is reported.
+- **Card:** the controls work, captions follow the step, and it pauses when hidden.
+- **The real browser in the production Docker image renders 3D frames.** The server's Chromium has no GPU, so I'll confirm software WebGL works there before relying on it.
+- In-browser checks at phone, sideways and desktop sizes, then a check of the Railway deploy after merge.
+
+## D. Redesign (next)
+- Your notes: you dislike the title font (it looks like LaTeX); the session list (search, folder button, the four tabs) feels random; overall it "looks too simple" and should be beautiful.
+- How:
+  1. Several design agents each propose a complete direction (type, color, spacing, sidebar and session list, course page, lesson view, phone layout), with mockups rendered from the real app.
+  2. You pick one, or mix parts of several.
+  3. I write an exact plan for your approval, then implement it as its own PR.
+
+## C. Desktop app (after the redesign)
+- As already approved in `docs/round2-plan.md` part C: Mac (Apple Silicon, unsigned, notify plus download link) and Windows (auto-update), updating from your fork.
