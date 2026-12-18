@@ -335,6 +335,52 @@ function sessionMeta(chat: ChatListItem): string {
  * state-aware meta. Exported for render tests — pure function of the
  * list item.
  */
+/** Desktop sidebar width: the learner drags its right edge (220–480px,
+ *  remembered per device); double-clicking the edge resets to 288px. */
+export const SIDEBAR_WIDTH = { min: 220, max: 480, default: 288 } as const;
+const WIDTH_KEY = "lh:sidebar-width";
+export const clampSidebarWidth = (px: number) => Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, px)));
+
+function useSidebarWidth() {
+	const [width, setWidth] = useState<number>(SIDEBAR_WIDTH.default);
+	const [resizing, setResizing] = useState(false);
+	useEffect(() => {
+		const stored = Number(localStorage.getItem(WIDTH_KEY));
+		if (Number.isFinite(stored) && stored > 0) setWidth(clampSidebarWidth(stored));
+	}, []);
+	const save = (px: number) => { const next = clampSidebarWidth(px); setWidth(next); localStorage.setItem(WIDTH_KEY, String(next)); };
+	const handleProps = {
+		onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+			if (event.button !== 0) return;
+			event.preventDefault();
+			const target = event.currentTarget;
+			target.setPointerCapture(event.pointerId);
+			const startX = event.clientX, startWidth = width;
+			setResizing(true);
+			const move = (e: PointerEvent) => setWidth(clampSidebarWidth(startWidth + e.clientX - startX));
+			const end = (e: PointerEvent) => {
+				target.removeEventListener("pointermove", move);
+				target.removeEventListener("pointerup", end);
+				target.removeEventListener("pointercancel", end);
+				setResizing(false);
+				save(startWidth + e.clientX - startX);
+			};
+			target.addEventListener("pointermove", move);
+			target.addEventListener("pointerup", end);
+			target.addEventListener("pointercancel", end);
+		},
+		onDoubleClick() { save(SIDEBAR_WIDTH.default); },
+		onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+			const step = event.shiftKey ? 40 : 10;
+			if (event.key === "ArrowLeft") { event.preventDefault(); save(width - step); }
+			else if (event.key === "ArrowRight") { event.preventDefault(); save(width + step); }
+			else if (event.key === "Home") { event.preventDefault(); save(SIDEBAR_WIDTH.min); }
+			else if (event.key === "End") { event.preventDefault(); save(SIDEBAR_WIDTH.max); }
+		},
+	};
+	return { width, resizing, handleProps };
+}
+
 export function SessionRow(props: Parameters<typeof SessionRowView>[0]) {
 	const longPress = usePhoneLongPress(props.phone ? props.onLongPress : undefined);
 	return <SessionRowView {...props} longPress={longPress} />;
@@ -463,6 +509,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
 	const { open: sidebarOpen, toggle } = useSidebar();
+	const sidebarWidth = useSidebarWidth();
 	// Phone layout (Phase 6): this list IS the Sessions tab — always open.
 	const open = phone || sidebarOpen;
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
@@ -905,11 +952,19 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 
 	return (
 		<aside
-			className={cn(phone ? "flex h-full min-w-0 flex-1 flex-col" : "sidebar-motion shrink-0 overflow-hidden duration-200 max-md:hidden", !phone && (open ? "w-72" : "w-0"))}
+			className={cn(phone ? "flex h-full min-w-0 flex-1 flex-col" : "sidebar-motion shrink-0 overflow-hidden duration-200 max-md:hidden", !phone && !open && "w-0", sidebarWidth.resizing && "!transition-none")}
+			style={!phone && open ? { width: sidebarWidth.width } : undefined}
 			aria-hidden={!open}
 			data-testid={phone ? "phone-sessions" : undefined}
 		>
-			<div className={cn("flex h-full flex-col bg-background", phone ? "w-full" : "w-72 border-r")}>
+			<div className={cn("relative flex h-full flex-col bg-background", phone ? "w-full" : "border-r")} style={phone ? undefined : { width: sidebarWidth.width }}>
+				{!phone && open && (
+					<div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabIndex={0}
+						aria-valuemin={SIDEBAR_WIDTH.min} aria-valuemax={SIDEBAR_WIDTH.max} aria-valuenow={sidebarWidth.width}
+						data-testid="sidebar-resize" title="Drag to resize · double-click to reset"
+						{...sidebarWidth.handleProps}
+						className={cn("lh-no-drag absolute inset-y-0 -right-px z-20 w-1.5 cursor-col-resize touch-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/40 focus-visible:outline-none", sidebarWidth.resizing && "bg-primary/40")} />
+				)}
 				{phone && (
 					<div className="flex items-end justify-between px-5 pt-3 pb-2">
 						<h1 className="font-title text-[32px] leading-tight tracking-tight">Sessions</h1>
