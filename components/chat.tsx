@@ -41,7 +41,9 @@ import { SubagentSteerCard } from "@/components/artifacts/steer-card";
 import { ChatSessionComposer } from "@/components/composer";
 import { PhoneMicButton } from "@/components/phone/mic-button";
 import { PhoneSessionMenu } from "@/components/phone/session-menu";
-import { usePhone } from "@/components/phone/use-phone";
+import { usePhone, usePhoneLandscape } from "@/components/phone/use-phone";
+import { setFocusMode, useFocusMode, useFocusReveal } from "@/components/phone/focus-mode";
+import { LessonDockProvider, LessonMediaDock, useLessonDockState } from "@/components/phone/lesson-media-dock";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { dockStateKey } from "@/components/dock-state-key";
@@ -78,7 +80,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, DumbbellIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDockContent } from "./plugin-question-dock";
@@ -399,8 +401,15 @@ export function Chat({
 	const [renaming, setRenaming] = useState(false);
 	// Phone (Phase 6): tapping the title opens the session menu sheet.
 	const phone = usePhone();
+	const phoneLandscape = usePhoneLandscape();
+	// Sideways phone: the lesson's media docks on the left (null otherwise).
+	const lessonDock = useLessonDockState(messages, phoneLandscape);
 	const [phoneMenu, setPhoneMenu] = useState(false);
 	const [titleDraft, setTitleDraft] = useState("");
+	// Focus mode (phone, both orientations): the header hides; a tap on the
+	// top edge brings it back for a moment.
+	const focus = useFocusMode() && phone;
+	const focusPeek = useFocusReveal(focus, renaming || phoneMenu);
 	const titleInputRef = useRef<HTMLInputElement | null>(null);
 
 	const commitRename = useCallback(
@@ -1787,6 +1796,7 @@ export function Chat({
 		>
 		<JobsContext.Provider value={jobs}>
 		<CitationActionsContext.Provider value={citationActions}>
+		<LessonDockProvider value={lessonDock}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to
 		    bottom exactly like the left sidebar, and the header (name + phase
@@ -1794,8 +1804,21 @@ export function Chat({
 		    dock overlays the column bottom (outside the scroller); a spacer in
 		    the transcript reserves its height. data-session-surface scopes the
 		    session's reading rules (keep inline code/math whole when they fit, globals.css). */}
-		<div ref={pageFrameRef} data-page-frame="" data-session-surface="" className="flex h-dvh min-w-0">
-			<div className="flex min-w-0 flex-1 flex-col">
+		<div ref={pageFrameRef} data-page-frame="" data-lh-focus={focus ? "" : undefined} data-lh-focus-reveal={focusPeek.revealed ? "" : undefined} data-session-surface="" className="flex h-dvh min-w-0">
+			{lessonDock && (
+				<LessonMediaDock render={(id) => {
+					const docked = messages.find((m) => m.id === id);
+					return docked ? <SubagentSteerCard message={docked} inDock /> : null;
+				}} />
+			)}
+			<div className="relative flex min-w-0 flex-1 flex-col">
+				{focus && !focusPeek.revealed && (
+					<button type="button" data-testid="focus-reveal" aria-label="Show the header" onClick={focusPeek.reveal}
+						onTouchStart={focusPeek.reveal} className="absolute inset-x-0 top-0 z-30 flex h-5 justify-center pt-1.5">
+						<span className="h-1 w-10 rounded-full bg-muted-foreground/40" />
+					</button>
+				)}
+				<div className="lh-focus-header shrink-0" onPointerDown={focus ? focusPeek.reveal : undefined}>
 				{/* The top bar is its own block (owner, top-fade round 4): in flow
 				    above the scroller on the plain page background — no gradient. Its
 				    bottom outline (border-b border-border) matches the one that
@@ -1843,7 +1866,7 @@ export function Chat({
 								data-plugin-chrome-title
 								aria-label="Session title"
 								title="Rename this session"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content] max-md:max-w-full max-md:text-[21px]"
+								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content] max-md:max-w-full max-md:text-[21px] phone-land:text-[17px]"
 							/>
 							{/* flex-1 spacer during rename too, so the chips stay at
 							    the right edge; clicks here commit via the header
@@ -1867,7 +1890,7 @@ export function Chat({
 							}}
 							data-plugin-chrome-title
 							data-testid="session-title"
-							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent max-md:-mx-1 max-md:cursor-pointer max-md:px-1 max-md:text-[21px] max-md:leading-tight"
+							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent max-md:-mx-1 max-md:cursor-pointer max-md:px-1 max-md:text-[21px] max-md:leading-tight phone-land:text-[17px]"
 						>
 							{titleText}
 							</button>
@@ -1926,7 +1949,15 @@ export function Chat({
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
+					{phone && (
+						<button type="button" data-testid="focus-toggle" aria-pressed={focus} aria-label={focus ? "Leave Focus" : "Focus"}
+							onClick={() => setFocusMode(!focus)}
+							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-accent">
+							{focus ? <Minimize2Icon className="size-[18px]" /> : <Maximize2Icon className="size-[18px]" />}
+						</button>
+					)}
 				</TopBar>
+				</div>
 
 				{phone && (
 					<PhoneSessionMenu open={phoneMenu} onClose={() => setPhoneMenu(false)} chatId={chatId} title={titleText}
@@ -2420,6 +2451,7 @@ export function Chat({
 				</SideThreadPanel>
 			)} />
 		</div>
+		</LessonDockProvider>
 		</CitationActionsContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>

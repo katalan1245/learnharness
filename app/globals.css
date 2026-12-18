@@ -5,6 +5,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The phone layout (Phase 6, sideways: docs/landscape-iphone-plan.md): a
+   narrow screen, OR a short touch screen (a phone turned sideways is wider
+   than 48rem but under 32rem tall). These replace Tailwind's md / max-md so
+   a sideways phone gets only the phone styles. Same condition as usePhone()
+   (components/phone/use-phone.ts) and the phone block below. iPads are
+   taller than 32rem either way; desktops have a fine pointer. */
+@custom-variant md {
+	@media (width >= 48rem) and (height >= 32rem) { @slot; }
+	@media (width >= 48rem) and (pointer: fine) { @slot; }
+}
+@custom-variant max-md {
+	@media (width < 48rem) { @slot; }
+	@media (height < 32rem) and (pointer: coarse) { @slot; }
+}
+/* Phone layout, turned sideways. */
+@custom-variant phone-land {
+	@media (height < 32rem) and (pointer: coarse) and (orientation: landscape) { @slot; }
+}
+
 /*
  * THE SKIN — wave 5. Design tokens, the single place to restyle the app.
  *
@@ -1023,9 +1042,10 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 }
 
 /* ── Phone layout (Phase 6) ──────────────────────────────────────────────
-   Below 48rem — the same query as usePhone() (components/phone/use-phone.ts)
-   and Tailwind's max-md. Nothing here applies at desktop widths. */
-@media (width < 48rem) {
+   The same condition as usePhone() (components/phone/use-phone.ts) and the
+   max-md variant above: below 48rem, or a short touch screen (sideways
+   phone). Nothing here applies on a desktop or an iPad. */
+@media (width < 48rem), (height < 32rem) and (pointer: coarse) {
 	html { -webkit-text-size-adjust: 100%; }
 	body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 	/* The tabbed home keeps its pages clear of the bottom tab bar. */
@@ -1144,6 +1164,78 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	[data-page-surface-corner-close] svg {
 		width: 1.25rem;
 		height: 1.25rem;
+	}
+}
+/* ── Focus mode (phone lessons, components/phone/focus-mode.ts) ──────────
+   The header leaves the flow and slides away; a tap on the top edge
+   brings it back over the lesson for a moment. */
+[data-lh-focus] .lh-focus-header {
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	z-index: 30;
+	background: var(--background);
+	transform: translateY(-100%);
+	transition: transform 200ms ease;
+}
+[data-lh-focus][data-lh-focus-reveal] .lh-focus-header { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	[data-lh-focus] .lh-focus-header { transition: none; }
+}
+/* ── Phone layout, sideways (docs/landscape-iphone-plan.md) ────────────────
+   Same condition as the phone-land: variant. The bottom tab bar is a rail
+   on the left edge (components/phone/tab-bar.tsx); sheets float centered. */
+@media (height < 32rem) and (pointer: coarse) and (orientation: landscape) {
+	[data-app-frame][data-phone-tabs] {
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-left: calc(64px + env(safe-area-inset-left, 0px));
+	}
+	[data-app-frame][data-phone-tabs] [data-page-frame] {
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+	}
+	.lh-phone-tab-bar {
+		padding-bottom: 0;
+		padding-left: env(safe-area-inset-left, 0px);
+	}
+	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] {
+		padding-left: env(safe-area-inset-left, 0px);
+	}
+	[data-host-backdrop] { align-items: center; padding: 8px; }
+	[data-host-frame] {
+		width: min(35rem, 100%);
+		max-height: calc(100dvh - 16px);
+		border-radius: 22px;
+		border-width: 1px;
+		padding-bottom: 0;
+	}
+	[data-host-frame][data-phone-full] {
+		height: calc(100dvh - 16px);
+	}
+	/* Lessons have no rail: keep them clear of the notch side. */
+	[data-app-frame]:not([data-phone-tabs]) {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+	}
+	/* Compact composer: the height goes to the lesson. */
+	[data-page-frame] [data-testid="composer"] { gap: 4px; padding: 4px; }
+	[data-page-frame] [data-testid="composer"] .lh-input { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+	[data-page-frame] [data-testid="stats-bar"] { padding-bottom: 4px; }
+	[data-page-frame] .lh-phone-model button { min-height: 28px; }
+	/* The media dock (components/phone/lesson-media-dock.tsx): the card is
+	   centered when it fits and scrolls from its top when it does not; a
+	   video is as large as the height allows at 16:9 under its caption. */
+	.lh-dock-body > * { margin-block: auto; width: 100%; }
+	/* A demo fills the dock; its own page scrolls when taller. */
+	.lh-dock-body > [data-testid="demo-card"] {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		margin-block: 0;
+		padding: 12px;
+	}
+	.lh-dock-body [data-testid="demo-iframe"] { flex: 1; min-height: 0; height: auto !important; }
+	.lh-dock-body [data-testid="video-card"] {
+		max-width: calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px - 56px) * 16 / 9);
 	}
 }
 @keyframes lh-sheet-up {

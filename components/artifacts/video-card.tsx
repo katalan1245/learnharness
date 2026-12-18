@@ -6,6 +6,7 @@ import type { ArtifactPartProps, VideoResult } from "@/src/core";
 import { videoClipLabel, videoWatchedMessage } from "@/src/core";
 import { ChatActionsContext } from "@/components/chat";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
+import { useLessonDock } from "@/components/phone/lesson-media-dock";
 
 /**
  * Videos in lessons (owner plan, 2026-12-14). The `video` tool part is the
@@ -38,10 +39,17 @@ function clock(seconds: number): string {
 	return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-export function VideoOutputCard({ output, messageId, initialWatched = false }: { output: unknown; messageId?: string; initialWatched?: boolean }) {
+export function VideoOutputCard({ output, messageId, initialWatched = false, compact = false }: {
+	output: unknown;
+	messageId?: string;
+	initialWatched?: boolean;
+	/** The sideways media dock: one slim caption line under the player. */
+	compact?: boolean;
+}) {
 	const result = output as VideoResult | undefined;
 	const actions = useContext(ChatActionsContext);
 	const [watched, setWatched] = useState(initialWatched);
+	const dock = useLessonDock();
 	if (!result || typeof result.videoId !== "string") {
 		return <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">The video could not be displayed.</div>;
 	}
@@ -55,6 +63,7 @@ export function VideoOutputCard({ output, messageId, initialWatched = false }: {
 	const markWatched = () => {
 		if (watched) return;
 		setWatched(true);
+		if (messageId) dock?.markWatched(messageId);
 		actions?.sendText(videoWatchedMessage(result));
 		if (!actions?.chatId || !messageId) return;
 		void fetch(`/api/chats/${actions.chatId}/artifact-ui`, {
@@ -76,6 +85,34 @@ export function VideoOutputCard({ output, messageId, initialWatched = false }: {
 					referrerPolicy="strict-origin-when-cross-origin"
 				/>
 			</div>
+			{compact ? (
+				<div data-testid="video-caption" className="flex items-center gap-2 px-3 py-2">
+					<div className="min-w-0 flex-1">
+						<div className="truncate text-sm font-medium leading-snug" data-testid="video-title">{result.title}</div>
+						<div data-testid="video-clip" className="truncate text-xs tabular-nums text-muted-foreground">{videoClipLabel(result)}</div>
+					</div>
+					<a
+						href={videoWatchUrl(result)}
+						target="_blank"
+						rel="noreferrer noopener"
+						data-testid="video-open-youtube"
+						aria-label="Open on YouTube"
+						className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border active:bg-accent"
+					>
+						<ExternalLinkIcon className="size-4" />
+					</a>
+					<button
+						type="button"
+						data-testid="video-watched"
+						disabled={watched}
+						onClick={markWatched}
+						className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm text-primary-foreground disabled:bg-accent disabled:text-muted-foreground"
+					>
+						<CheckIcon className="size-3.5" />
+						{watched ? "Watched" : "Watched it"}
+					</button>
+				</div>
+			) : (
 			<div className="space-y-2 p-4 max-md:p-3.5">
 				<div>
 					<div className="font-medium leading-snug" data-testid="video-title">{result.title}</div>
@@ -114,6 +151,7 @@ export function VideoOutputCard({ output, messageId, initialWatched = false }: {
 					</button>
 				</div>
 			</div>
+			)}
 		</div>
 	);
 }

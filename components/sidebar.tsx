@@ -1353,9 +1353,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 			<InteractionLayersProvider><SettingsDialogProvider>
 				{!phone && <SessionsSidebar />}
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>
-					{phoneHome && tab === "sessions" ? <SessionsSidebar phone />
-						: phoneHome && tab === "activity" ? <PhoneActivityScreen />
-						: children}
+					{phoneHome && tab !== "graph" ? (
+						// Sideways, the list screens center at a reading width.
+						<div className="flex h-full min-w-0 flex-1 justify-center">
+							<div className="flex h-full w-full min-w-0 phone-land:max-w-[40rem]">
+								{tab === "sessions" ? <SessionsSidebar phone /> : <PhoneActivityScreen />}
+							</div>
+						</div>
+					) : children}
 				</FilePathDropZone>
 				{phoneHome && <PhoneTabBar />}
 				{/* The single document-level keydown listener (keyboard wave A) —
