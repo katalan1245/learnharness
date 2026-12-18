@@ -8,8 +8,8 @@ import { usePaperOpener } from "@/components/papers/paper-open-context";
 import { useCourse } from "./course-client";
 import { LESSON_KIND_LABEL } from "./lesson-kind";
 
-/** The open chat's course link (null outside courses). */
-export const CourseLinkContext = createContext<ChatCourseLink | null>(null);
+/** The open chat's course link and id (null outside courses). */
+export const CourseLinkContext = createContext<(ChatCourseLink & { chatId?: string }) | null>(null);
 
 /**
  * The thin bar under a course chat's header (docs/courses-plan.md): back to

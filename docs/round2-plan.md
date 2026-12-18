@@ -153,6 +153,13 @@ installers built from your fork, and updates that come from your fork.
   - I'll verify the workflow change in a dry run where possible.
   - You confirm on your Mac and PC.
 
+## D. Later: redesign (to plan after C)
+- Your notes so far:
+  - The title font looks like LaTeX and you don't like it.
+  - The sessions list (search, folder button, and the Teaching / Practice / All / Papers tabs) feels random and needs a clearer structure.
+- How: I start several design agents to propose a few complete directions (fonts, sidebar and session list, course page, phone layout) with mockups. You pick one, and I implement it as its own PR.
+- This needs its own plan and your approval before any change.
+
 ## Not included
 - Signing and notarizing the Mac app (needs a paid Apple account; can be added later with your secrets).
 - An Intel Mac build.

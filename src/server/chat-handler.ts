@@ -1,7 +1,9 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import { cloudMode } from "./cloud-auth.ts";
 import { paperNotesFor } from "./papers.ts";
-import { courseLessonContext, lessonOfChat, writeCoursePlan } from "./courses.ts";
+import { checkpointContext, chooseCapstoneMode, courseLessonContext, lessonOfChat, proposePlanChange, recordCheckpointResult, writeCoursePlan } from "./courses.ts";
+import { readCourse } from "../store/courses.ts";
+import { findCourseLesson } from "../core/contracts/course.ts";
 import {
 	createCoursePlannerAgent,
 	createPracticeAgent,
@@ -804,8 +806,22 @@ export async function handleChatInput(
 	// planner; a course lesson's prober and teacher get the course context.
 	const courseLink = record.course;
 	const coursePlanning = !!courseLink && !courseLink.lessonId;
-	const lessonContext = courseLessonContext(courseLink);
-	const courseAppendix = lessonContext ? `${lessonContext}\n\n${teaching ? COURSE_TEACHER_RULE : COURSE_PROBER_RULE}` : undefined;
+	// Round 2: a course's practice chat is a checkpoint (or capstone exam)
+	// attempt; a capstone lesson's teacher first asks project or exam.
+	const checkpointChat = !!courseLink?.lessonId && record.kind === "practice";
+	const checkpointBlock = checkpointChat ? checkpointContext(courseLink, chatId) : null;
+	const lessonContext = checkpointChat ? null : courseLessonContext(courseLink);
+	const courseRecord = courseLink ? readCourse(courseLink.courseId) : null;
+	const courseStarted = courseRecord?.status === "active" || courseRecord?.status === "finished";
+	const courseLesson = courseLink?.lessonId && courseRecord ? findCourseLesson(courseRecord.plan, courseLink.lessonId)?.lesson : undefined;
+	const capstoneLesson = !checkpointChat && courseLesson?.kind === "capstone";
+	const courseAppendix = checkpointBlock
+		? `${checkpointBlock}\n\n${COURSE_CHECKPOINT_RULE}`
+		: lessonContext
+			? `${lessonContext}\n\n${teaching ? (capstoneLesson ? `${COURSE_TEACHER_RULE}\n\n${COURSE_CAPSTONE_RULE}` : COURSE_TEACHER_RULE) : COURSE_PROBER_RULE}${teaching ? `\n\n${COURSE_PROPOSAL_RULE}` : ""}`
+			: coursePlanning && courseStarted
+				? COURSE_PLANNER_STARTED_RULE
+				: undefined;
 	const agentOpts: AgentBuildOptions = {
 		pluginContributions,
 		engine,
@@ -901,6 +917,7 @@ export async function handleChatInput(
 						spawn: (job, input) => void jobRunner.runJob(job.id, input),
 						searchAvailable,
 						coursePlan: { write: (plan) => writeCoursePlan(courseLink!.courseId, plan) },
+						...(courseStarted ? { planProposer: { propose: (reason, ops) => proposePlanChange(courseLink!, chatId, "planner", reason, ops) } } : {}),
 					},
 					agentOpts,
 				)
@@ -925,6 +942,7 @@ export async function handleChatInput(
 							searchAvailable,
 						},
 						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+						...(checkpointBlock ? { checkpoint: { record: (input, concluded) => recordCheckpointResult(courseLink, chatId, input, concluded) } } : {}),
 					},
 					agentOpts,
 				)
@@ -940,7 +958,11 @@ export async function handleChatInput(
 						searchAvailable,
 						videoAvailable: () => Boolean(keyValue("YOUTUBE_API_KEY")),
 						...(cloudMode() ? { paperNotes: paperNotesFor(chatId) } : {}),
-						...(lessonOfChat(courseLink) ? { courseLesson: true } : {}),
+						...(lessonOfChat(courseLink) ? {
+							courseLesson: true,
+							planProposer: { propose: (reason, ops) => proposePlanChange(courseLink!, chatId, "teacher", reason, ops) },
+							...(capstoneLesson ? { capstoneChooser: { choose: (mode) => chooseCapstoneMode(courseLink, mode) } } : {}),
+						} : {}),
 					},
 					agentOpts,
 				)
@@ -1205,3 +1227,7 @@ export async function handleChatInput(
 /** Course lesson rules, appended after the course context (docs/courses-plan.md). */
 const COURSE_PROBER_RULE = "This lesson is part of a course, so keep the probe short: the course already knows the learner's goal and the earlier lessons' recaps. Check only the prerequisites this lesson builds on (especially any gaps noted), with a few questions, then hand off with `probe_done`. Skip the goal interview; the lesson goal above is the goal.";
 const COURSE_TEACHER_RULE = "Teach toward this lesson's goal, building on the recaps above. Use the attached material where it fits; for a reading lesson, guide the learner through it. For a project lesson, set a concrete build task with clear acceptance points and review what the learner sends back. Add exercises where the planner's note or the learner's answers call for them. When the goal is reached, call `lesson_done` with a short recap and any gaps; the learner confirms on the card.";
+const COURSE_PROPOSAL_RULE = "Plan changes: if this lesson shows a real reason to change the rest of the course (the learner already knows a later lesson, a gap needs its own lesson, a lesson is too big), call `propose_plan_change` once with the change and a short reason. Don't propose for minor things; the learner decides.";
+const COURSE_CAPSTONE_RULE = "This is the course's final capstone. Start by asking the learner, with `ask_user_question`, whether they want a project (build something that covers the course, reviewed against clear criteria) or an exam (a long practice session across every module). Then call `capstone_choice` with their answer. For a project, set the task with acceptance criteria and review their work; call `lesson_done` when the criteria are met. For an exam, the exam runs in its own session: don't pose exam problems here.";
+const COURSE_CHECKPOINT_RULE = "Run this as a checkpoint: pose at least one problem per unit above (more where an answer is shaky), one at a time with `problem`, and conclude each with its honest outcome. Problems should test the unit's goal, not trivia. A unit counts as shown when one of its problems is solved (light hints are fine). After every unit has a concluded problem, call `checkpoint_result` with one entry per unit, listing which concluded problems (numbered from 1 in the order you concluded them) covered it. On a miss, include 1 or 2 short fix lessons on exactly what fell short.";
+const COURSE_PLANNER_STARTED_RULE = "## This course has started\nThe learner is working through the plan, so `course_plan` is no longer accepted. When they ask for changes, describe what you'd change and call `propose_plan_change`; they apply it on the card or the course page. Keep lesson ids of existing lessons; new lessons need new ids.";

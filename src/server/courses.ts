@@ -4,8 +4,25 @@
  * agents get, the planner's plan writer, and the HTTP handlers behind
  * /api/courses. Works in local and cloud mode; paper import is cloud-only.
  */
-import { findCourseLesson, courseLessons, type ChatCourseLink, type Course, type CoursePlanInput } from "../core/contracts/course.ts";
-import { applyCoursePlan, changeCourse, createCourse, isCourseId, listCourses, newCourseId, readCourse, type CourseChange } from "../store/courses.ts";
+import {
+	checkCheckpointResult,
+	checkpointFixOps,
+	checkpointUnits,
+	checkpointUnitTitle,
+	courseLessons,
+	describePlanOp,
+	findCourseLesson,
+	lessonCleared,
+	type ChatCourseLink,
+	type CheckpointResultInput,
+	type ConcludedProblem,
+	type Course,
+	type CourseLesson,
+	type CoursePlanInput,
+	type PlanOp,
+	type PlanProposalSource,
+} from "../core/contracts/course.ts";
+import { applyCoursePlan, changeCourse, createCourse, isCourseId, LEARNER_COURSE_ACTIONS, listCourses, newCourseId, readCourse, type CourseChange } from "../store/courses.ts";
 import { readSettings } from "../store/settings.ts";
 import { stores } from "./stores.ts";
 import { cloudMode } from "./cloud-auth.ts";
@@ -16,8 +33,8 @@ function json(body: object, status = 200): Response {
 }
 
 /** A course chat starts on the strong model, like any new session. */
-function createCourseChat(title: string, course: ChatCourseLink) {
-	const chat = stores.chatStore.createChat(title, undefined, course);
+function createCourseChat(title: string, course: ChatCourseLink, kind?: "practice") {
+	const chat = stores.chatStore.createChat(title, kind, course);
 	const strong = readSettings()?.models?.strong;
 	if (strong?.model) {
 		stores.chatStore.saveSettings(chat.id, {
@@ -40,16 +57,44 @@ export function createCourseSession(subject: string): { course: Course; chatId: 
 
 export type OpenLesson = { ok: true; chatId: string; created: boolean } | { ok: false; error: string; status: number };
 
-/** The lesson's chat: the existing one, or a new teaching chat linked to
- *  the course (titled after the lesson). */
+/** Checkpoints, and a capstone the learner chose to take as an exam, run
+ *  as practice chats, one per attempt (round 2). */
+export const isExamLesson = (lesson: CourseLesson): boolean =>
+	lesson.kind === "checkpoint" || (lesson.kind === "capstone" && lesson.capstoneMode === "exam");
+
+/** A new attempt at a checkpoint or capstone exam: a practice chat over the
+ *  current units (all of them, or the retest units after approved fixes). */
+export function startCheckpointAttempt(course: Course, lesson: CourseLesson): OpenLesson {
+	const units = checkpointUnits(course, lesson.id);
+	if (units.length === 0) return { ok: false, error: "This checkpoint has no lessons to check.", status: 409 };
+	const retake = (lesson.attempts?.length ?? 0) > 0;
+	const title = lesson.kind === "capstone" ? `${lesson.title}: exam${retake ? " (retest)" : ""}` : `${lesson.title}${retake ? " (retest)" : ""}`;
+	const chat = createCourseChat(title, { courseId: course.id, lessonId: lesson.id }, "practice");
+	const changed = changeCourse(course.id, { action: "checkpoint-started", lessonId: lesson.id, chatId: chat.id, units });
+	if (!changed.ok) return { ok: false, error: changed.error, status: 409 };
+	return { ok: true, chatId: chat.id, created: true };
+}
+
+/** The lesson's chat: the existing one, or a new chat linked to the course
+ *  (titled after the lesson). Checkpoints reopen their latest attempt
+ *  unless it needs a fresh one (first try, or a retest after fixes). */
 export function openCourseLesson(courseId: string, lessonId: string): OpenLesson {
 	const course = readCourse(courseId);
 	if (!course) return { ok: false, error: "Course not found.", status: 404 };
 	if (course.status === "planning" || course.status === "review") return { ok: false, error: "Start the course first.", status: 409 };
 	const found = findCourseLesson(course.plan, lessonId);
 	if (!found) return { ok: false, error: "That lesson is not in the course.", status: 404 };
-	if (found.lesson.chatId && stores.chatStore.getChat(found.lesson.chatId)) return { ok: true, chatId: found.lesson.chatId, created: false };
-	const chat = createCourseChat(found.lesson.title, { courseId, lessonId });
+	const { lesson } = found;
+	if (isExamLesson(lesson)) {
+		const last = lesson.attempts?.at(-1);
+		const lastOpen = last && stores.chatStore.getChat(last.chatId);
+		const needsFresh = !last || !lastOpen || (last.result && !last.result.passed && lesson.status === "todo");
+		if (!needsFresh) return { ok: true, chatId: last.chatId, created: false };
+		if (lessonCleared(lesson) && lastOpen) return { ok: true, chatId: last!.chatId, created: false };
+		return startCheckpointAttempt(course, lesson);
+	}
+	if (lesson.chatId && stores.chatStore.getChat(lesson.chatId)) return { ok: true, chatId: lesson.chatId, created: false };
+	const chat = createCourseChat(lesson.title, { courseId, lessonId });
 	const changed = changeCourse(courseId, { action: "lesson-opened", lessonId, chatId: chat.id });
 	if (!changed.ok) return { ok: false, error: changed.error, status: 409 };
 	return { ok: true, chatId: chat.id, created: true };
@@ -101,6 +146,89 @@ export function courseLessonContext(link: ChatCourseLink | undefined): string | 
 	return lines.join("\n");
 }
 
+/** The attempt a practice chat belongs to (checkpoints and capstone exams). */
+export function checkpointAttemptOf(link: ChatCourseLink | undefined, chatId: string): { course: Course; lesson: CourseLesson; units: string[] } | null {
+	if (!link?.lessonId) return null;
+	const course = readCourse(link.courseId);
+	const lesson = course && findCourseLesson(course.plan, link.lessonId)?.lesson;
+	const attempt = lesson?.attempts?.find((a) => a.chatId === chatId);
+	return course && lesson && attempt ? { course, lesson, units: attempt.units } : null;
+}
+
+/** The checker's context for a checkpoint or capstone exam practice chat. */
+export function checkpointContext(link: ChatCourseLink | undefined, chatId: string): string | null {
+	const found = checkpointAttemptOf(link, chatId);
+	if (!found) return null;
+	const { course, lesson, units } = found;
+	const exam = lesson.kind === "capstone";
+	const done = lesson.attempts?.find((a) => a.chatId === chatId)?.result;
+	const lines = [
+		exam ? "## This session is the course's final exam" : "## This session is a module checkpoint",
+		`Course: ${course.title}. The learner's goal: ${course.intake?.goal ?? course.subject}.`,
+		...(course.intake?.background ? [`Background: ${course.intake.background}`] : []),
+		`Checkpoint: "${lesson.title}". ${lesson.goal}`,
+		...((lesson.attempts?.length ?? 0) > 1 ? ["This is a retest after fix lessons: check only the units below, with new problems."] : []),
+		"",
+		`Units to check (${units.length}):`,
+	];
+	for (const id of units) {
+		const l = findCourseLesson(course.plan, id)?.lesson;
+		const m = course.plan?.modules.find((x) => x.id === id);
+		if (l) {
+			lines.push(`- \`${id}\`: ${l.title}. Goal: ${l.goal}`);
+			if (l.recap) lines.push(`  Recap: ${l.recap}`);
+			if (l.gaps) lines.push(`  Gaps noted: ${l.gaps}`);
+		} else if (m) {
+			lines.push(`- \`${id}\`: module "${m.title}". Goal: ${m.goal}. Lessons: ${m.lessons.filter((x) => x.status !== "skipped").map((x) => x.title).join("; ")}`);
+		}
+	}
+	if (done) lines.push("", `The result is already recorded (${done.passed ? "passed" : "missed"}). Answer questions about it; don't pose new checkpoint problems.`);
+	return lines.join("\n");
+}
+
+/** The checkpoint_result recorder: checks the pass rule against the chat's
+ *  concluded problems, saves the result, and on a miss files the fix
+ *  proposal. */
+export function recordCheckpointResult(link: ChatCourseLink | undefined, chatId: string, input: CheckpointResultInput, concluded: readonly ConcludedProblem[]): { ok: true; summary: string } | { ok: false; problems: string[] } {
+	const found = checkpointAttemptOf(link, chatId);
+	if (!found) return { ok: false, problems: ["This chat is not a checkpoint attempt."] };
+	const { course, lesson, units } = found;
+	if (lesson.attempts?.find((a) => a.chatId === chatId)?.result) return { ok: false, problems: ["The result for this attempt is already recorded."] };
+	const checked = checkCheckpointResult(units, input, concluded);
+	if (!checked.ok) return checked;
+	const fixOps: PlanOp[] = checked.passed ? [] : checkpointFixOps(course, lesson.id, input.fixLessons ?? []);
+	const saved = changeCourse(course.id, { action: "checkpoint-result", lessonId: lesson.id, chatId, passed: checked.passed, units: checked.units, ...(fixOps.length ? { fixOps } : {}) });
+	if (!saved.ok) return { ok: false, problems: saved.problems ?? [saved.error] };
+	const missed = checked.units.filter((u) => !u.shown).map((u) => checkpointUnitTitle(course, u.unitId));
+	return {
+		ok: true,
+		summary: checked.passed
+			? "Recorded: passed. The learner sees the result card with Next lesson. Close with a short word on what they showed."
+			: `Recorded: missed on ${missed.join(", ")}. The learner sees the card with the fix lessons (Add fix lessons and retest, or Move on anyway). Close with a short, encouraging word on what to work on.`,
+	};
+}
+
+/** propose_plan_change for a course chat (lesson teacher or planner). */
+export function proposePlanChange(link: ChatCourseLink, chatId: string, source: PlanProposalSource, reason: string, ops: PlanOp[]): { ok: true; summary: string } | { ok: false; problems: string[] } {
+	const result = changeCourse(link.courseId, { action: "proposal-add", source, reason, ops, chatId, ...(link.lessonId ? { lessonId: link.lessonId } : {}) });
+	if (!result.ok) return { ok: false, problems: result.problems ?? [result.error] };
+	const lines = ops.map((op) => describePlanOp(result.course, op));
+	return { ok: true, summary: `Proposed (the learner decides on the card or the course page): ${lines.join("; ")}.` };
+}
+
+/** capstone_choice: records the mode; an exam gets its practice chat now. */
+export function chooseCapstoneMode(link: ChatCourseLink | undefined, mode: "project" | "exam"): { ok: true; summary: string } | { ok: false; problems: string[] } {
+	if (!link?.lessonId) return { ok: false, problems: ["This chat is not a course lesson."] };
+	const result = changeCourse(link.courseId, { action: "capstone-mode", lessonId: link.lessonId, mode });
+	if (!result.ok) return { ok: false, problems: [result.error] };
+	if (mode === "project") return { ok: true, summary: "Recorded: project. Set the build task now, with clear acceptance criteria covering the course, then review what the learner sends. Call lesson_done when the criteria are met." };
+	const lesson = findCourseLesson(result.course.plan, link.lessonId)?.lesson;
+	if (!lesson) return { ok: false, problems: ["The capstone lesson is missing."] };
+	const started = startCheckpointAttempt(result.course, lesson);
+	if (!started.ok) return { ok: false, problems: [started.error] };
+	return { ok: true, summary: "Recorded: exam. The exam session is ready; the learner sees a card to start it. Wish them luck in one line and don't pose problems here." };
+}
+
 /** The planner's course: id, and its current state for the plan writer. */
 export function plannerCourseOf(link: ChatCourseLink | undefined): Course | null {
 	if (!link || link.lessonId) return null;
@@ -110,6 +238,10 @@ export function plannerCourseOf(link: ChatCourseLink | undefined): Course | null
 /** The plan writer the course_plan tool calls. Saved plans start a
  *  background import of their paper links (cloud mode). */
 export function writeCoursePlan(courseId: string, input: CoursePlanInput): { ok: true; summary: string } | { ok: false; problems: string[] } {
+	const current = readCourse(courseId);
+	if (current && (current.status === "active" || current.status === "finished")) {
+		return { ok: false, problems: ["The course has started, so the plan can't be replaced. Propose the change with propose_plan_change; the learner applies it."] };
+	}
 	const result = applyCoursePlan(courseId, input);
 	if (!result.ok) return { ok: false, problems: result.problems ?? [result.error] };
 	const lessons = courseLessons(result.course.plan);
@@ -172,10 +304,10 @@ export async function handleCourseGet(id: string): Promise<Response> {
 export async function handleCourseChange(id: string, request: Request): Promise<Response> {
 	if (!isCourseId(id)) return json({ error: "Course not found." }, 404);
 	const body = await request.json().catch(() => null) as CourseChange | null;
-	// The page may only start, mark done or reopen; the rest are server-internal.
-	if (!body || !["start", "lesson-done", "lesson-reopen"].includes(body.action)) return json({ error: "Invalid change." }, 400);
+	// The page sends only the learner's own actions; the rest are server-internal.
+	if (!body || !LEARNER_COURSE_ACTIONS.includes(body.action)) return json({ error: "Invalid change." }, 400);
 	const result = changeCourse(id, body);
-	return result.ok ? json({ course: result.course }) : json({ error: result.error }, 400);
+	return result.ok ? json({ course: result.course }) : json({ error: result.error, ...(result.problems ? { problems: result.problems } : {}) }, 400);
 }
 
 export async function handleLessonOpen(id: string, lessonId: string): Promise<Response> {

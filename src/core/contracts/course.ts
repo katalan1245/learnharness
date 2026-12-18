@@ -10,7 +10,9 @@
 
 export type CourseStatus = "planning" | "review" | "active" | "finished";
 export type CourseLessonKind = "teach" | "reading" | "project" | "checkpoint" | "capstone";
-export type CourseLessonStatus = "todo" | "in_progress" | "done";
+/** skipped: removed from the path by an approved plan change (round 2);
+ *  counts as done for unlocking, not toward progress. */
+export type CourseLessonStatus = "todo" | "in_progress" | "done" | "skipped";
 export type CourseResourceType = "paper" | "video" | "link";
 
 export interface CourseResource {
@@ -40,6 +42,79 @@ export interface CourseLesson {
 	recap?: string;
 	gaps?: string;
 	doneAt?: string;
+	/** Checkpoints and capstone exams (round 2): one practice chat per try. */
+	attempts?: CheckpointAttempt[];
+	/** After approved fix lessons: the next attempt retests only these units. */
+	retest?: string[];
+	/** The learner chose "Move on anyway" on a missed checkpoint. */
+	movedOn?: boolean;
+	/** Capstone: the learner's choice at its start. */
+	capstoneMode?: "project" | "exam";
+}
+
+/** One try at a checkpoint (or capstone exam). Units are the lessons it
+ *  covers, or for a capstone exam the course's modules. */
+export interface CheckpointAttempt {
+	chatId: string;
+	startedAt: string;
+	units: string[];
+	result?: CheckpointResult;
+}
+
+export interface CheckpointUnitResult {
+	unitId: string;
+	shown: boolean;
+	/** One line: what was shown, or what fell short. */
+	reason: string;
+	/** 1-based numbers of this chat's concluded problems that covered the unit. */
+	problems: number[];
+}
+
+export interface CheckpointResult {
+	passed: boolean;
+	at: string;
+	units: CheckpointUnitResult[];
+	/** On a miss: the pending fix proposal. */
+	proposalId?: string;
+}
+
+/** A lesson as a plan change adds it. */
+export interface PlanOpLesson {
+	id: string;
+	title: string;
+	goal: string;
+	kind: CourseLessonKind;
+	estMinutes: number;
+	prereqs?: string[];
+	exercises?: string;
+	resources?: Array<{ type: CourseResourceType; title: string; url: string; why?: string }>;
+}
+
+/** One plan change. "after" = the lesson it goes after in the module;
+ *  left out = the module's start. */
+export type PlanOp =
+	| { op: "add"; moduleId: string; after?: string; lesson: PlanOpLesson; requiredBy?: string[] }
+	| { op: "skip"; lessonId: string }
+	| { op: "move"; lessonId: string; moduleId: string; after?: string }
+	| { op: "split"; lessonId: string; into: [PlanOpLesson, PlanOpLesson] };
+
+export type PlanProposalSource = "teacher" | "checkpoint" | "planner";
+
+/** A proposed plan change the learner applies or dismisses; the plan never
+ *  changes on its own. */
+export interface PlanProposal {
+	id: string;
+	createdAt: string;
+	source: PlanProposalSource;
+	reason: string;
+	ops: PlanOp[];
+	status: "pending" | "applied" | "dismissed";
+	decidedAt?: string;
+	/** The chat (and lesson) it came from. */
+	chatId?: string;
+	lessonId?: string;
+	/** Checkpoint fixes: applying also sets the checkpoint's retest units. */
+	checkpoint?: { lessonId: string; units: string[] };
 }
 
 export interface CourseModule {
@@ -74,6 +149,10 @@ export interface Course {
 	intake?: CourseIntake;
 	plan?: CoursePlan;
 	startedAt?: string;
+	/** Round 2: proposed plan changes, newest last. */
+	proposals?: PlanProposal[];
+	/** When the course was finished (every lesson done or skipped). */
+	finishedAt?: string;
 }
 
 /** The link a chat record carries to its course. No lessonId = the
@@ -249,6 +328,10 @@ export function planFromInput(input: CoursePlanInput, previous?: CoursePlan): Co
 					...(prior?.recap ? { recap: prior.recap } : {}),
 					...(prior?.gaps ? { gaps: prior.gaps } : {}),
 					...(prior?.doneAt ? { doneAt: prior.doneAt } : {}),
+					...(prior?.attempts?.length ? { attempts: prior.attempts } : {}),
+					...(prior?.retest?.length ? { retest: prior.retest } : {}),
+					...(prior?.movedOn ? { movedOn: true } : {}),
+					...(prior?.capstoneMode ? { capstoneMode: prior.capstoneMode } : {}),
 				};
 			}),
 		})),
@@ -267,33 +350,309 @@ export function findCourseLesson(plan: CoursePlan | undefined, lessonId: string)
 	return null;
 }
 
-/** Ready = every prerequisite is done. */
-export function lessonReady(plan: CoursePlan | undefined, lesson: CourseLesson): boolean {
+/** Done for unlocking: finished, or skipped by an approved change. */
+export const lessonCleared = (lesson: CourseLesson | undefined): boolean => lesson?.status === "done" || lesson?.status === "skipped";
+
+/** Why a lesson is locked (round 2 soft lock), or null when it's open:
+ *  "prereqs" = a prerequisite isn't done; "checkpoint" = an earlier
+ *  module's checkpoint isn't passed (or moved on from). Locked lessons can
+ *  still be opened after a confirmation. */
+export function lessonLock(plan: CoursePlan | undefined, lesson: CourseLesson): "prereqs" | "checkpoint" | null {
 	const byId = new Map(courseLessons(plan).map((l) => [l.id, l]));
-	return lesson.prereqs.every((p) => byId.get(p)?.status === "done");
+	if (!lesson.prereqs.every((p) => lessonCleared(byId.get(p)))) return "prereqs";
+	for (const courseModule of plan?.modules ?? []) {
+		if (courseModule.lessons.some((l) => l.id === lesson.id)) break;
+		if (courseModule.lessons.some((l) => l.kind === "checkpoint" && !lessonCleared(l))) return "checkpoint";
+	}
+	return null;
+}
+
+/** Ready = not locked. */
+export function lessonReady(plan: CoursePlan | undefined, lesson: CourseLesson): boolean {
+	return lessonLock(plan, lesson) === null;
 }
 
 /** The lesson Continue opens: the first lesson in plan order that is in
- *  progress, else the first ready one that isn't done. */
+ *  progress, else the first ready one that isn't done or skipped. */
 export function nextCourseLesson(plan: CoursePlan | undefined): CourseLesson | null {
 	const all = courseLessons(plan);
 	return all.find((l) => l.status === "in_progress")
-		?? all.find((l) => l.status !== "done" && lessonReady(plan, l))
+		?? all.find((l) => !lessonCleared(l) && lessonReady(plan, l))
 		?? null;
 }
 
+/** Progress counts: skipped lessons are out of both numbers. */
+export function courseProgress(plan: CoursePlan | undefined): { done: number; total: number; estMinutesTotal: number; estMinutesLeft: number; estMinutesDone: number } {
+	const live = courseLessons(plan).filter((l) => l.status !== "skipped");
+	const done = live.filter((l) => l.status === "done");
+	const sum = (ls: CourseLesson[]) => ls.reduce((n, l) => n + l.estMinutes, 0);
+	return { done: done.length, total: live.length, estMinutesTotal: sum(live), estMinutesDone: sum(done), estMinutesLeft: sum(live) - sum(done) };
+}
+
+export function courseFinished(plan: CoursePlan | undefined): boolean {
+	const all = courseLessons(plan);
+	return all.length > 0 && all.every(lessonCleared);
+}
+
 export function summarizeCourse(course: Course): CourseSummary {
-	const lessons = courseLessons(course.plan);
 	const next = nextCourseLesson(course.plan);
+	const progress = courseProgress(course.plan);
 	return {
 		id: course.id,
 		title: course.title,
 		subject: course.subject,
 		status: course.status,
 		updatedAt: course.updatedAt,
-		lessonsDone: lessons.filter((l) => l.status === "done").length,
-		lessonsTotal: lessons.length,
-		estMinutesTotal: lessons.reduce((sum, l) => sum + l.estMinutes, 0),
+		lessonsDone: progress.done,
+		lessonsTotal: progress.total,
+		estMinutesTotal: progress.estMinutesTotal,
 		...(next ? { next: { lessonId: next.id, title: next.title } } : {}),
 	};
+}
+
+// ─── Pace (optional, round 2) ─────────────────────────────────────────────────
+
+export interface CoursePace {
+	hoursPerWeek: number;
+	/** Estimated finish date (YYYY-MM-DD). */
+	finish: string;
+	/** Hours done minus hours expected by now (positive = ahead). */
+	deltaHours: number;
+	state: "on_track" | "ahead" | "behind";
+}
+
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+/** Only when hours per week is set and the course has started:
+ *  finish = today + remaining hours ÷ hours per week (in weeks);
+ *  ahead/behind = estimated hours of done lessons − weeks since start ×
+ *  hours per week; "on track" within half a week's hours. */
+export function coursePace(course: Course, now: Date = new Date()): CoursePace | null {
+	const hoursPerWeek = course.intake?.hoursPerWeek;
+	if (!hoursPerWeek || hoursPerWeek <= 0 || !course.plan || !course.startedAt) return null;
+	const progress = courseProgress(course.plan);
+	const finish = new Date(now.getTime() + (progress.estMinutesLeft / 60 / hoursPerWeek) * WEEK_MS);
+	const weeks = Math.max(0, (now.getTime() - Date.parse(course.startedAt)) / WEEK_MS);
+	const deltaHours = progress.estMinutesDone / 60 - weeks * hoursPerWeek;
+	const state = Math.abs(deltaHours) <= hoursPerWeek / 2 ? "on_track" : deltaHours > 0 ? "ahead" : "behind";
+	return { hoursPerWeek, finish: finish.toISOString().slice(0, 10), deltaHours: Math.round(deltaHours * 10) / 10, state };
+}
+
+// ─── Plan changes (round 2) ───────────────────────────────────────────────────
+
+/** The stored plan back in planner-input form (progress dropped; planFromInput
+ *  restores it by lesson id). */
+export function planToInput(course: Course): CoursePlanInput {
+	return {
+		title: course.title,
+		summary: course.plan?.summary ?? "",
+		intake: course.intake ?? { goal: course.subject, background: "" },
+		modules: (course.plan?.modules ?? []).map((m) => ({
+			id: m.id,
+			title: m.title,
+			goal: m.goal,
+			lessons: m.lessons.map((l) => ({
+				id: l.id, title: l.title, goal: l.goal, kind: l.kind, prereqs: [...l.prereqs], estMinutes: l.estMinutes,
+				...(l.exercises ? { exercises: l.exercises } : {}),
+				resources: l.resources.map((r) => ({ type: r.type, title: r.title, url: r.url, ...(r.why ? { why: r.why } : {}) })),
+			})),
+		})),
+	};
+}
+
+type InputLesson = CoursePlanInput["modules"][number]["lessons"][number];
+
+const toInputLesson = (l: PlanOpLesson): InputLesson => ({
+	id: l.id, title: l.title, goal: l.goal, kind: l.kind, estMinutes: l.estMinutes,
+	prereqs: [...(l.prereqs ?? [])],
+	...(l.exercises ? { exercises: l.exercises } : {}),
+	...(l.resources ? { resources: l.resources } : {}),
+});
+
+/** Apply plan changes to a course: the new plan (progress kept by id,
+ *  revision bumped), or every problem in plain sentences. Pure. */
+export function applyPlanOps(course: Course, ops: readonly PlanOp[]): { ok: true; plan: CoursePlan } | { ok: false; problems: string[] } {
+	if (!course.plan) return { ok: false, problems: ["The course has no plan yet."] };
+	if (!Array.isArray(ops) || ops.length === 0) return { ok: false, problems: ["A change needs at least one operation."] };
+	const input = planToInput(course);
+	const problems: string[] = [];
+	const skips = new Set<string>();
+	const statusOf = new Map(courseLessons(course.plan).map((l) => [l.id, l.status]));
+	const locate = (id: string) => {
+		for (const m of input.modules) {
+			const index = m.lessons.findIndex((l) => l.id === id);
+			if (index >= 0) return { m, index };
+		}
+		return null;
+	};
+	const insert = (moduleId: string, after: string | undefined, lessons: InputLesson[], label: string) => {
+		const m = input.modules.find((x) => x.id === moduleId);
+		if (!m) { problems.push(`${label}: module "${moduleId}" is not in the plan.`); return; }
+		if (after === undefined) { m.lessons.unshift(...lessons); return; }
+		const index = m.lessons.findIndex((l) => l.id === after);
+		if (index < 0) { problems.push(`${label}: lesson "${after}" is not in module "${moduleId}".`); return; }
+		m.lessons.splice(index + 1, 0, ...lessons);
+	};
+	for (const [i, op] of ops.entries()) {
+		const label = `Change ${i + 1} (${(op as { op?: string })?.op ?? "?"})`;
+		switch (op?.op) {
+			case "add": {
+				if (!op.lesson || typeof op.lesson !== "object") { problems.push(`${label}: needs a lesson.`); break; }
+				insert(op.moduleId, op.after, [toInputLesson(op.lesson)], label);
+				for (const id of op.requiredBy ?? []) {
+					const at = locate(id);
+					if (!at) { problems.push(`${label}: lesson "${id}" (requiredBy) is not in the plan.`); continue; }
+					const target = at.m.lessons[at.index]!;
+					if (!target.prereqs?.includes(op.lesson.id)) target.prereqs = [...(target.prereqs ?? []), op.lesson.id];
+				}
+				break;
+			}
+			case "skip": {
+				if (!locate(op.lessonId)) problems.push(`${label}: lesson "${op.lessonId}" is not in the plan.`);
+				else if (statusOf.get(op.lessonId) === "done") problems.push(`${label}: lesson "${op.lessonId}" is already done.`);
+				else skips.add(op.lessonId);
+				break;
+			}
+			case "move": {
+				const at = locate(op.lessonId);
+				if (!at) { problems.push(`${label}: lesson "${op.lessonId}" is not in the plan.`); break; }
+				if (op.after === op.lessonId) { problems.push(`${label}: a lesson can't go after itself.`); break; }
+				const [lesson] = at.m.lessons.splice(at.index, 1);
+				insert(op.moduleId, op.after, [lesson!], label);
+				break;
+			}
+			case "split": {
+				const at = locate(op.lessonId);
+				if (!at) { problems.push(`${label}: lesson "${op.lessonId}" is not in the plan.`); break; }
+				if (statusOf.get(op.lessonId) === "done") { problems.push(`${label}: lesson "${op.lessonId}" is already done.`); break; }
+				if (!Array.isArray(op.into) || op.into.length !== 2) { problems.push(`${label}: split needs exactly two lessons.`); break; }
+				const original = at.m.lessons[at.index]!;
+				const first = toInputLesson(op.into[0]);
+				const second = toInputLesson(op.into[1]);
+				first.prereqs = [...new Set([...(original.prereqs ?? []), ...(first.prereqs ?? [])])];
+				second.prereqs = [...new Set([...(second.prereqs ?? []), first.id])];
+				at.m.lessons.splice(at.index, 1, first, second);
+				for (const m of input.modules) for (const l of m.lessons) {
+					if (l.prereqs?.includes(original.id)) l.prereqs = [...new Set(l.prereqs.map((p) => p === original.id ? second.id : p))];
+				}
+				break;
+			}
+			default:
+				problems.push(`${label}: unknown operation (use add, skip, move or split).`);
+		}
+	}
+	if (problems.length) return { ok: false, problems };
+	const invalid = coursePlanProblems(input);
+	if (invalid.length) return { ok: false, problems: invalid };
+	const plan = planFromInput(input, course.plan);
+	for (const l of courseLessons(plan)) if (skips.has(l.id)) l.status = "skipped";
+	return { ok: true, plan };
+}
+
+/** Plain-language line for one change (cards and the course page). */
+export function describePlanOp(course: Course, op: PlanOp): string {
+	const title = (id: string) => findCourseLesson(course.plan, id)?.lesson.title ?? id;
+	const moduleTitle = (id: string) => course.plan?.modules.find((m) => m.id === id)?.title ?? id;
+	switch (op.op) {
+		case "add": return `Add "${op.lesson.title}" (${op.lesson.estMinutes} min) to ${moduleTitle(op.moduleId)}${op.after ? `, after "${title(op.after)}"` : ", at the start"}`;
+		case "skip": return `Skip "${title(op.lessonId)}"`;
+		case "move": return `Move "${title(op.lessonId)}" to ${moduleTitle(op.moduleId)}${op.after ? `, after "${title(op.after)}"` : ", at the start"}`;
+		case "split": return `Split "${title(op.lessonId)}" into "${op.into[0]?.title}" and "${op.into[1]?.title}"`;
+	}
+}
+
+// ─── Checkpoints (round 2) ────────────────────────────────────────────────────
+
+/** A concluded problem in a practice chat, numbered from 1 in order. */
+export interface ConcludedProblem {
+	number: number;
+	outcome: string;
+	statement?: string;
+}
+
+/** Outcomes that count a unit as shown (light hints are fine). */
+export const SHOWN_OUTCOMES: readonly string[] = ["solved", "solvedWithHints"];
+
+/** The units a checkpoint attempt covers: the retest units after approved
+ *  fixes, else the module's other lessons (not skipped), or for a capstone
+ *  exam every module. */
+export function checkpointUnits(course: Course, lessonId: string): string[] {
+	const found = findCourseLesson(course.plan, lessonId);
+	if (!found) return [];
+	if (found.lesson.retest?.length) return [...found.lesson.retest];
+	if (found.lesson.kind === "capstone") return (course.plan?.modules ?? []).map((m) => m.id);
+	return found.module.lessons.filter((l) => l.id !== lessonId && l.kind !== "checkpoint" && l.status !== "skipped").map((l) => l.id);
+}
+
+/** A unit's display name: a lesson title, or a module title (capstone exam). */
+export function checkpointUnitTitle(course: Course, unitId: string): string {
+	return findCourseLesson(course.plan, unitId)?.lesson.title ?? course.plan?.modules.find((m) => m.id === unitId)?.title ?? unitId;
+}
+
+export interface CheckpointResultInput {
+	units: Array<{ unitId: string; shown: boolean; reason: string; problems: number[] }>;
+	fixLessons?: Array<{ unitId: string; title: string; goal: string; estMinutes: number }>;
+}
+
+/** The pass rule ("every lesson shown", owner 2026-12-18), checked against
+ *  the chat's real concluded problems: every unit is covered by at least one
+ *  concluded problem, "shown" needs a solved one, pass = every unit shown,
+ *  and a miss carries 1–2 fix lessons for missed units. */
+export function checkCheckpointResult(units: readonly string[], input: CheckpointResultInput, concluded: readonly ConcludedProblem[]): { ok: true; passed: boolean; units: CheckpointUnitResult[] } | { ok: false; problems: string[] } {
+	const problems: string[] = [];
+	const byNumber = new Map(concluded.map((p) => [p.number, p]));
+	const list = Array.isArray(input?.units) ? input.units : [];
+	const given = new Map(list.map((u) => [u?.unitId, u]));
+	for (const id of given.keys()) if (!units.includes(id as string)) problems.push(`"${id}" is not one of this checkpoint's units (${units.join(", ")}).`);
+	const results: CheckpointUnitResult[] = [];
+	for (const id of units) {
+		const u = given.get(id);
+		if (!u) { problems.push(`Missing a result for "${id}". Every unit needs one.`); continue; }
+		const numbers = Array.isArray(u.problems) ? [...new Set(u.problems)] : [];
+		if (numbers.length === 0) { problems.push(`"${id}" lists no problems. Pose and conclude at least one problem on it first.`); continue; }
+		const unknown = numbers.filter((n) => !byNumber.has(n));
+		if (unknown.length) { problems.push(`"${id}" lists problem ${unknown.join(", ")}, but this chat has ${concluded.length} concluded problem${concluded.length === 1 ? "" : "s"} (numbered from 1).`); continue; }
+		const solved = numbers.some((n) => SHOWN_OUTCOMES.includes(byNumber.get(n)!.outcome));
+		if (u.shown && !solved) problems.push(`"${id}" is marked shown, but none of its problems (${numbers.join(", ")}) was solved.`);
+		if (typeof u.reason !== "string" || !u.reason.trim()) problems.push(`"${id}" needs a one-line reason.`);
+		results.push({ unitId: id, shown: !!u.shown && solved, reason: String(u.reason ?? "").trim().slice(0, 500), problems: numbers });
+	}
+	if (problems.length) return { ok: false, problems };
+	const passed = results.every((r) => r.shown);
+	const fixes = Array.isArray(input.fixLessons) ? input.fixLessons : [];
+	if (passed && fixes.length) problems.push("A passed checkpoint takes no fix lessons.");
+	if (!passed) {
+		const missed = new Set(results.filter((r) => !r.shown).map((r) => r.unitId));
+		if (fixes.length < 1 || fixes.length > 2) problems.push("A missed checkpoint needs 1 or 2 fix lessons.");
+		for (const f of fixes) {
+			if (!missed.has(f?.unitId)) problems.push(`Fix lesson "${f?.title}" must be for a missed unit (${[...missed].join(", ")}).`);
+			if (typeof f?.title !== "string" || !f.title.trim() || typeof f?.goal !== "string" || !f.goal.trim()) problems.push("Each fix lesson needs a title and a goal.");
+			if (typeof f?.estMinutes !== "number" || f.estMinutes < COURSE_LIMITS.minMinutes || f.estMinutes > 120) problems.push(`Fix lesson "${f?.title}" needs estMinutes from ${COURSE_LIMITS.minMinutes} to 120.`);
+		}
+	}
+	return problems.length ? { ok: false, problems } : { ok: true, passed, units: results };
+}
+
+/** The fix proposal for a missed checkpoint: the fix lessons go right before
+ *  the checkpoint (or capstone), which then requires them. */
+export function checkpointFixOps(course: Course, checkpointId: string, fixes: NonNullable<CheckpointResultInput["fixLessons"]>): PlanOp[] {
+	const found = findCourseLesson(course.plan, checkpointId);
+	if (!found) return [];
+	const index = found.module.lessons.findIndex((l) => l.id === checkpointId);
+	let after = index > 0 ? found.module.lessons[index - 1]!.id : undefined;
+	const taken = new Set(courseLessons(course.plan).map((l) => l.id));
+	return fixes.map((f, i) => {
+		const base = `fix-${checkpointId}`.slice(0, COURSE_LIMITS.idLength - 6).replace(/-+$/, "");
+		let id = `${base}-${i + 1}`;
+		for (let n = 2; taken.has(id); n++) id = `${base}-${i + 1}${String.fromCharCode(96 + n)}`;
+		taken.add(id);
+		const unitLesson = findCourseLesson(course.plan, f.unitId)?.lesson;
+		const op: PlanOp = {
+			op: "add", moduleId: found.module.id, ...(after ? { after } : {}),
+			lesson: { id, title: f.title.trim(), goal: f.goal.trim(), kind: "teach", estMinutes: Math.round(f.estMinutes), ...(unitLesson ? { prereqs: [unitLesson.id] } : {}) },
+			requiredBy: [checkpointId],
+		};
+		after = id;
+		return op;
+	});
 }

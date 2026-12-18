@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, PlayIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { courseLessons, lessonReady, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
+import { courseLessons, courseProgress, lessonLock, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
 import { SidebarToggle } from "@/components/sidebar";
 import { usePhone } from "@/components/phone/use-phone";
 import { changeCourse, lessonOpeningPrompt, openCourseLesson, useCourse } from "./course-client";
 import { formatMinutes, LessonKindIcon, LESSON_KIND_LABEL } from "./lesson-kind";
 import { STATUS_LABEL } from "./courses-screen";
+import { CheckpointStatus, PaceLine, SuggestedChanges } from "./course-round2";
 
 /**
  * One course (docs/courses-plan.md): goal, progress, Continue, and the
@@ -34,7 +35,7 @@ export function CoursePage({ id }: { id: string }) {
 	};
 	const openLesson = (lesson: CourseLesson) => run(async () => {
 		const { chatId, created } = await openCourseLesson(id, lesson.id);
-		if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(lesson.title));
+		if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(lesson.title, lesson));
 		router.push(`/chat/${chatId}`);
 	});
 	const change = (c: Parameters<typeof changeCourse>[1]) => run(async () => { setCourse(await changeCourse(id, c)); });
@@ -43,17 +44,24 @@ export function CoursePage({ id }: { id: string }) {
 	if (!course) return <Shell phone={phone} onBack={() => router.push(phone ? "/?tab=courses" : "/courses")}><p className="p-6 font-sans text-sm text-muted-foreground">Loading…</p></Shell>;
 
 	const lessons = courseLessons(course.plan);
-	const done = lessons.filter((l) => l.status === "done").length;
-	const totalMin = lessons.reduce((s, l) => s + l.estMinutes, 0);
-	const leftMin = lessons.filter((l) => l.status !== "done").reduce((s, l) => s + l.estMinutes, 0);
+	const progress = courseProgress(course.plan);
+	const done = progress.done;
+	const totalMin = progress.estMinutesTotal;
+	const leftMin = progress.estMinutesLeft;
 	const next = nextCourseLesson(course.plan);
-	const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
+	const pct = progress.total ? Math.round((done / progress.total) * 100) : 0;
 
 	return (
 		<Shell phone={phone} title={course.title} onBack={() => router.push(phone ? "/?tab=courses" : "/courses")}>
 			<div data-testid="course-page" className={cn("font-sans", phone ? "px-4 pb-[calc(24px+env(safe-area-inset-bottom))]" : "px-8 pb-12")}>
 				{!phone && <h1 className="pt-8 font-title text-4xl leading-tight tracking-tight">{course.title}</h1>}
 				<p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">{STATUS_LABEL[course.status]}</p>
+				{course.status === "finished" && (
+					<div data-testid="course-finished" className="mt-3 flex items-center gap-2.5 rounded-2xl border border-primary/40 bg-card px-4 py-3">
+						<PartyPopperIcon className="size-5 shrink-0 text-primary" />
+						<p className="text-[15px]"><span className="font-medium">Course finished</span>{course.finishedAt ? <span className="text-muted-foreground"> on {new Date(course.finishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span> : null}</p>
+					</div>
+				)}
 				{course.intake?.goal && <p className="mt-3 text-[15px] leading-relaxed"><span className="text-muted-foreground">Goal: </span>{course.intake.goal}</p>}
 				{course.plan?.summary && <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{course.plan.summary}</p>}
 
@@ -61,7 +69,7 @@ export function CoursePage({ id }: { id: string }) {
 					<div className="mt-4">
 						<div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
 						<div className="mt-1.5 flex justify-between text-xs text-muted-foreground tabular-nums">
-							<span>{done} of {lessons.length} lessons</span>
+							<span>{done} of {progress.total} lessons</span>
 							<span>{done ? `${formatMinutes(leftMin)} left of ${formatMinutes(totalMin)}` : `About ${formatMinutes(totalMin)}`}</span>
 						</div>
 					</div>
@@ -88,6 +96,10 @@ export function CoursePage({ id }: { id: string }) {
 				{course.status === "planning" && <p className="mt-3 text-sm text-muted-foreground">The planner is still building this course. Open the planner to answer its questions.</p>}
 				{course.status === "review" && <p className="mt-3 text-sm text-muted-foreground">Look through the plan. Ask the planner for any changes, then start the course.</p>}
 				{actionError && <p role="alert" className="mt-3 text-sm text-destructive">{actionError}</p>}
+				<PaceLine course={course} busy={busy} onSet={(hoursPerWeek) => void change({ action: "set-pace", hoursPerWeek })} />
+				<SuggestedChanges course={course} busy={busy}
+					onApply={(proposalId) => void change({ action: "proposal-apply", proposalId })}
+					onDismiss={(proposalId) => void change({ action: "proposal-dismiss", proposalId })} />
 
 				<div className="mt-6 space-y-6">
 					{course.plan?.modules.map((m, mi) => (
@@ -101,11 +113,14 @@ export function CoursePage({ id }: { id: string }) {
 										onOpen={() => {
 											const started = course.status === "active" || course.status === "finished";
 											if (!started) { setActionError("Start the course first."); return; }
-											if (!lessonReady(course.plan, l) && l.status === "todo" && !window.confirm("The lessons this one builds on aren't done yet. Open it anyway?")) return;
+											const lock = l.status === "todo" ? lessonLock(course.plan, l) : null;
+											if (lock && !window.confirm(lock === "checkpoint" ? "Checkpoint not passed yet. Open anyway?" : "The lessons this one builds on aren't done yet. Open it anyway?")) return;
 											void openLesson(l);
 										}}
 										onDone={() => void change({ action: "lesson-done", lessonId: l.id })}
-										onReopen={() => void change({ action: "lesson-reopen", lessonId: l.id })} />
+										onReopen={() => void change({ action: "lesson-reopen", lessonId: l.id })}
+										onApplyProposal={(proposalId) => void change({ action: "proposal-apply", proposalId })}
+										onMoveOn={() => void change({ action: "move-on", lessonId: l.id })} />
 								))}
 							</ul>
 						</section>
@@ -116,24 +131,28 @@ export function CoursePage({ id }: { id: string }) {
 	);
 }
 
-function LessonRow({ course, lesson, open, busy, onToggle, onOpen, onDone, onReopen }: {
+function LessonRow({ course, lesson, open, busy, onToggle, onOpen, onDone, onReopen, onApplyProposal, onMoveOn }: {
 	course: Course; lesson: CourseLesson; open: boolean; busy: boolean;
 	onToggle: () => void; onOpen: () => void; onDone: () => void; onReopen: () => void;
+	onApplyProposal: (proposalId: string) => void; onMoveOn: () => void;
 }) {
-	const ready = lessonReady(course.plan, lesson);
-	const state = lesson.status === "done" ? "done" : lesson.status === "in_progress" ? "in_progress" : ready ? "ready" : "locked";
+	const lock = lessonLock(course.plan, lesson);
+	const state = lesson.status === "done" ? "done" : lesson.status === "skipped" ? "skipped" : lesson.status === "in_progress" ? "in_progress" : lock ? "locked" : "ready";
+	const exam = lesson.kind === "checkpoint" || (lesson.kind === "capstone" && lesson.capstoneMode === "exam");
 	const byId = new Map(courseLessons(course.plan).map((l) => [l.id, l]));
 	return (
 		<li data-testid="course-lesson" data-state={state}>
 			<button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-accent">
 				<StateIcon state={state} />
 				<LessonKindIcon kind={lesson.kind} className="size-4 shrink-0 text-muted-foreground" />
-				<span className={cn("min-w-0 flex-1 text-[15px]", state === "done" && "text-muted-foreground", state === "locked" && "text-muted-foreground/80")}>{lesson.title}</span>
+				<span className={cn("min-w-0 flex-1 text-[15px]", state === "done" && "text-muted-foreground", state === "locked" && "text-muted-foreground/80", state === "skipped" && "text-muted-foreground line-through")}>{lesson.title}</span>
+				{lesson.movedOn && <span className="shrink-0 text-xs text-muted-foreground">moved on</span>}
 				<span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatMinutes(lesson.estMinutes)}</span>
 			</button>
 			{open && (
 				<div data-testid="course-lesson-detail" className="space-y-2 px-3.5 pb-3.5 pl-[3.25rem] text-sm">
-					<p className="text-xs uppercase tracking-wide text-muted-foreground">{LESSON_KIND_LABEL[lesson.kind]}</p>
+					<p className="text-xs uppercase tracking-wide text-muted-foreground">{LESSON_KIND_LABEL[lesson.kind]}{lesson.kind === "capstone" && lesson.capstoneMode ? ` · ${lesson.capstoneMode}` : ""}{state === "skipped" ? " · skipped" : ""}</p>
+					{state === "locked" && lock === "checkpoint" && <p className="text-muted-foreground">Unlocks when the previous module&apos;s checkpoint is passed.</p>}
 					<p className="leading-relaxed">{lesson.goal}</p>
 					{lesson.exercises && <p className="leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Practice: </span>{lesson.exercises}</p>}
 					{lesson.prereqs.length > 0 && (
@@ -153,25 +172,27 @@ function LessonRow({ course, lesson, open, busy, onToggle, onOpen, onDone, onReo
 					)}
 					{lesson.recap && <p className="leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Recap: </span>{lesson.recap}</p>}
 					{lesson.gaps && <p className="leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Still shaky: </span>{lesson.gaps}</p>}
-					<div className="flex flex-wrap gap-2 pt-1">
+					{exam && <CheckpointStatus course={course} lesson={lesson} busy={busy} onApply={onApplyProposal} onMoveOn={onMoveOn} />}
+					{state !== "skipped" && <div className="flex flex-wrap gap-2 pt-1">
 						<button type="button" data-testid="course-lesson-open" disabled={busy} onClick={onOpen}
 							className="h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">
-							{lesson.chatId ? "Open lesson" : "Start lesson"}
+							{exam ? (lesson.chatId && lesson.status !== "todo" ? (lesson.kind === "capstone" ? "Open exam" : "Open checkpoint") : (lesson.attempts?.length ? "Start retest" : lesson.kind === "capstone" ? "Start exam" : "Start checkpoint")) : lesson.chatId ? "Open lesson" : "Start lesson"}
 						</button>
 						{lesson.status === "done" ? (
 							<button type="button" data-testid="course-lesson-reopen" disabled={busy} onClick={onReopen} className="h-9 rounded-full border border-border px-4 text-sm active:bg-accent">Reopen</button>
 						) : (course.status === "active" || course.status === "finished") && (
 							<button type="button" data-testid="course-lesson-done" disabled={busy} onClick={onDone} className="h-9 rounded-full border border-border px-4 text-sm active:bg-accent">Mark done</button>
 						)}
-					</div>
+					</div>}
 				</div>
 			)}
 		</li>
 	);
 }
 
-function StateIcon({ state }: { state: "done" | "in_progress" | "ready" | "locked" }) {
+function StateIcon({ state }: { state: "done" | "in_progress" | "ready" | "locked" | "skipped" }) {
 	const cls = "size-[18px] shrink-0";
+	if (state === "skipped") return <MinusIcon className={cn(cls, "text-muted-foreground/70")} aria-label="Skipped" />;
 	if (state === "done") return <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-label="Done"><CheckIcon className="size-3" strokeWidth={3} /></span>;
 	if (state === "in_progress") return <CircleDotIcon className={cn(cls, "text-primary")} aria-label="In progress" />;
 	if (state === "ready") return <CircleIcon className={cn(cls, "text-foreground/70")} aria-label="Ready" />;

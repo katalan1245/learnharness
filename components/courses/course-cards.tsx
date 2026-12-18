@@ -2,12 +2,13 @@
 
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2Icon, ChevronRightIcon, LibraryIcon } from "lucide-react";
-import { findCourseLesson, nextCourseLesson, type CourseLessonKind } from "@/src/core";
+import { CheckCircle2Icon, ChevronRightIcon, ClipboardCheckIcon, LibraryIcon, SparklesIcon, TrophyIcon } from "lucide-react";
+import { describePlanOp, findCourseLesson, nextCourseLesson, type CourseLesson, type CourseLessonKind } from "@/src/core";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
 import { changeCourse, lessonOpeningPrompt, openCourseLesson, useCourse } from "./course-client";
 import { CourseLinkContext } from "./course-chat-bar";
 import { formatMinutes, LessonKindIcon } from "./lesson-kind";
+import { UnitResults } from "./course-round2";
 
 type PartProps = { part: { state?: string; input?: unknown; output?: unknown } };
 
@@ -111,7 +112,7 @@ export function LessonDoneCard({ part }: PartProps) {
 		setBusy(true); setError(null);
 		try {
 			const { chatId, created } = await openCourseLesson(link.courseId, next.id);
-			if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(next.title));
+			if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(next.title, next));
 			router.push(`/chat/${chatId}`);
 		} catch (e) { setError(e instanceof Error ? e.message : "Couldn't open the next lesson."); setBusy(false); }
 	};
@@ -144,6 +145,156 @@ export function LessonDoneCard({ part }: PartProps) {
 					</>
 				)}
 			</div>
+		</div>
+	);
+}
+
+/** Opens a course lesson (or checkpoint attempt) from a card. */
+function useLessonOpener(courseId: string | undefined) {
+	const router = useRouter();
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const open = async (lesson: CourseLesson) => {
+		if (!courseId || busy) return;
+		setBusy(true); setError(null);
+		try {
+			const { chatId, created } = await openCourseLesson(courseId, lesson.id);
+			if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(lesson.title, lesson));
+			router.push(`/chat/${chatId}`);
+		} catch (e) { setError(e instanceof Error ? e.message : "Couldn't open it."); setBusy(false); }
+	};
+	return { open, busy, error, setBusy, setError };
+}
+
+const BUTTON = "h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50";
+const BUTTON_QUIET = "h-9 rounded-full border border-border px-4 text-sm active:bg-accent disabled:opacity-50";
+
+/** checkpoint_result: passed or missed, per unit; on a miss the learner adds
+ *  the fix lessons (then retests) or moves on. */
+export function CheckpointResultCard({ part }: PartProps) {
+	const link = useContext(CourseLinkContext);
+	const { course, setCourse } = useCourse(link?.courseId ?? null);
+	const opener = useLessonOpener(link?.courseId);
+	if (part.state === "output-error") return null;
+	const lesson = link?.lessonId && course ? findCourseLesson(course.plan, link.lessonId)?.lesson : undefined;
+	const attempt = lesson?.attempts?.find((a) => a.chatId === link?.chatId);
+	const result = attempt?.result;
+	if (!course || !lesson || !result) {
+		return <p data-testid="checkpoint-result-card" className="my-2 font-sans text-xs text-muted-foreground">Recording the checkpoint result…</p>;
+	}
+	const proposal = result.proposalId ? course.proposals?.find((p) => p.id === result.proposalId) : undefined;
+	const next = nextCourseLesson(course.plan);
+	const act = async (change: Parameters<typeof changeCourse>[1]) => {
+		if (!link || opener.busy) return;
+		opener.setBusy(true); opener.setError(null);
+		try { setCourse(await changeCourse(link.courseId, change)); }
+		catch (e) { opener.setError(e instanceof Error ? e.message : "Couldn't save."); }
+		finally { opener.setBusy(false); }
+	};
+	const retestReady = !result.passed && proposal?.status === "applied" && lesson.status === "todo";
+	return (
+		<div data-testid="checkpoint-result-card" data-passed={result.passed ? "yes" : "no"} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<ClipboardCheckIcon className="size-3.5 text-primary" /> {lesson.kind === "capstone" ? "Final exam" : "Checkpoint"} {result.passed ? "passed" : "missed"}
+			</div>
+			<UnitResults course={course} units={result.units} />
+			{!result.passed && proposal && (
+				<div className="mt-3 rounded-xl bg-muted/50 px-3 py-2 text-sm">
+					<p className="font-medium">Fix lessons</p>
+					<ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+						{proposal.ops.map((op, i) => <li key={i}>{describePlanOp(course, op)}</li>)}
+					</ul>
+				</div>
+			)}
+			{opener.error && <p role="alert" className="mt-2 text-sm text-destructive">{opener.error}</p>}
+			<div className="mt-3 flex flex-wrap gap-2">
+				{result.passed || lesson.movedOn || (lesson.status === "done") ? (
+					next ? <button type="button" data-testid="checkpoint-next" disabled={opener.busy} onClick={() => void opener.open(next)} className={BUTTON}>Next lesson: {next.title}</button>
+						: <p className="text-sm text-muted-foreground">That was the last lesson.</p>
+				) : retestReady ? (
+					<p className="text-sm text-muted-foreground">Fix lessons added. Do them, then start the retest from the course.</p>
+				) : (
+					<>
+						{proposal?.status === "pending" && (
+							<button type="button" data-testid="checkpoint-card-apply" disabled={opener.busy} onClick={() => void act({ action: "proposal-apply", proposalId: proposal.id })} className={BUTTON}>Add fix lessons and retest</button>
+						)}
+						<button type="button" data-testid="checkpoint-card-move-on" disabled={opener.busy} onClick={() => void act({ action: "move-on", lessonId: lesson.id })} className={BUTTON_QUIET}>Move on anyway</button>
+					</>
+				)}
+			</div>
+		</div>
+	);
+}
+
+/** propose_plan_change: the proposed change, applied or dismissed here or
+ *  on the course page. */
+export function PlanChangeCard({ part }: PartProps) {
+	const link = useContext(CourseLinkContext);
+	const { course, setCourse } = useCourse(link?.courseId ?? null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	if (part.state === "output-error" || part.state === "input-streaming") return null;
+	const reason = typeof (part.input as { reason?: unknown } | undefined)?.reason === "string" ? (part.input as { reason: string }).reason.trim() : null;
+	const proposal = course && reason ? [...(course.proposals ?? [])].reverse().find((p) => p.chatId === link?.chatId && p.reason === reason) : undefined;
+	if (!course || !proposal) return null;
+	const act = async (action: "proposal-apply" | "proposal-dismiss") => {
+		if (!link || busy) return;
+		setBusy(true); setError(null);
+		try { setCourse(await changeCourse(link.courseId, { action, proposalId: proposal.id })); }
+		catch (e) { setError(e instanceof Error ? e.message : "Couldn't save."); }
+		finally { setBusy(false); }
+	};
+	return (
+		<div data-testid="plan-change-card" data-status={proposal.status} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<SparklesIcon className="size-3.5 text-primary" /> Suggested course change
+			</div>
+			<p className="mt-2 text-[15px] leading-relaxed">{proposal.reason}</p>
+			<ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">
+				{proposal.ops.map((op, i) => <li key={i}>{describePlanOp(course, op)}</li>)}
+			</ul>
+			{error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+			<div className="mt-3 flex flex-wrap gap-2">
+				{proposal.status === "pending" ? (
+					<>
+						<button type="button" data-testid="plan-change-apply" disabled={busy} onClick={() => void act("proposal-apply")} className={BUTTON}>Apply</button>
+						<button type="button" data-testid="plan-change-dismiss" disabled={busy} onClick={() => void act("proposal-dismiss")} className={BUTTON_QUIET}>Dismiss</button>
+					</>
+				) : (
+					<p className="text-sm text-muted-foreground">{proposal.status === "applied" ? "Applied to the course." : "Dismissed."}</p>
+				)}
+			</div>
+		</div>
+	);
+}
+
+/** capstone_choice: an exam gets a Start exam button; a project goes on here. */
+export function CapstoneChoiceCard({ part }: PartProps) {
+	const link = useContext(CourseLinkContext);
+	const { course } = useCourse(link?.courseId ?? null);
+	const opener = useLessonOpener(link?.courseId);
+	if (part.state === "output-error" || part.state === "input-streaming") return null;
+	const mode = (part.input as { mode?: unknown } | undefined)?.mode;
+	if (mode !== "project" && mode !== "exam") return null;
+	const lesson = link?.lessonId && course ? findCourseLesson(course.plan, link.lessonId)?.lesson : undefined;
+	return (
+		<div data-testid="capstone-card" data-mode={mode} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<TrophyIcon className="size-3.5 text-primary" /> Capstone: {mode}
+			</div>
+			{mode === "project" ? (
+				<p className="mt-2 text-sm text-muted-foreground">The project runs here. The teacher sets the task and reviews your work.</p>
+			) : (
+				<>
+					<p className="mt-2 text-sm text-muted-foreground">The exam runs in its own session, with problems from every module.</p>
+					{opener.error && <p role="alert" className="mt-2 text-sm text-destructive">{opener.error}</p>}
+					{lesson && (
+						<button type="button" data-testid="capstone-start-exam" disabled={opener.busy} onClick={() => void opener.open(lesson)} className={`mt-3 ${BUTTON}`}>
+							{lesson.status === "done" ? "Open the exam" : "Start exam"}
+						</button>
+					)}
+				</>
+			)}
 		</div>
 	);
 }

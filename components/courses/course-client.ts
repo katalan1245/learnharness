@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Course, CourseSummary } from "@/src/core";
+import type { Course, CourseLesson, CourseSummary } from "@/src/core";
 import { useServerEvent } from "@/components/server-events";
 
 /** Client side of /api/courses (docs/courses-plan.md). */
@@ -27,7 +27,11 @@ export async function createCourse(subject: string): Promise<{ course: Course; c
 export type CoursePageChange =
 	| { action: "start" }
 	| { action: "lesson-done"; lessonId: string; recap?: string; gaps?: string }
-	| { action: "lesson-reopen"; lessonId: string };
+	| { action: "lesson-reopen"; lessonId: string }
+	| { action: "set-pace"; hoursPerWeek: number | null }
+	| { action: "proposal-apply"; proposalId: string }
+	| { action: "proposal-dismiss"; proposalId: string }
+	| { action: "move-on"; lessonId: string };
 
 export async function changeCourse(id: string, change: CoursePageChange): Promise<Course> {
 	return (await json<{ course: Course }>(await fetch(`/api/courses/${encodeURIComponent(id)}`, {
@@ -45,8 +49,12 @@ export function courseOpeningPrompt(subject: string): string {
 	return `I want to learn ${subject.trim()}. Build me a course.`;
 }
 
-/** The opening message a new lesson chat sends. */
-export function lessonOpeningPrompt(title: string): string {
+/** The opening message a new lesson chat sends. Checkpoints and capstone
+ *  exams open as practice sessions. */
+export function lessonOpeningPrompt(title: string, lesson?: Pick<CourseLesson, "kind" | "capstoneMode" | "attempts">): string {
+	const retest = (lesson?.attempts?.length ?? 0) > 0;
+	if (lesson?.kind === "checkpoint") return `${retest ? "Retest" : "Start the checkpoint"}: ${title}`;
+	if (lesson?.kind === "capstone" && lesson.capstoneMode === "exam") return `${retest ? "Retest" : "Start the final exam"}: ${title}`;
 	return `Let's start the lesson: ${title}`;
 }
 
