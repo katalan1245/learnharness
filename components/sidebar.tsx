@@ -21,6 +21,7 @@ import { LhMark } from "@/components/lh-mark";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
+import { PapersList, usePapersAvailable } from "@/components/papers/papers-list";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -470,8 +471,13 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 		const stored = window.localStorage.getItem(KIND_FILTER_KEY);
 		if (stored === "teach" || stored === "all" || stored === "practice") setKindFilter(stored);
 	}, []);
+	// The Papers list (paper reader, cloud only): a fourth choice beside the
+	// session filters; picking a filter goes back to the sessions.
+	const papersAvailable = usePapersAvailable();
+	const [papersView, setPapersView] = useState(false);
 	const setFilter = useCallback((f: SessionKindFilter) => {
 		setKindFilter(f);
+		setPapersView(false);
 		window.localStorage.setItem(KIND_FILTER_KEY, f);
 	}, []);
 	const pathname = usePathname();
@@ -1079,8 +1085,8 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 							className={cn(
 								"flex-1 transition-colors",
 								phone ? "rounded-[10px] py-1.5 font-sans text-[14px] font-medium" : "rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider",
-								phone && kindFilter === f && "shadow-sm",
-								kindFilter === f
+								phone && !papersView && kindFilter === f && "shadow-sm",
+								!papersView && kindFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
 							)}
@@ -1088,6 +1094,21 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 							{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
 						</button>
 					))}
+					{papersAvailable && (
+						<button
+							type="button"
+							data-testid="kind-filter-papers"
+							onClick={() => setPapersView(true)}
+							className={cn(
+								"flex-1 transition-colors",
+								phone ? "rounded-[10px] py-1.5 font-sans text-[14px] font-medium" : "rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider",
+								phone && papersView && "shadow-sm",
+								papersView ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							Papers
+						</button>
+					)}
 				</div>
 				</div>
 
@@ -1100,6 +1121,11 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 
 				{/* The bar overlays the rows (owner polish round): rules and
 				    highlights run to the edge; it shows while scrolling/hovering. */}
+				{papersView ? (
+					<div data-testid="papers-scroll" className="min-h-0 flex-1 overflow-y-auto">
+						<PapersList phone={phone} query={query} />
+					</div>
+				) : (
 				<OverlayScrollArea scrollRef={listRef} data-testid="session-list" className="flex flex-col" {...folderDrop.containerProps}>
 					{(creatingFolder?.parentId === null || (rows !== null && rows.length > 0)) && (
 						// isolate: the folder rules sit at z-10 above the rows; keep that
@@ -1127,6 +1153,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 							{...folderDrop.dropProps(null)} />
 					)}
 				</OverlayScrollArea>
+				)}
 
 					{/* Background agents (owner, sidebar round): the section is
 					    ALWAYS here — empty means empty (the header sits alone); it

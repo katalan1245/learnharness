@@ -1,4 +1,6 @@
 import type { Usage } from "@earendil-works/pi-ai";
+import { cloudMode } from "./cloud-auth.ts";
+import { paperNotesFor } from "./papers.ts";
 import {
 	createPracticeAgent,
 	createProberAgent,
@@ -917,6 +919,7 @@ export async function handleChatInput(
 						// = no research tool in the teacher's registry.
 						searchAvailable,
 						videoAvailable: () => Boolean(keyValue("YOUTUBE_API_KEY")),
+						...(cloudMode() ? { paperNotes: paperNotesFor(chatId) } : {}),
 					},
 					agentOpts,
 				)
