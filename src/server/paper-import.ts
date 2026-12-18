@@ -80,10 +80,10 @@ export async function importPaperFromUrl(rawUrl: string, options: { title?: stri
 	if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") return { ok: false, error: "That link isn't a PDF." };
 	const name = paperFileName(url, options.title);
 	const dir = path.join(/* turbopackIgnore: true */ root, `${new Date().toISOString().slice(0, 10)}-${randomBytes(6).toString("hex")}`);
-	await fs.promises.mkdir(dir, { recursive: true });
-	const final = path.join(dir, name);
-	const partial = path.join(dir, `.${name}.part`);
-	await fs.promises.writeFile(partial, bytes, { mode: 0o600, flag: "wx" });
-	await fs.promises.rename(partial, final);
+	await fs.promises.mkdir(/* turbopackIgnore: true */ dir, { recursive: true });
+	const final = path.join(/* turbopackIgnore: true */ dir, name);
+	const partial = path.join(/* turbopackIgnore: true */ dir, `.${name}.part`);
+	await fs.promises.writeFile(/* turbopackIgnore: true */ partial, bytes, { mode: 0o600, flag: "wx" });
+	await fs.promises.rename(/* turbopackIgnore: true */ partial, final);
 	return { ok: true, path: final, name, bytes: bytes.length };
 }

@@ -35,7 +35,7 @@ export function isCourseId(id: unknown): id is string {
 
 function courseFile(id: string, dataRoot: string): string {
 	if (!isCourseId(id)) throw new Error(`Invalid course id: ${id}`);
-	return path.join(coursesDir(dataRoot), `${id}.json`);
+	return path.join(/* turbopackIgnore: true */ coursesDir(dataRoot), `${id}.json`);
 }
 
 export function newCourseId(): string {
@@ -53,7 +53,7 @@ export function readCourse(id: string, dataRoot: string = PATHS.data): Course | 
 }
 
 export function writeCourse(course: Course, dataRoot: string = PATHS.data): Course {
-	fs.mkdirSync(coursesDir(dataRoot), { recursive: true });
+	fs.mkdirSync(/* turbopackIgnore: true */ coursesDir(dataRoot), { recursive: true });
 	const saved = { ...course, updatedAt: new Date().toISOString() };
 	writeFileAtomicSync(courseFile(course.id, dataRoot), JSON.stringify(saved, null, "\t"));
 	emit("courses-changed", { courseId: course.id });
