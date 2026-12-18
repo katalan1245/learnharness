@@ -44,6 +44,10 @@ import { PhoneMicButton } from "@/components/phone/mic-button";
 import { PhoneSessionMenu } from "@/components/phone/session-menu";
 import { usePhone, usePhoneLandscape } from "@/components/phone/use-phone";
 import { setFocusMode, useFocusMode, useFocusReveal } from "@/components/phone/focus-mode";
+import { PaperReader } from "@/components/papers/paper-reader";
+import { PhoneSheet } from "@/components/phone/sheet";
+import { PaperOpenContext } from "@/components/papers/paper-open-context";
+import { useLessonPaper } from "@/components/papers/use-lesson-paper";
 import { LessonDockProvider, LessonMediaDock, useLessonDockState } from "@/components/phone/lesson-media-dock";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
@@ -745,6 +749,22 @@ export function Chat({
 	const recordComposerText = useCallback((v: string) => {
 		textRef.current = v; composerEditRevision.current++;
 	}, []);
+	// The paper reader (docs/paper-reader-plan.md): the open paper, and
+	// "Ask" / "Explain simpler" landing in this composer, ready to send.
+	const insertIntoComposer = useCallback((t: string) => {
+		applyText(textRef.current.trim() ? `${textRef.current.trimEnd()}\n\n${t}` : t);
+	}, [applyText]);
+	const lessonPaper = useLessonPaper(chatId, insertIntoComposer);
+	const paperAsk = async (text: string) => {
+		const here = await lessonPaper.ask(text);
+		// Upright phone: the reader covers the composer — close it to show the question.
+		if (here && phone && !phoneLandscape) lessonPaper.closePaper();
+		if (here) requestAnimationFrame(() => composerInputRef.current?.focus());
+	};
+	const paperReader = lessonPaper.paper && (
+		<PaperReader key={`${lessonPaper.paper.path}#${lessonPaper.paper.page ?? ""}`} path={lessonPaper.paper.path}
+			initialPage={lessonPaper.paper.page} onAsk={(text) => void paperAsk(text)} onClose={lessonPaper.closePaper} />
+	);
 	// Saved slot completeness is live, but the session's selected route
 	// comes from its own ordinary model control, never today's Strong pin.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
@@ -1966,6 +1986,7 @@ export function Chat({
 		<SavedDispatchReturnsContext.Provider value={dispatchReturns}>
 		<CitationActionsContext.Provider value={citationActions}>
 		<LessonDockProvider value={lessonDock}>
+		<PaperOpenContext.Provider value={lessonPaper.openPaper}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to
 		    bottom exactly like the left sidebar, and the header (name + phase
@@ -1974,7 +1995,9 @@ export function Chat({
 		    the transcript reserves its height. data-session-surface scopes the
 		    session's reading rules (keep inline code/math whole when they fit, globals.css). */}
 		<div ref={pageFrameRef} data-page-frame="" data-lh-focus={focus ? "" : undefined} data-lh-focus-reveal={focusPeek.revealed ? "" : undefined} data-session-surface="" className="flex h-dvh min-w-0">
-			{lessonDock && (
+			{paperReader && phoneLandscape ? (
+				<aside data-testid="paper-dock" aria-label="Paper" className="flex h-full w-[55%] shrink-0 flex-col border-r border-border">{paperReader}</aside>
+			) : lessonDock && (
 				<LessonMediaDock render={(id) => {
 					const docked = messages.find((m) => m.id === id);
 					return docked ? <SubagentSteerCard message={docked} inDock /> : null;
@@ -2508,6 +2531,14 @@ export function Chat({
 				<AbortTurnDialog mode={abortAsk} onClose={closeAbortAsk} onConfirm={confirmAbort} busy={busy} />
 				</div>
 			</div>
+			{paperReader && !phone && (
+				<aside data-testid="paper-panel" aria-label="Paper" className="flex h-full w-[min(46rem,50%)] shrink-0 flex-col border-l border-border">{paperReader}</aside>
+			)}
+			{phone && !phoneLandscape && (
+				<PhoneSheet open={!!paperReader} full focusFields={false} testid="paper-sheet" onClose={lessonPaper.closePaper}>
+					<div className="flex min-h-0 flex-1 flex-col">{paperReader}</div>
+				</PhoneSheet>
+			)}
 			<RightPanelRegion regionRef={rightPanelRef} onNativeClose={closeSideThread} onNativeFloat={floatSideThread} nativeTarget={surfaceTarget}
 				nativeThread={sideThread.state?.mode === "panel" ? { threadId: sideThread.state.threadId, segmentId: sideThread.state.segmentId } : undefined}
 				nativeRestored={sideThread.state?.restored} native={sideThread.state?.mode === "panel" && (
@@ -2530,6 +2561,7 @@ export function Chat({
 				</SideThreadPanel>
 			)} />
 		</div>
+		</PaperOpenContext.Provider>
 		</LessonDockProvider>
 		</CitationActionsContext.Provider>
 		</SavedDispatchReturnsContext.Provider>

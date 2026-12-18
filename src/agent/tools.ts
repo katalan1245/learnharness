@@ -20,6 +20,7 @@ import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
+import { createPaperNotesTool, PAPER_NOTES_TOOL, type PaperNotesSource } from "./tools/paper-notes.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
@@ -402,6 +403,9 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** Videos (owner plan, 2026-12-14): the `video` tool joins the teacher's
 	 *  registry only while a YouTube key is set. */
 	videoAvailable?: () => boolean;
+	/** The paper reader (cloud mode, owner 2026-12-18): when set, the
+	 *  `paper_notes` tool reads the learner's highlights and notes. */
+	paperNotes?: PaperNotesSource;
 }
 
 /**
@@ -462,6 +466,9 @@ export function createTeacherTools(
 			// The learner-image display twin of read (issue #363), shared
 			// with practice and always on — it shows the learner their own file.
 			show_image: createShowImageTool(ctx),
+			// The paper reader (cloud mode, owner 2026-12-18): the learner's
+			// highlights and notes on this lesson's PDFs, read on request.
+			...(ctx.paperNotes ? { [PAPER_NOTES_TOOL]: createPaperNotesTool(ctx.paperNotes) } : {}),
 			...planTools(ctx),
 			...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable, videoAvailable: ctx.videoAvailable }),
 		},

@@ -2,6 +2,8 @@
 
 import { DispatchCard, showsToolDispatch } from "@/components/artifacts/dispatch-card";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { usePaperOpener } from "@/components/papers/paper-open-context";
+import { isUploadedPdf } from "@/components/papers/paper-client";
 import { isWebSourceUrl, type ArtifactPartProps, type PdfResult, type ResearchResult } from "@/src/core";
 
 /**
@@ -34,8 +36,27 @@ export function PdfJobCard({ part }: ArtifactPartProps) {
  * line. Exported: the steer card renders it under the PDF-complete badge,
  * the same expand-on-demand idiom as research.
  */
+const PAGE_CITATION = /\((pp?\.)\s*(\d+)([^)]*)\)/g;
+
+/** "(p. 4)" / "(p. 4, 7)" / "(pp. 4–6)" → links the brief card intercepts. */
+export function linkPageCitations(brief: string): string {
+	return brief.replace(PAGE_CITATION, (match, _p: string, first: string) => `[${match}](#lh-paper-page-${first})`);
+}
+
+/** The page a clicked citation link points to, or null. Streamdown's link
+ *  safety renders links as buttons with no href, so the link text (which
+ *  linkPageCitations made from the citation) is what identifies it. */
+export function citationPageOf(target: Element): number | null {
+	const anchor = target.closest?.("a[href^='#lh-paper-page-']");
+	if (anchor) return Number(anchor.getAttribute("href")!.slice("#lh-paper-page-".length));
+	const button = target.closest?.("button[data-streamdown='link']");
+	const m = button?.textContent?.trim().match(/^\(pp?\.\s*(\d+)[^)]*\)$/);
+	return m ? Number(m[1]) : null;
+}
+
 export function PdfBriefCard({ output }: { output: unknown }) {
 	const result = output as PdfResult | undefined;
+	const opener = usePaperOpener();
 	if (!result || typeof result.brief !== "string") {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
@@ -49,18 +70,33 @@ export function PdfBriefCard({ output }: { output: unknown }) {
 	// there). The ?? fallbacks tolerate pre-split persisted records.
 	const readList = result.pagesRead ?? result.pagesConsulted ?? [];
 	const consultedList = result.pagesConsulted ?? [];
+	const openPaper = opener && isUploadedPdf(result.path) ? opener : null;
 	return (
 		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="pdf-brief-card">
 			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				PDF brief
 				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>}
 			</div>
-			<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
-				<MessageResponse>{result.brief}</MessageResponse>
+			<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
+				// The paper reader: "(p. N)" citations open the PDF at that page.
+				onClickCapture={openPaper ? (e) => {
+					const page = citationPageOf(e.target as Element);
+					if (!page) return;
+					e.preventDefault();
+					e.stopPropagation();
+					openPaper(result.path, page);
+				} : undefined}>
+				<MessageResponse>{openPaper ? linkPageCitations(result.brief) : result.brief}</MessageResponse>
 			</div>
 			{!failed && readList.length > 0 && (
 				<div className="mt-3 border-t pt-2 text-xs text-muted-foreground">
-					Pages read: {readList.join(", ")}
+					Pages read:{" "}
+					{openPaper ? readList.map((page, i) => (
+						<span key={page}>{i > 0 && ", "}
+							<button type="button" data-testid="pdf-page-link" onClick={() => openPaper(result.path, page)}
+								className="underline decoration-dotted underline-offset-2 hover:text-foreground">{page}</button>
+						</span>
+					)) : readList.join(", ")}
 				</div>
 			)}
 			{!failed && consultedList.length > readList.length && (

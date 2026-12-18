@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@/src/core";
 import { CitationChip } from "./citation-chip";
+import { TranscriptPathChip } from "./papers/paper-open-context";
 
 function fileIcon(label: string) {
 	const extension = label.split(".").at(-1)?.toLowerCase();
@@ -57,7 +58,7 @@ export function PathText({ text }: { text: string }) {
 		<>
 			{parseComposerTokens(text).map((part) => (
 				<Fragment key={part.start}>
-					{part.kind === "path" ? <FilePathChip path={part.path} />
+					{part.kind === "path" ? <TranscriptPathChip path={part.path} plain={<FilePathChip path={part.path} />} />
 						: part.kind === "citation" ? <CitationChip citation={part.citation} variant="transcript" />
 						: part.text}
 				</Fragment>
