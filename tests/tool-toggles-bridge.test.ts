@@ -90,12 +90,13 @@ describe("parseAgentSettingsBody: tool keys validate at write time", () => {
 		const r = parse({ query_sessions: false, explain: true });
 		assert.equal(r.ok, true);
 		assert.deepEqual(r.ok && r.settings.tools, { query_sessions: false, explain: true });
+		assert.equal(parse({ grep_sessions: false }).ok, false, "both retrieval tools share query_sessions, not a second switch");
 	});
 
 	it("unknown keys are rejected with the supported list (the quiz wedge never persists)", () => {
 		const r = parse({ quiz: false });
 		assert.equal(r.ok, false);
-		assert.match(!r.ok && r.error, /unknown tool "quiz" \(supported: research, demo, visual, pdf, explain, query_sessions\)/);
+		assert.match(!r.ok && r.error, /unknown tool "quiz" \(supported: research, demo, visual, pdf, video, explain, query_sessions\)/);
 		const typo = parse({ reasearch: false });
 		assert.equal(typo.ok, false);
 		assert.match(!typo.ok && typo.error, /unknown tool "reasearch"/);
