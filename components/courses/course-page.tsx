@@ -6,6 +6,7 @@ import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon
 import { cn } from "@/lib/utils";
 import { courseLessons, lessonReady, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
+import { SidebarToggle } from "@/components/sidebar";
 import { usePhone } from "@/components/phone/use-phone";
 import { changeCourse, lessonOpeningPrompt, openCourseLesson, useCourse } from "./course-client";
 import { formatMinutes, LessonKindIcon, LESSON_KIND_LABEL } from "./lesson-kind";
@@ -180,7 +181,9 @@ function StateIcon({ state }: { state: "done" | "in_progress" | "ready" | "locke
 /** Page frame: on the phone a pushed screen with a back arrow. */
 function Shell({ phone, title, onBack, children }: { phone: boolean; title?: string; onBack: () => void; children: React.ReactNode }) {
 	return (
-		<div className="flex h-dvh min-w-0 flex-1 flex-col bg-background">
+		<div className="relative flex h-dvh min-w-0 flex-1 flex-col bg-background">
+			{/* Same floating reopen control as the home view: shown only while the sidebar is closed. */}
+			{!phone && <div className="absolute left-3 top-2 z-10"><SidebarToggle /></div>}
 			{phone ? (
 				<div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-1.5 pt-[env(safe-area-inset-top)] phone-land:pl-[max(env(safe-area-inset-left),6px)]">
 					<button type="button" aria-label="Back" data-testid="course-back" onClick={onBack} className="flex size-10 items-center justify-center rounded-full active:bg-accent">
