@@ -10,6 +10,7 @@ import type { LhMessage } from "../native-messages.ts";
 import type { Phase3 } from "../phases.ts";
 import type { PlanNodeStatus, PlanTree } from "./plan.ts";
 import type { EmissionStats } from "./graph.ts";
+import type { ChatCourseLink } from "./course.ts";
 
 // ─── Chat records (the session store's on-disk format) ───────────────────────
 
@@ -33,6 +34,9 @@ export interface ChatRecord {
 	kind?: ChatKind;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
+	/** The course this chat belongs to (docs/courses-plan.md): no lessonId =
+	 *  the course's planning chat. Course chats stay out of the Sessions lists. */
+	course?: ChatCourseLink;
 	/** Append-only usage log, separate from message history: one entry per billed
 	 * turn, deduplicated by request identity. messageId associates usage with the
 	 * transcript; token/cost aggregates are computed from the log at read time. */
@@ -310,6 +314,8 @@ export interface ChatSummary {
 	pendingProblem: boolean;
 	/** Saved per-session model/thinking choices included in the list payload. */
 	settings?: ChatSettings;
+	/** Course link (course chats are hidden from the Sessions lists). */
+	course?: ChatCourseLink;
 }
 
 /** Session-list row combining a saved summary with live server state.

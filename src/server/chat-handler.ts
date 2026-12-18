@@ -1,7 +1,9 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import { cloudMode } from "./cloud-auth.ts";
 import { paperNotesFor } from "./papers.ts";
+import { courseLessonContext, lessonOfChat, writeCoursePlan } from "./courses.ts";
 import {
+	createCoursePlannerAgent,
 	createPracticeAgent,
 	createProberAgent,
 	createTeacherAgent,
@@ -798,6 +800,12 @@ export async function handleChatInput(
 		return agentMessages.slice(0, boundary).filter(message => (message as { role: string }).role !== "system").length;
 	};
 	const requiredBatch = nativeAcp ? nativeAnswerBatch(record.messages, input, appends) : undefined;
+	// COURSES (docs/courses-plan.md): a course's planning chat runs the
+	// planner; a course lesson's prober and teacher get the course context.
+	const courseLink = record.course;
+	const coursePlanning = !!courseLink && !courseLink.lessonId;
+	const lessonContext = courseLessonContext(courseLink);
+	const courseAppendix = lessonContext ? `${lessonContext}\n\n${teaching ? COURSE_TEACHER_RULE : COURSE_PROBER_RULE}` : undefined;
 	const agentOpts: AgentBuildOptions = {
 		pluginContributions,
 		engine,
@@ -876,6 +884,7 @@ export async function handleChatInput(
 		// point as the tool delta — the agent layer composes the system
 		// prompt fresh per turn, swapping in any enabled override segments.
 		promptSwitches: effective.agent.prompts,
+		...(courseAppendix ? { instructionsAppendix: courseAppendix } : {}),
 	};
 	// PRACTICE BRANCH (owner design, 2026-10-04): a kind:"practice"
 	// session builds the practitioner from turn 1 — no prober→teacher
@@ -884,6 +893,17 @@ export async function handleChatInput(
 	// uniform across kinds).
 	const constructed: TeachingAgent = buildAgent
 		? buildAgent({ ...agentOpts, teaching })
+		: coursePlanning
+			? createCoursePlannerAgent(
+					{
+						chatId,
+						jobStore: stores.jobStore,
+						spawn: (job, input) => void jobRunner.runJob(job.id, input),
+						searchAvailable,
+						coursePlan: { write: (plan) => writeCoursePlan(courseLink!.courseId, plan) },
+					},
+					agentOpts,
+				)
 		: record.kind === "practice"
 			? createPracticeAgent(
 					{
@@ -920,6 +940,7 @@ export async function handleChatInput(
 						searchAvailable,
 						videoAvailable: () => Boolean(keyValue("YOUTUBE_API_KEY")),
 						...(cloudMode() ? { paperNotes: paperNotesFor(chatId) } : {}),
+						...(lessonOfChat(courseLink) ? { courseLesson: true } : {}),
 					},
 					agentOpts,
 				)
@@ -1052,7 +1073,7 @@ export async function handleChatInput(
 				// PRACTICE (owner, 2026-10-04): practice sessions write nothing —
 				// no extraction, no graph, no coverage (v1: the session itself
 				// is the deliverable).
-				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && extractionEnabled(effective.graph)) {
+				if ((!requestCycle || requestCycle.dispatched) && record.kind !== "practice" && !coursePlanning && extractionEnabled(effective.graph)) {
 					// Fresh per-turn read of the graph section's chunk budget
 					// (extraction-UX redesign, 2026-09-24): the trigger compares
 					// against it and the pipeline's batches share it.
@@ -1180,3 +1201,7 @@ export async function handleChatInput(
 		}
 	}
 }
+
+/** Course lesson rules, appended after the course context (docs/courses-plan.md). */
+const COURSE_PROBER_RULE = "This lesson is part of a course, so keep the probe short: the course already knows the learner's goal and the earlier lessons' recaps. Check only the prerequisites this lesson builds on (especially any gaps noted), with a few questions, then hand off with `probe_done`. Skip the goal interview; the lesson goal above is the goal.";
+const COURSE_TEACHER_RULE = "Teach toward this lesson's goal, building on the recaps above. Use the attached material where it fits; for a reading lesson, guide the learner through it. For a project lesson, set a concrete build task with clear acceptance points and review what the learner sends back. Add exercises where the planner's note or the learner's answers call for them. When the goal is reached, call `lesson_done` with a short recap and any gaps; the learner confirms on the card.";

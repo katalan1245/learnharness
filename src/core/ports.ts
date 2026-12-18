@@ -13,6 +13,7 @@ import type { LhMessage } from "./native-messages.ts";
 import type { AntigravityResumeReference, StoredChatRecord, StoredPluginAgentRecord } from "./antigravity-resume.ts";
 import type { PluginTaskRecord } from "./plugin-workers.ts";
 import type {
+	ChatCourseLink,
 	ChatRecord,
 	ImageSnapshot,
 	ChatSettings,
@@ -63,7 +64,7 @@ export interface ChatStore {
 	/** Create a session record (persisted immediately). */
 	/** Create a session record; kind "practice" marks a practice session
 	 *  (absent = teach, the default). */
-	createChat(title: string, kind?: "practice"): ChatRecord;
+	createChat(title: string, kind?: "practice", course?: ChatCourseLink): ChatRecord;
 	/** The full record, or null if unknown id / corrupt file. */
 	getChat(id: string): StoredChatRecord | null;
 	/** Local provider resume cache; absent clears it without changing activity. */

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ActivityIcon, DumbbellIcon, GraduationCapIcon, MessagesSquareIcon, PlusIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
-import { useActivity, toBlobs } from "@/components/activity-dock";
+import { DumbbellIcon, LibraryIcon, GraduationCapIcon, MessagesSquareIcon, PlusIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog-context.ts";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, SheetRow } from "./sheet";
@@ -16,8 +15,9 @@ export const PHONE_TAB_BAR_HEIGHT = 50;
 export const PHONE_RAIL_WIDTH = 64;
 
 /**
- * The phone's bottom tab bar (Phase 6): Sessions · Graph · New · Activity ·
- * Settings. Shown only on the phone home ("/"); pushed screens (a session,
+ * The phone's bottom tab bar (Phase 6): Sessions · Graph · New · Courses ·
+ * Settings (Courses took Activity's place, owner 2026-12-18; Activity opens
+ * from the Sessions header). Shown only on the phone home ("/"); pushed screens (a session,
  * a plugin page) hide it and show a back arrow instead. Sideways it becomes
  * a rail on the left edge with the same buttons, stacked
  * (docs/landscape-iphone-plan.md).
@@ -28,8 +28,6 @@ export function PhoneTabBar() {
 	const search = useSearchParams();
 	const active: PhoneTab | null = pathname === "/" ? phoneTabOf(search) : null;
 	const { open: openSettings } = useSettingsDialog();
-	const { feed } = useActivity();
-	const running = toBlobs(feed).length;
 	const [newOpen, setNewOpen] = useState(false);
 	const go = (tab: PhoneTab) => router.replace(tab === "sessions" ? "/" : `/?tab=${tab}`, { scroll: false });
 	return (
@@ -57,8 +55,8 @@ export function PhoneTabBar() {
 							<PlusIcon className="size-5" strokeWidth={2.4} />
 						</span>
 					</button>
-					<TabButton label="Activity" active={active === "activity"} onClick={() => go("activity")} testid="phone-tab-activity" badge={running}>
-						<ActivityIcon />
+					<TabButton label="Courses" active={active === "courses"} onClick={() => go("courses")} testid="phone-tab-courses">
+						<LibraryIcon />
 					</TabButton>
 					<TabButton label="Settings" active={false} onClick={() => openSettings()} testid="phone-tab-settings">
 						<SettingsIcon />

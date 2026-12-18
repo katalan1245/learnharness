@@ -99,6 +99,9 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const choosingFolder = useRef(false);
 	const [open, setOpen] = useState(false);
 	const [notice, setNotice] = useState("");
+	// Paper from link (cloud, docs/courses-plan.md): the menu's third choice.
+	const [linkMode, setLinkMode] = useState(false);
+	const [link, setLink] = useState("");
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);
 	const positioned = placement !== null;
 	// Like MenuShell, portal to body with viewport-capped, reanchored placement.
@@ -149,6 +152,23 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 		} catch { setNotice("Could not choose a folder. Try again."); }
 		finally { choosingFolder.current = false; }
 	};
+	const addPaperFromLink = async () => {
+		const url = link.trim();
+		const editor = editorRef.current;
+		if (!url) return;
+		setOpen(false); setLinkMode(false); setLink("");
+		setUploading(true);
+		setNotice("Downloading the paper…");
+		try {
+			const res = await fetch("/api/papers/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+			const body = await res.json().catch(() => ({})) as { path?: string; error?: string };
+			if (!res.ok || !body.path) { setNotice(body.error ?? "Couldn't add that paper."); return; }
+			if (editor?.isConnected && editor === editorRef.current) editor.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: [body.path] }));
+			setNotice("");
+		} catch { setNotice("Couldn't add that paper. Check the connection."); }
+		finally { setUploading(false); }
+	};
+	const menu = desktop || cloud;
 	return (
 		<div className="relative shrink-0"
 			onBlur={(event) => { if (isInteractionScopeEligible(popupRef.current ?? buttonRef.current, controller) && !event.currentTarget.contains(event.relatedTarget) && !popupRef.current?.contains(event.relatedTarget)) setOpen(false); }}>
@@ -177,18 +197,17 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					}).finally(() => setUploading(false));
 				}}
 			/>
-			<Hint label={desktop ? "Attach files or a folder" : cloud ? "Attach files" : BROWSER_NOTICE}>
+			<Hint label={desktop ? "Attach files or a folder" : cloud ? "Attach files or a paper link" : BROWSER_NOTICE}>
 				<button
 					ref={buttonRef}
 					type="button"
 					aria-label="Attach files"
 					aria-disabled={!(desktop || cloud) || uploading}
-					aria-haspopup={desktop ? "menu" : undefined}
-					aria-expanded={desktop ? open : undefined}
+					aria-haspopup={menu ? "menu" : undefined}
+					aria-expanded={menu ? open : undefined}
 					data-testid="attach-files"
 					onClick={() => {
-						if (desktop) { setNotice(""); setOpen(!open); }
-						else if (cloud && !uploading) { setNotice(""); pickerRef.current?.click(); }
+						if (desktop || (cloud && !uploading)) { setNotice(""); setLinkMode(false); setOpen(!open); }
 					}}
 					className="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground"
 				>
@@ -206,11 +225,21 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : event.key === "ArrowDown" ? (index + 1) % buttons.length : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
 					if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
 				}}>
-				{open ? <>
+				{open ? linkMode ? (
+					<form className="flex w-72 max-w-full items-center gap-1 p-1" data-testid="paper-link-form"
+						onSubmit={(e) => { e.preventDefault(); void addPaperFromLink(); }}>
+						<input autoFocus type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="arXiv or PDF link"
+							aria-label="Paper link" data-testid="paper-link-input"
+							className="h-8 min-w-0 flex-1 rounded border border-border bg-background px-2 text-base outline-none focus:border-primary md:text-xs" />
+						<button type="submit" disabled={!link.trim()} className="h-8 rounded bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:opacity-50">Add</button>
+					</form>
+				) : <>
 					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
 						onClick={() => { setOpen(false); pickerRef.current?.click(); }}>Files</button>
-					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-						onClick={() => { void chooseFolder(); }}>Folder</button>
+					{desktop && <button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
+						onClick={() => { void chooseFolder(); }}>Folder</button>}
+					{cloud && <button type="button" role="menuitem" data-testid="attach-paper-link" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
+						onClick={() => setLinkMode(true)}>Paper from link</button>}
 				</> : notice}
 			</div></AttachmentPopup>}
 		</div>

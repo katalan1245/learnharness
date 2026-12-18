@@ -67,7 +67,7 @@ export function readPromptOverride(segmentPath: string): string | null {
  *  the shared/ fragments (the 2026-09-27 reorder: the agent's job and
  *  method lead; the shared tool/file/format mechanics are an appendix).
  *  The exact order composeInstructions composes them in. */
-export function listSourceSegments(agent: PromptAgent): Array<{ path: string; shared: boolean; file: string }> {
+export function listSourceSegments(agent: PromptAgent | "course"): Array<{ path: string; shared: boolean; file: string }> {
 	// PRACTICE (owner, 2026-10-04): its own directory plus a CURATED
 	// shared appendix — the teaching base and the question/confidence/
 	// file mechanics stay out (the doctrine contradicts them; 00-base.md
@@ -106,7 +106,7 @@ export function listSourceSegments(agent: PromptAgent): Array<{ path: string; sh
  * switch on AND the override file exists.
  */
 export function effectivePromptSegments(
-	agent: PromptAgent,
+	agent: PromptAgent | "course",
 	switches: Record<string, boolean>,
 ): PromptSegmentInfo[] {
 	return listSourceSegments(agent).map((segment) => {

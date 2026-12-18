@@ -311,13 +311,15 @@ describe("composer attach button on a cloud server", () => {
 		return { impl, calls };
 	}
 
-	it("without the desktop bridge the paperclip opens the picker directly, uploads, and attaches the server paths", async () => {
+	it("without the desktop bridge the paperclip offers Files and Paper from link (no Folder), uploads, and attaches the server paths", async () => {
 		const server = fakeServer((name) => ({ status: 201, body: { path: `/data/data/uploads/x/${name}` } }));
 		const f = await fixture({ desktop: false, cloud: true, fetch: server.impl });
 		assert.equal(f.button.getAttribute("aria-disabled"), "false");
-		assert.equal(f.button.getAttribute("aria-haspopup"), null, "no Files/Folder menu: folders cannot be uploaded");
+		assert.equal(f.button.getAttribute("aria-haspopup"), "menu");
 		f.caret(4);
 		await act(async () => { f.button.click(); });
+		assert.deepEqual(Array.from(f.doc.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent), ["Files", "Paper from link"], "folders cannot be uploaded");
+		await f.choice("Files");
 		assert.equal(f.pickerClicks, 1);
 		const photo = new File(["jpeg bytes"], "board photo.jpg", { type: "image/jpeg" });
 		const notes = new File(["%PDF"], "week 3.pdf", { type: "application/pdf" });
@@ -335,10 +337,30 @@ describe("composer attach button on a cloud server", () => {
 		const server = fakeServer((name) => name === "huge.mov" ? { status: 413, body: { error: "Files can be at most 50 MB." } } : { status: 201, body: { path: `/u/${name}` } });
 		const f = await fixture({ desktop: false, cloud: true, fetch: server.impl });
 		await act(async () => { f.button.click(); });
+		await f.choice("Files");
 		await f.pick([new File(["a"], "huge.mov"), new File(["b"], "ok.txt")]);
 		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 		assert.match(f.value, /\/u\/ok\.txt/);
 		assert.match(f.doc.querySelector('[data-testid="attachment-popup"]')?.textContent ?? "", /huge\.mov: Files can be at most 50 MB\./);
+	});
+
+	it("Paper from link downloads the paper on the server and attaches its path", async () => {
+		const server = fakeServer(() => ({ status: 201, body: { path: "/data/data/uploads/p/attention.pdf" } }));
+		const f = await fixture({ desktop: false, cloud: true, fetch: server.impl });
+		f.caret(4);
+		await act(async () => { f.button.click(); });
+		await f.choice("Paper from link");
+		const input = f.doc.querySelector<HTMLInputElement>('[data-testid="paper-link-input"]')!;
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, "https://arxiv.org/abs/1706.03762");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		await act(async () => { f.doc.querySelector('[data-testid="paper-link-form"]')!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+		assert.deepEqual(server.calls.map((call) => [call.method, call.url, call.body]), [
+			["POST", "/api/papers/import", JSON.stringify({ url: "https://arxiv.org/abs/1706.03762" })],
+		]);
+		assert.equal(f.value, `read ${quoteFilePath("/data/data/uploads/p/attention.pdf")} this`);
 	});
 
 	it("a plain browser (not cloud) keeps the explanation and never uploads", async () => {

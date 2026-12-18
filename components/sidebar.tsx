@@ -7,7 +7,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import { clearOpeningPrompt } from "@/components/opening-prompt";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, DumbbellIcon, FolderPlusIcon, LibraryIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
 import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
@@ -15,7 +15,8 @@ import { PhoneTabBar } from "@/components/phone/tab-bar";
 import { PhoneActivityScreen } from "@/components/phone/activity-screen";
 import { PhoneLongPressArea, PhoneSessionSwipe, usePhoneLongPress, PhoneMoveSheet } from "@/components/phone/session-actions";
 import { PhoneSheet, SheetRow } from "@/components/phone/sheet";
-import { ActivitySection } from "@/components/activity-dock";
+import { ActivitySection, toBlobs, useActivity } from "@/components/activity-dock";
+import { CoursesScreen } from "@/components/courses/courses-screen";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
 import { BrailleSpinner } from "@/components/braille-spinner";
@@ -521,7 +522,10 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	}, [searching, query, openFolders, setFolderOpen]);
 	const tree = useMemo(() => {
 		if (!chats) return null;
-		const include = kindFilter === "all" ? undefined : (c: ChatListItem) => (c.kind ?? "teach") === kindFilter;
+		// Course chats (planning and lessons) live on their course page; they
+		// show here only while searching (docs/courses-plan.md).
+		const searchingNow = query.trim() !== "";
+		const include = (c: ChatListItem) => (searchingNow || !c.course) && (kindFilter === "all" || (c.kind ?? "teach") === kindFilter);
 		return buildSessionTree(chats, organization, { query, include });
 	}, [chats, kindFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
@@ -909,6 +913,8 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 				{phone && (
 					<div className="flex items-end justify-between px-5 pt-3 pb-2">
 						<h1 className="font-title text-[32px] leading-tight tracking-tight">Sessions</h1>
+						<div className="flex items-center">
+						<PhoneActivityButton />
 						{organization && (
 							<button type="button" aria-label="Add folder" data-testid="sidebar-add-folder"
 								onClick={() => setCreatingFolder({ parentId: null })}
@@ -916,6 +922,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 								<FolderPlusIcon className="size-5" />
 							</button>
 						)}
+						</div>
 					</div>
 				)}
 				{!phone && (<>
@@ -985,6 +992,16 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						<DumbbellIcon className="size-3 shrink-0" />
 						<span className="min-w-0 truncate">Practice</span>
 						<span className="sr-only">create a new practice session</span>
+					</button>
+					<button
+						type="button"
+						data-testid="sidebar-courses"
+						title="Courses"
+						onClick={() => router.push("/courses")}
+						className={cn("flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", pathname.startsWith("/courses") && "bg-accent text-foreground")}
+					>
+						<LibraryIcon className="size-3 shrink-0" />
+						<span className="min-w-0 truncate">Courses</span>
 					</button>
 					</>}
 				</PluginSidebarActions>
@@ -1392,7 +1409,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 						// Sideways, the list screens center at a reading width.
 						<div className="flex h-full min-w-0 flex-1 justify-center">
 							<div className="flex h-full w-full min-w-0 phone-land:max-w-[40rem]">
-								{tab === "sessions" ? <SessionsSidebar phone /> : <PhoneActivityScreen />}
+								{tab === "sessions" ? <SessionsSidebar phone /> : tab === "courses" ? <CoursesScreen phone /> : <PhoneActivityScreen />}
 							</div>
 						</div>
 					) : children}
@@ -1407,5 +1424,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>
+	);
+}
+
+/** The phone's way to Activity (it gave its tab to Courses — owner,
+ *  2026-12-18): an icon in the Sessions header, with the running count. */
+function PhoneActivityButton() {
+	const router = useRouter();
+	const { feed } = useActivity();
+	const running = toBlobs(feed).length;
+	return (
+		<button type="button" aria-label="Activity" data-testid="phone-open-activity"
+			onClick={() => router.push("/?tab=activity", { scroll: false })}
+			className="relative mb-1 flex size-10 items-center justify-center rounded-full text-muted-foreground active:bg-accent">
+			<ActivityIcon className="size-5" />
+			{running > 0 && (
+				<span className="absolute top-1 right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">{running}</span>
+			)}
+		</button>
 	);
 }
