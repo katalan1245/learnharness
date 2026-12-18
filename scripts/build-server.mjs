@@ -174,6 +174,7 @@ for (const asset of [
 	"public/worklets/pcm-capture.js",
 	"public/plugin-authoring/learnharness-plugins.zip",
 	"src/agent/system-prompt.md",
+	"vendor/three/three.min.js",
 	// Same fragment grammar as src/core/prompt-segments.ts; all five roles/appendices.
 	...["teacher", "prober", "practice", "shared", "side-chat"].flatMap((dir) => sourceFiles(`${promptDir}/${dir}`, /^\d+-[\w.-]+\.md$/)),
 	// All runtime imports select the explicit legacy .mjs subpath, not the

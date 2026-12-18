@@ -270,8 +270,8 @@ describe("AgentSection (thin SSR)", () => {
 		assert.ok(row.includes('aria-checked="false"'), "stored-off renders off");
 	});
 
-	it("renders the five job-tool rows", () => {
-		assert.deepEqual([...TOGGLE_TOOLS], ["research", "demo", "visual", "pdf", "video"]);
+	it("renders the six job-tool rows", () => {
+		assert.deepEqual([...TOGGLE_TOOLS], ["research", "demo", "visual", "animation", "pdf", "video"]);
 		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
 		for (const id of TOGGLE_TOOLS) assert.ok(html.includes(`data-testid="tool-row-${id}"`), id);
 	});

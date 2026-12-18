@@ -13,7 +13,7 @@ import { newHandoffMessage } from "../native-messages.ts";
 
 // ─── Async sub-agent jobs (docs/archive/vision.md §2.5; docs/archive/plan.md Wave 0 protocol) ────────────
 
-export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf" | "video";
+export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf" | "video" | "animation";
 export type JobKind = BuiltinJobKind | "plugin";
 export function isBuiltinJobKind(kind: JobKind): kind is BuiltinJobKind {
 	return kind !== "plugin";
@@ -28,7 +28,7 @@ export interface PluginJobMetadata {
 	input?: unknown;
 	label?: string;
 }
-export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | VideoResult | PluginBackgroundResult;
+export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | VideoResult | AnimationResult | PluginBackgroundResult;
 export type JobStatus = "running" | "done" | "error";
 
 export interface JobRecord {
@@ -157,7 +157,7 @@ export function accumulateJobUsage(
  * THE ASYNC PROTOCOL — "ack now, steer later" (the pi sub-agents model,
  * vision §2.5):
  *
- *  1. Job tools (research / demo / visual / pdf / video) are SERVER-EXECUTED. The model
+ *  1. Job tools (research / demo / visual / pdf / video / animation) are SERVER-EXECUTED. The model
  *     calls one MID-TURN; execute creates the job record, fires the
  *     background runner, and resolves IMMEDIATELY with an acknowledgement
  *     ("dispatched — continue your turn"). The teacher's turn does NOT end
@@ -239,6 +239,28 @@ export interface DemoResult {
 	html: string;
 	/** The builder sub-agent headlessly executed the demo before delivery. */
 	tested: true;
+	notes?: string;
+}
+
+/** Teacher animations (docs/animations-plan.md): a short step-by-step
+ *  animated explanation, usually 2D, 3D when the shape is the point. */
+export interface AnimationToolInput {
+	title: string;
+	/** Everything the maker needs: objects, motion, ordered steps with a
+	 *  caption each, camera, numbers and formulas. */
+	brief: string;
+}
+
+export interface AnimationResult {
+	title: string;
+	/** "" on failure. */
+	mode: "2d" | "3d" | "";
+	/** The scene script (calls LH.animation — src/core/animation-runtime.ts);
+	 *  "" on failure. The card wraps it in the player document. */
+	scene: string;
+	steps: { caption: string; duration: number }[];
+	/** Stage width / height (the card's full-screen fit); absent = 16/9. */
+	aspect?: number;
 	notes?: string;
 }
 
@@ -419,6 +441,10 @@ export function isSubagentFailure(
 		const r = result as VideoResult;
 		return typeof r.videoId !== "string" || r.videoId.length === 0;
 	}
+	if (kind === "animation") {
+		const r = result as AnimationResult;
+		return typeof r.scene !== "string" || r.scene.length === 0;
+	}
 	const r = result as VisualResult;
 	return typeof r.svg !== "string" || r.svg.length === 0;
 }
@@ -435,6 +461,10 @@ function steerText(kind: JobKind, result: JobResult): string {
 			}. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one.`;
 		if (kind === "pdf")
 			return `${(result as PdfResult).brief}\n\nContinue with what you can establish from the session and flag the gap to the learner.`;
+		if (kind === "animation")
+			return `The animation "${(result as AnimationResult).title}" could not be built: ${
+				(result as AnimationResult).notes ?? "unknown reason"
+			}. Explain it in prose or with a figure instead; if the brief was the problem, re-call animation with a tighter one.`;
 		if (kind === "video")
 			return `No video was found for "${(result as VideoResult).topic}": ${
 				(result as VideoResult).notes ?? "unknown reason"
@@ -446,6 +476,7 @@ function steerText(kind: JobKind, result: JobResult): string {
 	if (kind === "pdf")
 		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
 	if (kind === "video") return videoSteerText(result as VideoResult);
+	if (kind === "animation") return animationSteerText(result as AnimationResult);
 	if (kind === "demo")
 		return `The demo "${(result as DemoResult).title}" is built, headlessly tested, and rendered in the lesson. Builder notes: ${
 			(result as DemoResult).notes ?? "(none)"
@@ -457,6 +488,16 @@ function steerText(kind: JobKind, result: JobResult): string {
 	return `The figure is drawn, verified by inspection, and rendered in the lesson. Maker notes: ${
 		(result as VisualResult).notes ?? "(none)"
 	}.\nReference its elements as you teach.`;
+}
+
+function animationSteerText(r: AnimationResult): string {
+	let at = 0;
+	const steps = r.steps.map((step, index) => {
+		const line = `${index + 1}. (${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, "0")}) ${step.caption}`;
+		at += step.duration;
+		return line;
+	});
+	return `The animation "${r.title}" (${r.mode === "3d" ? "3D" : "2D"}) is built, its frames checked by eye, and it plays in the lesson with play/pause, a timeline, step buttons and speed. Its steps:\n${steps.join("\n")}\nMaker notes: ${r.notes ?? "(none)"}.\nTeach with it — refer to the steps by number or caption and tell the learner what to watch for.`;
 }
 
 /** "Clip 2:15–5:40" / "From 2:15" / "Whole video" — the card's and the
@@ -551,6 +592,8 @@ function abortText(kind: JobKind): string {
 		return "Research aborted — the learner aborted the research job, so no brief is coming. Acknowledge it in one line and continue teaching without it (or offer to re-dispatch it).";
 	if (kind === "demo")
 		return "The demo job was aborted by the learner — no demo is coming. Acknowledge it in one line and teach the topic in prose instead (a re-dispatch is fine if the learner wants it).";
+	if (kind === "animation")
+		return "The animation job was aborted by the learner — no animation is coming. Acknowledge it in one line and explain in prose instead (a re-dispatch is fine if the learner wants it).";
 	if (kind === "video")
 		return "The video search was aborted by the learner — no video is coming. Acknowledge it in one line and continue without it.";
 	if (kind === "pdf")

@@ -84,7 +84,7 @@ export const JOB_TOOLS = ["research", "demo", "visual"] as const;
  *  lenient for forward-compat. The names are the MODEL-FACING tool names
  *  (research, not researcher; pdf is the PDF-reader dispatch, sources v0
  *  2026-09). */
-export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf", "video"] as const;
+export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf", "video", "animation"] as const;
 
 export const QUERY_SESSIONS_TOOL = "query_sessions";
 
@@ -167,6 +167,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 	research: "Dispatching research…",
 	demo: "Building a demo…",
 	visual: "Making a visual…",
+	animation: "Building an animation…",
 	pdf: "Reading a PDF…",
 	plan_init: "Drawing up the plan…",
 	probe_done: "Concluding the assessment…",

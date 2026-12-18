@@ -75,7 +75,7 @@ function dispatchAckJobId(message: Extract<LhMessage, { role: "toolResult" }>): 
 	// `Dispatched (job <id>).` in both details and the model-facing text.
 	if (details && typeof details === "object" && "dispatched" in details && details.dispatched === true &&
 		"jobId" in details && typeof details.jobId === "string") return details.jobId;
-	if (message.toolName !== "research" && message.toolName !== "pdf" && message.toolName !== "demo" && message.toolName !== "visual") return;
+	if (message.toolName !== "research" && message.toolName !== "pdf" && message.toolName !== "demo" && message.toolName !== "visual" && message.toolName !== "animation") return;
 	const text = typeof details === "string" ? details : message.content.find(block => block.type === "text")?.text;
 	return text?.match(/^Dispatched \(job ([^)]+)\)\./)?.[1];
 }
@@ -88,6 +88,7 @@ function isResultFor(kind: JobKind, result: unknown): result is JobResult {
 		case "pdf": return "brief" in result && typeof result.brief === "string";
 		case "demo": return "html" in result && typeof result.html === "string";
 		case "visual": return "svg" in result && typeof result.svg === "string";
+		case "animation": return "scene" in result && typeof result.scene === "string";
 		case "plugin": {
 			const outcome = "outcome" in result ? result.outcome : undefined;
 			const status = outcome && typeof outcome === "object" && "status" in outcome ? outcome.status : undefined;

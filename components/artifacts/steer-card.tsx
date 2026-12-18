@@ -8,6 +8,7 @@ import { DemoOutputCard } from "@/components/artifacts/demo-card";
 import { PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card";
 import { VisualOutputCard } from "@/components/artifacts/visual-card";
 import { VideoOutputCard } from "@/components/artifacts/video-card";
+import { AnimationOutputCard } from "@/components/artifacts/animation-card";
 import { PluginWorkerCard } from "@/components/artifacts/plugin-worker-card";
 import { WorkerResultDetails } from "@/components/artifacts/worker-result-presentation";
 import { LessonMediaChip, lessonMediaOf, useLessonDock } from "@/components/phone/lesson-media-dock";
@@ -82,6 +83,8 @@ export function SubagentSteerCard({ message, inDock = false }: { message: LhView
 			return <DemoOutputCard output={data.result} messageId={message.id} initialInverted={data.ui?.inverted ?? false} />;
 		case "visual":
 			return <VisualOutputCard output={data.result} messageId={message.id} initialInverted={data.ui?.inverted ?? false} />;
+		case "animation":
+			return <AnimationOutputCard output={data.result} />;
 		case "video":
 			return <VideoOutputCard output={data.result} messageId={message.id} initialWatched={(data.ui?.watched ?? false) || (dock?.isWatched(message.id) ?? false)} compact={inDock} />;
 	}

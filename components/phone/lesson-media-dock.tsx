@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ImageIcon, PlayIcon, SparklesIcon } from "lucide-react";
+import { ImageIcon, FilmIcon, PlayIcon, SparklesIcon } from "lucide-react";
 import type { JobResult, LhViewMessage, SubagentArtifactData } from "@/src/core";
 import { isSubagentFailure } from "@/src/core";
 import { isSubagentSteer } from "@/components/transcript-rows";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * "New: … — show" pill offers it instead.
  */
 
-export type LessonMediaKind = "video" | "demo" | "visual";
+export type LessonMediaKind = "video" | "demo" | "visual" | "animation";
 
 export interface LessonMediaItem {
 	messageId: string;
@@ -26,7 +26,7 @@ export interface LessonMediaItem {
 	watched: boolean;
 }
 
-const MEDIA_KINDS = new Set<string>(["video", "demo", "visual"]);
+const MEDIA_KINDS = new Set<string>(["video", "demo", "visual", "animation"]);
 
 function artifactOf(message: LhViewMessage): SubagentArtifactData | undefined {
 	return message.parts.find((p) => p.type === "data-subagent-artifact")?.data as SubagentArtifactData | undefined;
@@ -55,7 +55,7 @@ export function lessonMediaItems(messages: readonly LhViewMessage[]): LessonMedi
 	return items;
 }
 
-export const KIND_LABEL: Record<LessonMediaKind, string> = { video: "Video", demo: "Demo", visual: "Picture" };
+export const KIND_LABEL: Record<LessonMediaKind, string> = { video: "Video", demo: "Demo", visual: "Picture", animation: "Animation" };
 
 /** Which item to dock when the latest media changes (pure, for tests).
  *  `docked` is the current one; an unwatched docked video is not replaced. */
@@ -120,6 +120,7 @@ const KIND_ICON: Record<LessonMediaKind, ReactNode> = {
 	video: <PlayIcon className="size-3.5" />,
 	demo: <SparklesIcon className="size-3.5" />,
 	visual: <ImageIcon className="size-3.5" />,
+	animation: <FilmIcon className="size-3.5" />,
 };
 
 /** The one-line stand-in for a docked-mode media card in the chat. */

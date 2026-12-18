@@ -20,6 +20,7 @@ const KIND_LABEL: Record<JobKind, string> = {
 	visual: "Figure agent",
 	pdf: "PDF reader",
 	video: "Video finder",
+	animation: "Animation maker",
 	plugin: "Plugin worker",
 };
 

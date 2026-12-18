@@ -8,7 +8,7 @@
  * Model slots (model-slots wave, 2026-09-20, owner ruling: SLOTS ONLY —
  * the six per-role rows disappeared; per-role overrides remain in the
  * schema for a future advanced surface): Strong = Prober + Teacher, Cheap
- * = the five workhorse roles, Vision = Visual maker + PDF reader. Each
+ * = the five workhorse roles, Vision = Visual maker + Animation maker + PDF reader. Each
  * slot row carries the shared dropdown (fuzzy search, arrow-walk, Enter
  * pick — ModelMenuList/ThinkingMenuList from ./model-menu.tsx) over the
  * FEDERATED catalog (/api/models serves only keyed providers, fresh per
@@ -87,11 +87,11 @@ import { NativeSubscriptionBackgroundAccess } from "./subscription-connections";
 const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 	strong: { label: "Strong", roster: "The main model for your sessions" },
 	cheap: { label: "Cheap", roster: "The assistants that research, build demos, and grade your work" },
-	vision: { label: "Vision", roster: "The assistants that draw and read PDFs" },
+	vision: { label: "Vision", roster: "The assistants that draw, animate and read PDFs" },
 };
 
 /** The job-tool rows (the memory switch carries its own label and help). */
-export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf", "video"] as const;
+export const TOGGLE_TOOLS = ["research", "demo", "visual", "animation", "pdf", "video"] as const;
 
 function ModelCatalogRefreshRow() {
 	const [state, setState] = useState<keyof typeof CATALOG_REFRESH_MESSAGES>();

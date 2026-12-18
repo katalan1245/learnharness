@@ -9,7 +9,7 @@ Order (your choice): **animations → redesign → desktop app**. Each ships as 
 | Approach | A new `animation` tool with its own helper, next to `demo` and `visual` |
 | What it makes | Mostly **light step-by-step explainer animations** in 2D: boxes, arrows, labels and highlights that move between steps, in the spirit of os-visualized.vercel.app. **3D only when the shape itself is the point** (a surface, a rotation, a vector space) |
 | Scale | Small and quick, not big productions. They play in your browser or phone; the server only renders a few still frames to check them, with the Chromium it already runs for demos |
-| Model | Its own setting: **Animation maker** in Settings → Agent |
+| Model | Your **Vision** model, like the visual maker: no new settings row (it has its own internal role, `animationMaker`, mapped to the Vision slot) |
 | Player controls | Play/pause, timeline scrubber, step back/forward between labeled steps, speed 0.5×/1×/2×, a caption per step, replay, full screen. 3D scenes: drag to rotate, pinch or scroll to zoom |
 | How often | When motion helps: change, motion or 3D structure. Usually at most one or two per lesson; prose and static figures stay the default |
 
@@ -37,7 +37,9 @@ Order (your choice): **animations → redesign → desktop app**. Each ships as 
 - Full screen works on desktop and on the phone in both orientations, matching the existing demo full screen.
 
 ### Settings
-- Settings → Agent gets an **Animation maker** model row. It defaults to your **vision** model, the same default as the visual maker, because the helper has to look at frames. (Earlier I said the demo builder defaults to your strong model; it actually defaults to cheap. Vision is the right default here.)
+- No new model row. The helper uses your **Vision** model, like the visual maker, because it has to look at frames; the Vision slot's description now names it ("The assistants that draw, animate and read PDFs").
+- Settings → Agent → tools gets an **Animation** on/off toggle, like the other artifact tools.
+- Antigravity models aren't supported for it yet: if Vision is one, the job fails with a note to pick another Vision model.
 - An **animation** on/off switch joins the other teacher tool switches, on by default.
 
 ### Teacher guidance (proposed prompt text, added to the demos section)

@@ -89,6 +89,10 @@ const nextConfig: NextConfig = {
 			// Side questions (2026-11-02): the side model's base prompt is read
 			// from disk per ask — a directory no agent-composition read names.
 			"src/agent/prompts/side-chat/*.md",
+			// Teacher animations: the bundled three.js read at runtime
+			// (src/agent/animation-library.ts) — a path the tracer cannot see.
+			"vendor/three/three.min.js",
+			"vendor/three/LICENSE",
 			"src/agent/image-processing/*.mjs",
 			"src/agent/image-processing/LICENSE",
 			"node_modules/@silvia-odwyer/photon-node/**/*",

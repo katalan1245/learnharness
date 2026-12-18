@@ -6,6 +6,7 @@ import { JobCard, PdfJobCard } from "@/components/artifacts/job-card";
 import { VisualCard } from "@/components/artifacts/visual-card";
 import { ImageCard, showsImageArtifact } from "@/components/artifacts/image-card";
 import { VideoCard } from "@/components/artifacts/video-card";
+import { AnimationCard } from "@/components/artifacts/animation-card";
 import { ProbeDoneCard } from "@/components/artifacts/probe-done-card";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
 import { ProblemCard, ConcludeCard } from "@/components/practice-cards";
@@ -34,6 +35,8 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	visual: VisualCard,
 	// Videos in lessons (owner plan, 2026-12-14): the live finder card.
 	video: VideoCard,
+	// Teacher animations (docs/animations-plan.md): the live maker card.
+	animation: AnimationCard,
 	// A learner image shown as-is (issue #363): the picture itself, inline.
 	show_image: ImageCard,
 	// The probe conclusion: the assessment belongs to the learner as much as

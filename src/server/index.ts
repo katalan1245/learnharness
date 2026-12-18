@@ -79,3 +79,4 @@ export { antigravityInstallationResponse } from "./antigravity.ts";
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
 export { CLEAR_CONFIRMATION, CLEARED_FOLDERS, clearLearningData, dataCounts, handleDataClear, handleDataCounts, type DataCounts } from "./data-clear.ts";
+export { threeSource } from "../agent/animation-library.ts";
