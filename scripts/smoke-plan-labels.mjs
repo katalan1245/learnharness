@@ -60,7 +60,7 @@ const HARD_TITLES = [
 // (components/settings/appearance.tsx appearanceVars): one setProperty of
 // --font-prose on <html>. JetBrains Mono rides its bundled face.
 const FONTS = [
-	["default (Source Sans 3)", null],
+	["default (Inter)", null],
 	["JetBrains Mono", '"JetBrains Mono", var(--font-jetbrains)'],
 	["Georgia", '"Georgia"'],
 	["Verdana", '"Verdana"'],
@@ -234,7 +234,7 @@ async function setFont(page, stack, size) {
 	await page.evaluate(
 		(s, z) => {
 			const style = document.documentElement.style;
-			if (s) style.setProperty("--font-prose", `${s}, var(--font-sans3), ui-sans-serif, system-ui, sans-serif`);
+			if (s) style.setProperty("--font-prose", `${s}, var(--font-inter), ui-sans-serif, system-ui, sans-serif`);
 			else style.removeProperty("--font-prose");
 			let rule = document.getElementById("smoke-label-size");
 			if (!rule) {
@@ -293,7 +293,7 @@ async function installRegressionFonts(page) {
 			throw new Error(`No bundled Latin font face for ${variable}`);
 		};
 		const mono = source("--font-jetbrains");
-		const sans = source("--font-sans3");
+		const sans = source("--font-inter");
 		const rest = "U+0-56,U+58-10FFFF";
 		const addLoaded = async (family, src, unicodeRange) => {
 			const face = new FontFace(family, src, { weight: "200 800", unicodeRange, display: "swap" });
@@ -351,7 +351,7 @@ async function checkFontInvalidation(page, origin) {
 
 	// Start from a different sentinel so this case isolates the subsequent
 	// load notification, rather than depending on the settings regression.
-	await pickReadingFont(page, "Source Sans 3");
+	await pickReadingFont(page, "Inter");
 	await settle(page);
 	// Hold just this local font request so fallback is measured before the
 	// real W glyph loads. No further setting, resize or reload may rescue it.
