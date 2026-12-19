@@ -211,8 +211,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 	}, EDITORIAL_FONTS),
 	builtin("Friendly", "light", {
 		background: "#fbf8f3", surface: "#ffffff", border: "#ebe4d8", text: "#2b2540", textMuted: "#6b6480",
-		accent: "#6d5bf5", bold: "#5a46e0", italic: "#c2367d", code: "#c2410c",
-		error: "#d63447", success: "#16875a", warning: "#b45309",
+		accent: "#6956f5", bold: "#5a46e0", italic: "#c2367d", code: "#c2410c",
+		error: "#d52e41", success: "#158056", warning: "#b45309",
 	}, FRIENDLY_FONTS),
 	builtin("Friendly Night", "dark", {
 		background: "#16141f", surface: "#211e2c", border: "#363049", text: "#efebf7", textMuted: "#a7a0bb",

@@ -173,3 +173,21 @@ describe("exportThemeFile", () => {
 		assert.ok(sanitizeThemeFile(out), "an export is always importable");
 	});
 });
+
+describe("the six looks meet WCAG AA", () => {
+	const lum = (hex: string) => {
+		const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]!;
+	};
+	const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+	for (const id of ["default", "sleek-light", "editorial-paper", "editorial-ink", "friendly", "friendly-night"]) {
+		it(`${id}: text, muted, accent and status colors reach 4.5:1 on the background and surface`, () => {
+			const t = BUILTIN_THEMES.find((x) => x.id === id)!;
+			for (const key of ["text", "textMuted", "accent", "bold", "italic", "code", "error", "success", "warning"] as const) {
+				for (const ground of ["background", "surface"] as const) {
+					assert.ok(ratio(t.colors[key], t.colors[ground]) >= 4.5, `${key} on ${ground}: ${ratio(t.colors[key], t.colors[ground]).toFixed(2)}`);
+				}
+			}
+		});
+	}
+});

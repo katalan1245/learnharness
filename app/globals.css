@@ -138,7 +138,7 @@
 	--lh-edge-light: rgb(255 255 255 / 0.06);
 	--lh-accent-soft: color-mix(in oklab, var(--lh-accent) 14%, transparent);
 	--lh-accent-line: color-mix(in oklab, var(--lh-accent) 45%, transparent);
-	--lh-accent-solid: color-mix(in oklab, var(--lh-accent) 80%, black);
+	--lh-accent-solid: color-mix(in oklab, var(--lh-accent) 72%, black);
 	--lh-accent-ink: color-mix(in oklab, var(--lh-accent) 70%, white);
 	--lh-shadow-sm: 0 1px 0 0 var(--lh-edge-light) inset, 0 1px 2px rgb(0 0 0 / 0.4);
 	--lh-shadow-md: 0 1px 0 0 var(--lh-edge-light) inset, 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
@@ -147,8 +147,8 @@
 .light {
 	--lh-frame: color-mix(in oklab, var(--background) 94%, #3a3a55);
 	--lh-edge-light: rgb(255 255 255 / 0.9);
-	--lh-accent-solid: var(--lh-accent);
-	--lh-accent-ink: var(--lh-accent);
+	--lh-accent-solid: color-mix(in oklab, var(--lh-accent) 90%, black);
+	--lh-accent-ink: color-mix(in oklab, var(--lh-accent) 85%, black);
 	--lh-accent-soft: color-mix(in oklab, var(--lh-accent) 9%, transparent);
 	--lh-shadow-sm: 0 1px 2px rgb(16 16 30 / 0.06), 0 0 0 1px rgb(16 16 30 / 0.02);
 	--lh-shadow-md: 0 1px 2px rgb(16 16 30 / 0.05), 0 8px 24px -10px rgb(16 16 30 / 0.14);
@@ -1422,7 +1422,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 
 /* The accent button: a lit gradient with an inner highlight and a glow. */
 .lh-btn-accent {
-	background: linear-gradient(180deg, color-mix(in oklab, var(--lh-accent-solid) 88%, white) 0%, var(--lh-accent-solid) 100%);
+	background: linear-gradient(180deg, color-mix(in oklab, var(--lh-accent-solid) 94%, white) 0%, var(--lh-accent-solid) 100%);
 	color: white;
 	box-shadow: 0 0 0 1px color-mix(in oklab, var(--lh-accent-solid) 70%, black), 0 1px 0 0 rgb(255 255 255 / 0.22) inset, 0 6px 20px -6px color-mix(in oklab, var(--lh-accent) 70%, transparent);
 	transition: filter 120ms, box-shadow 120ms, transform 120ms;
@@ -1472,6 +1472,9 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 .lh-pill-success { color: var(--lh-success); background: color-mix(in oklab, var(--lh-success) 12%, transparent); border-color: color-mix(in oklab, var(--lh-success) 22%, transparent); }
 .lh-pill-warning { color: var(--lh-warning); background: color-mix(in oklab, var(--lh-warning) 12%, transparent); border-color: color-mix(in oklab, var(--lh-warning) 22%, transparent); }
 .lh-pill-muted { color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 6%, transparent); border-color: var(--lh-hairline); }
+/* Light looks: status text on its tint is darkened so it keeps WCAG AA. */
+.light .lh-pill-success { color: color-mix(in oklab, var(--lh-success) 85%, black); }
+.light .lh-pill-warning { color: color-mix(in oklab, var(--lh-warning) 85%, black); }
 .lh-pill-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; box-shadow: 0 0 8px currentColor; }
 
 /* Ambient page glow: a faint accent aurora at the top of list pages. */
