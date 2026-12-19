@@ -108,8 +108,9 @@ declare global {
 			/** Observational update events and a snapshot for late subscribers. */
 			onUpdateStatus?: (cb: (status: UpdateState) => void) => () => void;
 			getUpdateState?: () => Promise<UpdateState>;
-			/** Explicit manual check also downloads and stages available updates. */
+			/** Explicit manual check also downloads and stages available updates (Mac: check only). */
 			checkForUpdates?: () => Promise<void>;
+			/** Restart to install; on the unsigned Mac build, open the release page. */
 			installUpdate?: () => void;
 			onOpenSettings?: (cb: (section: string) => void) => () => void;
 			takeStartupMessage?: () => Promise<StartupMessageOffer | null>;

@@ -80,4 +80,26 @@ describe("update banner (Wave C)", () => {
 		root.unmount();
 		host.remove();
 	});
+
+	it("the unsigned Mac build's available update shows Download, which asks the shell to open the release page", async () => {
+		let pushed: ((s: unknown) => void) | undefined;
+		let installed = 0;
+		window.lh = {
+			expandWindow() {},
+			onUpdateStatus: (cb: (s: never) => void) => { pushed = cb as (s: unknown) => void; return () => {}; },
+			installUpdate: () => { installed += 1; },
+		} as never;
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		const root = ReactDOMClient.createRoot(host);
+		flushSync(() => root.render(<UpdateBanner />));
+		await new Promise((r) => setTimeout(r, 0));
+		flushSync(() => pushed?.({ status: "available", version: "0.9.3", revision: 1, install: "manual" }));
+		assert.ok(host.textContent!.includes("LearnHarness 0.9.3 is available"));
+		assert.ok(!host.textContent!.includes("Restart"));
+		host.querySelector<HTMLButtonElement>("[data-testid='update-banner-download']")!.click();
+		assert.equal(installed, 1);
+		root.unmount();
+		host.remove();
+	});
 });

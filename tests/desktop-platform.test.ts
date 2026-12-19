@@ -174,7 +174,7 @@ describe("desktop window chrome", () => {
 		it(`${platform} uses native-height right-side controls with an Alt-accessible menu`, () => {
 			const options = windowOptions(platform);
 			assert.equal(options.titleBarStyle, "hidden");
-			assert.deepEqual(options.titleBarOverlay, { color: "#141414", symbolColor: "#e5e5e5" });
+			assert.deepEqual(options.titleBarOverlay, { color: "#0d0d10", symbolColor: "#e5e5e5" });
 			assert.equal(Object.hasOwn(options.titleBarOverlay, "height"), false, "omit height so the OS selects its native default");
 			assert.equal(options.trafficLightPosition, undefined);
 			assert.equal(options.autoHideMenuBar, true);
@@ -186,7 +186,7 @@ describe("desktop window chrome", () => {
 
 	it("the native chrome paints the active theme: Default dark until the renderer reports, then its mode and background", () => {
 		const dark = windowOptions("win32");
-		assert.equal(dark.backgroundColor, "#141414");
+		assert.equal(dark.backgroundColor, "#0d0d10");
 		const light = windowOptions("win32", {}, { mode: "light", background: "#faf4ed" });
 		assert.deepEqual(light.titleBarOverlay, { color: "#faf4ed", symbolColor: "#1a1a1a" });
 		assert.equal(light.backgroundColor, "#faf4ed");
@@ -299,6 +299,15 @@ describe("desktop packaging policy", () => {
 		]);
 		assert.equal(config.linux.syncDesktopName, true);
 		assert.equal(config.publish[0].releaseType, "draft");
+	});
+
+	it("this fork: updates come from its own releases and the Mac build is ad-hoc signed, never notarized", () => {
+		assert.deepEqual([config.publish[0].provider, config.publish[0].owner, config.publish[0].repo], ["github", "katalan1245", "learnharness"]);
+		assert.equal(config.mac.identity, "-");
+		assert.equal(config.mac.hardenedRuntime, false);
+		assert.equal(config.mac.notarize, false);
+		const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+		assert.ok(!/APPLE_ID|MAC_CSC_LINK|forceCodeSigning/.test(workflow), "no Apple secrets or forced signing in the release workflow");
 	});
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
@@ -430,9 +439,13 @@ describe("desktop release workflow", () => {
 	});
 
 	it("creates exactly one unpublished draft when none matches", async () => {
-		assert.deepEqual(await prepareDraft([{ id: 9, tag_name: "v0.2.0", draft: false }]), [{
+		const created = await prepareDraft([{ id: 9, tag_name: "v0.2.0", draft: false }]);
+		assert.equal(created.length, 1);
+		const { body, ...options } = created[0] as { body: string };
+		assert.deepEqual(options, {
 			owner: "test-owner", repo: "test-repo", tag_name: "v0.3.0", name: "0.3.0", draft: true,
-		}]);
+		});
+		for (const note of ["Open Anyway", "xattr -cr /Applications/LearnHarness.app", "More info", "Download"]) assert.ok(body.includes(note), note);
 	});
 
 	it("reuses an existing draft without creating another", async () => {

@@ -11,7 +11,7 @@ import { InteractionLayersProvider } from "../components/interaction-layers.tsx"
 import { installModalDom } from "./modal-dom.ts";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
-import { UpdateSettings, updateStatusText, MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT, type UpdateState } from "../components/settings/update-settings.tsx";
+import { UpdateSettings, updateStatusText, MANUAL_UPDATE_HINT, MAC_MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT, type UpdateState } from "../components/settings/update-settings.tsx";
 import UpdateBanner from "../components/update-banner.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
@@ -24,7 +24,7 @@ after(restoreModalDom);
 const originalFetch = globalThis.fetch;
 const roots: { root: Root; host: HTMLElement }[] = [];
 const state = (over: Partial<UpdateState> = {}): UpdateState => ({ status: "idle", version: null, revision: 0, ...over });
-const props = { autoUpdate: true, onAutoUpdateChange: () => {}, version: "0.3.7", homepage: "https://github.com/amosblomqvist/learnharness" };
+const props = { autoUpdate: true, onAutoUpdateChange: () => {}, version: "0.3.7", releases: "https://github.com/katalan1245/learnharness/releases" };
 const q = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid='${id}']`);
 
 function deferred<T>() {
@@ -78,9 +78,9 @@ afterEach(async () => {
 });
 
 describe("version and contextual copy", () => {
-	it("build metadata comes from package.json and exposes only public version/homepage values", () => {
+	it("build metadata exposes only the public version and this fork's releases page", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-		assert.deepEqual(nextConfig.env, { LH_VERSION: pkg.version, LH_HOMEPAGE: pkg.homepage });
+		assert.deepEqual(nextConfig.env, { LH_VERSION: pkg.version, LH_RELEASES: "https://github.com/katalan1245/learnharness/releases" });
 	});
 
 	it("never claims live/latest information and keeps updater errors generic", () => {
@@ -94,6 +94,21 @@ describe("version and contextual copy", () => {
 		assert.equal(updateStatusText(state({ status: "error" })), "Couldn’t check for updates. Try again later.");
 		assert.equal(updateStatusText(state({ status: "downloading" })), "Downloading an update…");
 		assert.equal(updateStatusText(state({ status: "downloaded" })), "An update is ready. It will install when you quit the app.");
+		assert.equal(updateStatusText(state({ status: "available", version: "0.9.3" })), "Version 0.9.3 is available.");
+		assert.equal(updateStatusText(state({ status: "available" })), "A new version is available.");
+	});
+});
+
+describe("unsigned Mac build (install: manual)", () => {
+	it("explains the hand install, and an available version offers Download, which asks the shell to open the release page", async () => {
+		const b = bridge(state({ status: "idle", install: "manual" }));
+		const host = await mount(<UpdateSettings {...props} />);
+		assert.ok(host.textContent!.includes(MAC_MANUAL_UPDATE_HINT)); assert.ok(!host.textContent!.includes(MANUAL_UPDATE_HINT));
+		await b.push(state({ status: "available", version: "0.9.3", revision: 1, install: "manual" }));
+		assert.equal(q(host, "update-status")!.textContent, "Version 0.9.3 is available.");
+		assert.equal(q(host, "update-check"), null); assert.equal(q(host, "update-restart"), null);
+		await click(q(host, "update-download"));
+		assert.equal(b.calls.install, 1);
 	});
 });
 
@@ -101,7 +116,7 @@ describe("General update rows", () => {
 	it("browser/SSR shows version and installed-version release notes, without inactive controls or claims", () => {
 		const html = renderToStaticMarkup(<UpdateSettings {...props} />);
 		assert.ok(html.includes("Version 0.3.7"));
-		assert.ok(html.includes(`${props.homepage}/releases/tag/v0.3.7`));
+		assert.ok(html.includes(`${props.releases}/tag/v0.3.7`));
 		assert.ok(!html.includes("update-check")); assert.ok(!html.includes("row-auto-update"));
 		assert.ok(!html.includes(MANUAL_UPDATE_HINT)); assert.ok(!html.includes("update-status"));
 	});

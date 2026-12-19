@@ -38,7 +38,8 @@ const { registerUIPreferences } = require("./ui-preferences.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
 const { readServerTarget, writeServerTarget } = require("./server-target.cjs");
 const { openConnectDialog } = require("./connect-dialog.cjs");
-const { UPDATES_ENABLED } = require("./update-policy.cjs");
+const { UPDATES_ENABLED, installModeFor, releasePageUrl } = require("./update-policy.cjs");
+const UPDATE_INSTALL = installModeFor(process.platform);
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -524,13 +525,13 @@ const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let autoUpdater = null; // electron-updater's, packaged builds only
 // Observational only: this snapshot NEVER gates a check, download or install.
 // The revision lets late subscribers reject an older in-flight IPC snapshot.
-let updateState = { status: "idle", version: null, revision: 0 };
+let updateState = { status: "idle", version: null, revision: 0, install: UPDATE_INSTALL };
 
 function reportUpdateStatus(status, version = null) {
 	try {
 		// A later check/error must not hide an update already staged for quit.
 		if (updateState.status === "downloaded" && status !== "downloaded") return;
-		updateState = { status, version: typeof version === "string" ? version : null, revision: updateState.revision + 1 };
+		updateState = { status, version: typeof version === "string" ? version : null, revision: updateState.revision + 1, install: UPDATE_INSTALL };
 		for (const win of BrowserWindow.getAllWindows()) {
 			try {
 				win.webContents.send("lh:update-status", updateState);
@@ -577,6 +578,14 @@ function checkForUpdates({ manual = false } = {}) {
 }
 
 function installUpdateNow() {
+	// Unsigned Mac build: never install in place. Open the release page for
+	// the version the feed reported; the learner installs it by hand.
+	if (UPDATE_INSTALL === "manual") {
+		const page = releasePageUrl(updateState.version);
+		log(`auto-update: opening the release page ${page}`);
+		void shell.openExternal(page).catch((err) => log(`auto-update: could not open the release page (${err?.message ?? err})`));
+		return;
+	}
 	// Kill the server BEFORE the quit-and-install (see block comment).
 	try {
 		killServer();
@@ -609,8 +618,9 @@ function setupAutoUpdater() {
 		autoUpdater.setFeedURL({ provider: "generic", url: feed });
 		log(`auto-update: LH_UPDATE_FEED override → ${feed}`);
 	}
-	autoUpdater.autoDownload = true;
-	autoUpdater.autoInstallOnAppQuit = true;
+	// Mac (unsigned): check only — Squirrel.Mac cannot install the download.
+	autoUpdater.autoDownload = UPDATE_INSTALL === "auto";
+	autoUpdater.autoInstallOnAppQuit = UPDATE_INSTALL === "auto";
 	// Route every updater log line through the shell's own log (userData/
 	// logs/main.log) — feed failures must be diagnosable after the fact.
 	autoUpdater.logger = {
@@ -620,7 +630,7 @@ function setupAutoUpdater() {
 		error: (m) => log(`updater error: ${m}`),
 	};
 	autoUpdater.on("checking-for-update", () => reportUpdateStatus("checking"));
-	autoUpdater.on("update-available", (info) => reportUpdateStatus("downloading", info?.version));
+	autoUpdater.on("update-available", (info) => reportUpdateStatus(UPDATE_INSTALL === "manual" ? "available" : "downloading", info?.version));
 	autoUpdater.on("update-not-available", () => reportUpdateStatus("up-to-date"));
 	autoUpdater.on("update-downloaded", (info) => {
 		log(`update downloaded: ${info?.version} — banner shown`);

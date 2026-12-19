@@ -40,6 +40,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 		}
 		quitAndInstall() { order.push("install"); }
 	}
+	const opened: string[] = [];
 	const updater = new FakeUpdater();
 	class FakeWebContents extends EventEmitter {
 		mainFrame = { url: "http://127.0.0.1:9000/" };
@@ -82,6 +83,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 	});
 	const electron = {
 		app, BrowserWindow: FakeWindow,
+		shell: { openExternal: async (url: string) => { opened.push(url); } },
 		Menu: { buildFromTemplate: (value: typeof menu) => value, setApplicationMenu: (value: typeof menu) => { menu = value; } },
 		ipcMain: { on: (channel: string, fn: (event: unknown) => void) => listeners.set(channel, fn), handle: (channel: string, fn: (event: unknown) => unknown) => handles.set(channel, fn) },
 		nativeTheme: { shouldUseDarkColors: true, themeSource: "system", on() {} },
@@ -93,9 +95,6 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 			// The actual dev readiness helper is tested separately; keep this
 			// updater shell fixture entirely offline and already ready.
 			if (id === "./dev-server-readiness.cjs") return { waitForDevServer: async () => {} };
-			// The fork ships with updates off (electron/update-policy.cjs); these
-			// tests cover the updater itself, so they run with the policy on.
-			if (id === "./update-policy.cjs") return { UPDATES_ENABLED: true };
 			if (id === "electron-updater") {
 				if (updaterMissing) throw new Error("missing updater");
 				return { autoUpdater: updater };
@@ -118,7 +117,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 	runInContext(mainSource, context, { filename: mainFile });
 	const run = (code: string) => runInContext(code, context);
 	return {
-		run, updater, windows, intervals, handles, listeners, settingsReads, order, app,
+		run, updater, windows, intervals, handles, listeners, settingsReads, order, app, opened,
 		setSettings: (value: unknown) => { settings = JSON.stringify(value); },
 		setSettingsFailure: (value: string | Error) => { settings = value; },
 		setEnumerationFailure: (value: boolean) => { enumerationFails = value; },
@@ -131,7 +130,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 
 describe("automatic-update preference gate", () => {
 	it("explicit OFF skips automatic checks, but manual checks still run without reading the preference", async () => {
-		const f = fixture();
+		const f = fixture({ platform: "win32" });
 		f.setSettings({ general: { autoUpdate: false } });
 		f.run("setupAutoUpdater()");
 		await f.check();
@@ -184,7 +183,7 @@ describe("automatic-update preference gate", () => {
 
 describe("status observation never controls the updater", () => {
 	it("reports events, but a staged update stays visible without suppressing future checks", async () => {
-		const f = fixture(); const win = f.window(); f.run("setupAutoUpdater()");
+		const f = fixture({ platform: "win32" }); const win = f.window(); f.run("setupAutoUpdater()");
 		f.updater.emit("checking-for-update"); assert.equal(f.state().status, "checking");
 		f.updater.emit("update-available", { version: "0.3.8" });
 		assert.equal(f.state().status, "downloading"); assert.equal(f.state().version, "0.3.8");
@@ -231,7 +230,7 @@ describe("status observation never controls the updater", () => {
 	});
 
 	it("OFF does not cancel in-flight events or alter staging/install-on-quit; Restart kills server first", async () => {
-		const f = fixture(); f.run("setupAutoUpdater()");
+		const f = fixture({ platform: "win32" }); f.run("setupAutoUpdater()");
 		f.updater.emit("update-available", { version: "0.3.8" });
 		f.setSettings({ general: { autoUpdate: false } });
 		f.updater.emit("update-downloaded", { version: "0.3.8" }); await f.check();
@@ -239,6 +238,37 @@ describe("status observation never controls the updater", () => {
 		assert.equal(f.updater.autoDownload, true); assert.equal(f.updater.autoInstallOnAppQuit, true);
 		f.run("serverProcess = fixtureChild; installUpdateNow()");
 		assert.deepEqual(f.order, ["SIGTERM", "install"]);
+	});
+});
+
+describe("unsigned Mac build: notify only, install by hand", () => {
+	it("checks without downloading, reports the version as available, and never installs on quit", async () => {
+		const f = fixture({ platform: "darwin" }); f.run("setupAutoUpdater()");
+		assert.equal(f.updater.autoDownload, false);
+		assert.equal(f.updater.autoInstallOnAppQuit, false);
+		assert.equal(f.state().install, "manual");
+		await f.check();
+		assert.equal(f.updater.checks, 1);
+		f.updater.emit("update-available", { version: "0.9.3" });
+		assert.deepEqual([f.state().status, f.state().version], ["available", "0.9.3"]);
+	});
+
+	it("Download opens this fork's release page for that version and never quits or kills the server", async () => {
+		const f = fixture({ platform: "darwin" }); f.run("setupAutoUpdater()");
+		f.updater.emit("update-available", { version: "0.9.3" });
+		f.run("serverProcess = fixtureChild; installUpdateNow()");
+		assert.deepEqual(f.opened, ["https://github.com/katalan1245/learnharness/releases/tag/v0.9.3"]);
+		assert.deepEqual(f.order, [], "no SIGTERM, no quitAndInstall");
+	});
+
+	it("Windows and Linux keep downloading and installing automatically", () => {
+		for (const platform of ["win32", "linux"]) {
+			const f = fixture({ platform }); f.run("setupAutoUpdater()");
+			assert.equal(f.updater.autoDownload, true);
+			assert.equal(f.state().install, "auto");
+			f.updater.emit("update-available", { version: "0.9.3" });
+			assert.equal(f.state().status, "downloading");
+		}
 	});
 });
 
@@ -280,7 +310,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("restart-to-install IPC accepts only a live owned main frame at the exact app origin", async () => {
-		const f = fixture(); await f.run("main()");
+		const f = fixture({ platform: "win32" }); await f.run("main()");
 		const win = f.windows[0]!;
 		const sender = win.webContents;
 		const install = f.listeners.get("lh:update-install")!;
