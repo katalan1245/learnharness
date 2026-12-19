@@ -14,7 +14,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SessionRow, timeAgo } from "../components/sidebar.tsx";
+import { foldersFirst, recencyGroup, SessionRow, sessionStatus, shortAgo, timeAgo } from "../components/sidebar.tsx";
 import type { ChatListItem } from "../src/core/index.ts";
 
 function item(overrides: Partial<ChatListItem>): ChatListItem {
@@ -46,92 +46,66 @@ describe("SessionRow", () => {
 		assert.ok(!html.includes("border-phase-"), "phase rings are retired app-wide");
 	});
 
-	it("compact rows use monospace, hide metadata and preserve the practice icon and spinner", () => {
+	it("compact rows are one dense line: no time, no status pill, kind tile and spinner kept", () => {
 		const chat = item({ kind: "practice", pendingQuestion: true, busy: true });
 		const html = renderToStaticMarkup(<SessionRow chat={chat} active={false} compact onOpen={() => {}} />);
 		assert.match(html, /\bh-8\b/);
-		assert.match(html, /\bfont-ui\b[^>]*>Test session/);
-		assert.match(html, /hover:bg-accent/);
-		assert.doesNotMatch(html, /transition-colors|duration-\d/);
-		assert.doesNotMatch(html, /Waiting for input|2026-01-02|session-dot/);
+		assert.match(html, />Test session</);
+		assert.doesNotMatch(html, /<time|lh-pill|session-dot/);
 		assert.match(html, /braille-spinner/);
-		assert.match(html, /aria-label="Practice session"/);
 	});
 
-	it("idle session: NO indicator — absence is the state", () => {
+	it("idle session: NO status pill and no spinner — absence is the state", () => {
 		for (const phase of ["probe", "plan", "teach"] as const) {
 			const html = render(item({ phase }));
-			assert.ok(!html.includes("session-dot"), "no dots — the status language is spinner-only");
+			assert.ok(!html.includes("lh-pill"), "no pill when there is nothing to act on");
 			assert.ok(!html.includes("braille-spinner"), "idle never shows the spinner");
 		}
 	});
 
-	it("a pending question renders NO indicator — resting state, carried by the meta text", () => {
+	it("a pending question shows the Your turn pill, without motion", () => {
 		const html = render(item({ phase: "teach", pendingQuestion: true }));
-		assert.ok(!html.includes("session-dot"), "no dots");
+		assert.ok(html.includes("lh-pill-warning"), "warning-toned pill");
+		assert.ok(html.includes("Your turn"), "the pill's text");
 		assert.ok(!html.includes("braille-spinner"), "motion is reserved for working");
-		assert.ok(html.includes("Waiting for input"), "the meta line's text");
-		assert.ok(!html.includes("Waiting for your answer"), "old wording is gone");
 	});
 
-	it("a working session (turn in flight) renders the braille spinner — the ONLY indicator", () => {
+	it("a working session renders the braille spinner in the kind tile plus the Working pill", () => {
 		const html = render(item({ phase: "plan", busy: true }));
 		assert.ok(html.includes('data-testid="braille-spinner"'), "the spinner");
-		assert.ok(html.includes("braille-frame"), "CSS-animated frames");
 		assert.ok((html.match(/class="braille-frame"/g) ?? []).length === 10, "all ten frames");
 		assert.ok(html.includes('data-frame="0"'), "frame 0 leads (static fallback)");
-		assert.ok(html.includes("Working"), "accessible label");
-		assert.ok(!html.includes("bg-attention"), "no colored state fill — monochrome by design");
+		assert.ok(html.includes("lh-pill-accent") && html.includes(">Working<"), "the accent Working pill");
 	});
 
-	it("busy does not double-signal background agents (that is the sidebar section's channel)", () => {
-		// The narrowing lives in the API route (busy = isTurnRunning only);
-		// the row itself just renders busy faithfully. Pinned here so the
-		// contract can't silently re-widen: an extraction-only "working"
-		// row would be a double signal.
-		const html = render(item({ busy: true, pendingQuestion: false }));
-		assert.ok(html.includes("Working"), "the spinner's label names the turn, not agents");
-	});
-
-	it("the meta line: state replaces the count when the state is the useful fact", () => {
-		// Local noon: timeAgo renders the local date, so a fixed UTC instant
-		// lands on 2026-01-01 west of UTC.
-		const awaiting = render(item({ pendingQuestion: true, updatedAt: new Date(2026, 0, 2, 12).toISOString() }));
-		assert.ok(awaiting.includes("Waiting for input · 2026-01-02"), "awaiting meta keeps the existing date");
-		assert.ok(!awaiting.includes("messages"), "count yields to the state");
-		assert.ok(!awaiting.includes("braille-spinner"), "…and the spinner stays off");
-
-		const working = render(item({ busy: true }));
-		assert.ok(working.includes("Working…"), "working meta");
-
-		// Owner, typography round 5: the message count is dropped — it
-		// informed no decision. Idle meta is just how long ago.
+	it("the right-aligned time is short: now, minutes, hours, days, then the date", () => {
+		const now = new Date(2026, 0, 2, 12);
+		assert.equal(shortAgo(new Date(2026, 0, 2, 11, 59, 40).toISOString(), now), "now");
+		assert.equal(shortAgo(new Date(2026, 0, 2, 11, 55).toISOString(), now), "5m");
+		assert.equal(shortAgo(new Date(2026, 0, 2, 9).toISOString(), now), "3h");
+		assert.equal(shortAgo(new Date(2025, 11, 31, 12).toISOString(), now), "2d");
+		assert.equal(shortAgo(new Date(2025, 11, 20, 12).toISOString(), now), "Dec 20, 25");
+		assert.equal(shortAgo(new Date(2026, 0, 2, 12).toISOString(), new Date(2026, 5, 1)), "Jan 2");
 		const idle = render(item({ title: "Partial derivatives", messageCount: 7 }));
 		assert.ok(idle.includes("Partial derivatives"));
-		assert.ok(!idle.includes("messages"), "the count is gone (flip-flop: one line in sessionMeta)");
-		assert.match(idle, /\d{4}-\d{2}-\d{2}/, "idle shows the ISO date");
+		assert.ok(idle.includes("<time"), "idle rows show the time");
+		assert.ok(!idle.includes("messages"), "no message count");
 	});
 
-	it("pending questions use the same wording for teach and practice with recent and old dates", () => {
-		for (const kind of ["teach", "practice"] as const) {
-			for (const updatedAt of [new Date().toISOString(), "2025-06-02T12:00:00.000Z"]) {
-				const html = render(item({ kind, pendingQuestion: true, updatedAt }));
-				assert.ok(html.includes(`Waiting for input · ${timeAgo(updatedAt)}`));
-				assert.ok(!html.includes("Waiting for your answer"));
-			}
-		}
+	it("status priority: compacting, then working, then your turn, then problem waiting", () => {
+		assert.equal(sessionStatus(item({ compacting: true, busy: true, pendingQuestion: true }))?.label, "Compacting");
+		assert.equal(sessionStatus(item({ busy: true, pendingQuestion: true }))?.label, "Working");
+		assert.equal(sessionStatus(item({ pendingQuestion: true, kind: "practice", pendingProblem: true }))?.label, "Your turn");
+		assert.equal(sessionStatus(item({ kind: "practice", pendingProblem: true }))?.label, "Problem waiting");
+		assert.equal(sessionStatus(item({ kind: "teach", pendingProblem: true })), null, "problems are a practice state");
+		assert.equal(sessionStatus(item({})), null);
 	});
 
-	it("compacting retains priority over pending input", () => {
-		const html = render(item({ compacting: true, pendingQuestion: true }));
-		assert.match(html, /Compacting context ·/);
-		assert.doesNotMatch(html, /Waiting for input/);
-	});
-
-	it("active row is visually marked by the background alone (owner, round 5: no weight change)", () => {
+	it("active row is marked by its background and accent kind tile, not by weight", () => {
 		const html = render(item({}), true);
-		assert.ok(html.includes("bg-accent"), "active background");
-		assert.ok(!html.includes("font-medium"), "weight is not a second channel doing the same job");
+		assert.ok(html.includes("bg-foreground/[0.07]"), "active background");
+		assert.ok(html.includes("bg-[var(--lh-accent-soft)]"), "accent kind tile");
+		assert.ok(html.includes('data-active=""'));
 	});
 });
 
@@ -154,26 +128,46 @@ describe("timeAgo", () => {
 });
 
 describe("SessionRow practice badge (practice sessions, 2026-10-04)", () => {
-	it("a practice row carries the dumbbell badge and the unified Working meta while busy (owner, 2026-10-10)", () => {
+	it("a practice row carries the dumbbell kind tile and the unified Working pill while busy", () => {
 		const html = render(item({ kind: "practice", busy: true }));
-		assert.match(html, /Working…/);
-		assert.doesNotMatch(html, /Practicing…/);
-		assert.match(html, /aria-label="Practice session"/);
+		assert.match(html, />Working</);
+		assert.doesNotMatch(html, /Practicing/);
+		const idle = render(item({ kind: "practice" }));
+		assert.match(idle, /lucide-dumbbell/);
 	});
 
-	it("a teaching row carries neither", () => {
+	it("a teaching row carries the graduation cap, not the dumbbell", () => {
 		const html = render(item({}));
-		assert.doesNotMatch(html, /Practice session/);
-		assert.doesNotMatch(html, /Practicing…/);
-	});
-
-	it("busy teaching rows say the same unified Working", () => {
-		const html = render(item({ busy: true }));
-		assert.match(html, /Working…/);
+		assert.doesNotMatch(html, /lucide-dumbbell/);
+		assert.match(html, /lucide-graduation-cap/);
 	});
 
 	it("a practice row with a posed problem says the problem is waiting", () => {
 		const html = render(item({ kind: "practice", pendingProblem: true }));
-		assert.match(html, /Problem waiting ·/);
+		assert.match(html, />Problem waiting</);
+	});
+});
+
+describe("Sleek root list", () => {
+	it("recencyGroup buckets by local calendar day, then month", () => {
+		const now = new Date(2026, 5, 15, 9);
+		assert.equal(recencyGroup(new Date(2026, 5, 15, 0, 5).toISOString(), now), "Today");
+		assert.equal(recencyGroup(new Date(2026, 5, 16, 1).toISOString(), now), "Today", "clock skew stays Today");
+		assert.equal(recencyGroup(new Date(2026, 5, 14, 23, 50).toISOString(), now), "Yesterday");
+		assert.equal(recencyGroup(new Date(2026, 5, 9, 12).toISOString(), now), "Previous 7 days");
+		assert.equal(recencyGroup(new Date(2026, 5, 8, 12).toISOString(), now), "Previous 30 days");
+		assert.equal(recencyGroup(new Date(2026, 4, 17, 12).toISOString(), now), "Previous 30 days");
+		assert.equal(recencyGroup(new Date(2026, 4, 16, 12).toISOString(), now), "May");
+		assert.equal(recencyGroup(new Date(2026, 1, 3, 12).toISOString(), now), "February");
+		assert.equal(recencyGroup(new Date(2025, 10, 3, 12).toISOString(), now), "November 2025");
+	});
+
+	it("foldersFirst puts folders before loose sessions and keeps each group's order (the keyboard walk follows it)", () => {
+		const nodes = [
+			{ type: "session", id: "s1" }, { type: "folder", id: "f1" },
+			{ type: "session", id: "s2" }, { type: "folder", id: "f2" },
+		];
+		assert.deepEqual(foldersFirst(nodes).map((n) => n.id), ["f1", "f2", "s1", "s2"]);
+		assert.deepEqual(foldersFirst([]), []);
 	});
 });

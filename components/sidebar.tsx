@@ -450,7 +450,7 @@ function SessionRowView({
 			<span className="min-w-0 flex-1">
 				<span className="flex items-baseline gap-2">
 					<span className={cn("min-w-0 flex-1 truncate", phone ? "text-[16px] font-medium leading-snug tracking-[-0.01em]" : "text-[13.5px] font-medium leading-5 tracking-[-0.006em]", !active && !phone && "text-foreground/90")}>{chat.title}</span>
-					<time className={cn("shrink-0 font-mono text-muted-foreground/80", phone ? "text-[12px]" : "text-[11px]")}>{shortAgo(chat.updatedAt)}</time>
+					{(phone || !compact) && <time className={cn("shrink-0 font-mono text-muted-foreground/80", phone ? "text-[12px]" : "text-[11px]")}>{shortAgo(chat.updatedAt)}</time>}
 				</span>
 				{(phone || !compact) && status && (
 					<span className={cn("mt-1 flex items-center gap-1.5 text-muted-foreground", phone ? "text-[13px]" : "text-[12px] leading-4")}>
@@ -464,7 +464,7 @@ function SessionRowView({
 }
 
 /** The row's state pill (sleek): only states worth scanning for get one. */
-function sessionStatus(chat: ChatListItem): { label: string; tone: string; dot?: boolean } | null {
+export function sessionStatus(chat: ChatListItem): { label: string; tone: string; dot?: boolean } | null {
 	if (chat.compacting) return { label: "Compacting", tone: "lh-pill-muted" };
 	if (chat.busy) return { label: "Working", tone: "lh-pill-accent", dot: true };
 	if (chat.pendingQuestion) return { label: "Your turn", tone: "lh-pill-warning", dot: true };
@@ -473,7 +473,7 @@ function sessionStatus(chat: ChatListItem): { label: string; tone: string; dot?:
 }
 
 /** "now", "5m", "3h", "2d", "Oct 10" — the right-aligned row time. */
-function shortAgo(iso: string, now = new Date()): string {
+export function shortAgo(iso: string, now = new Date()): string {
 	const ms = now.getTime() - new Date(iso).getTime();
 	const min = Math.floor(ms / 60_000);
 	if (min < 1) return "now";
@@ -484,6 +484,12 @@ function shortAgo(iso: string, now = new Date()): string {
 	if (d < 7) return `${d}d`;
 	const date = new Date(iso);
 	return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(date.getFullYear() !== now.getFullYear() ? { year: "2-digit" } : {}) });
+}
+
+/** Sleek root order outside search: folders first, then loose sessions,
+ *  each keeping its own order. */
+export function foldersFirst<T extends { type: string }>(nodes: T[]): T[] {
+	return [...nodes.filter((n) => n.type === "folder"), ...nodes.filter((n) => n.type !== "folder")];
 }
 
 /** The time bucket a root-level session is listed under. */
@@ -671,8 +677,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 		// Sleek: outside search, the root lists folders first, then the loose
 		// sessions under recency captions (Today, Yesterday, …). Reordering
 		// the tree itself keeps the keyboard walk in visual order.
-		if (searchingNow) return built;
-		return [...built.filter((n) => n.type === "folder"), ...built.filter((n) => n.type !== "folder")];
+		return searchingNow ? built : foldersFirst(built);
 	}, [chats, kindFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
 	// The keyboard walk follows the visible session rows in tree order.
@@ -1100,7 +1105,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 				{/* Brand band: the mark + wordmark is the home link; the close
 				    toggle sits at the edge. In Electron this band is the drag
 				    surface and starts after the traffic lights. */}
-				<div className="lh-drag lh-lights-gutter flex items-center justify-between px-3 pt-3 pb-2">
+				<div className="lh-drag lh-lights-gutter flex h-15 shrink-0 items-center justify-between px-3">
 					<Hint label="Home" action="jump-graph" side="right">
 						<Link
 							href="/"
