@@ -42,10 +42,10 @@ export function CoursePlanCard({ part }: PartProps) {
 	const lessons = plan.modules.flatMap((m) => m.lessons);
 	const minutes = lessons.reduce((s, l) => s + l.estMinutes, 0);
 	return (
-		<div data-testid="course-plan-card" className="my-3 overflow-hidden rounded-2xl border border-border bg-card font-sans">
+		<div data-testid="course-plan-card" className="my-3 overflow-hidden rounded-2xl lh-surface font-sans">
 			<div className="px-4 pt-3.5 pb-3">
 				<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					<LibraryIcon className="size-3.5 text-primary" /> Course plan
+					<LibraryIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Course plan
 				</div>
 				<p className="mt-1 font-title text-xl leading-snug tracking-tight">{plan.title}</p>
 				<p className="mt-1 text-sm text-muted-foreground">{plan.modules.length} modules · {lessons.length} lessons · about {formatMinutes(minutes)}</p>
@@ -77,7 +77,7 @@ export function CoursePlanCard({ part }: PartProps) {
 			{link && (
 				<div className="border-t border-border px-4 py-3">
 					<button type="button" data-testid="course-plan-open" onClick={() => router.push(`/courses/${link.courseId}`)}
-						className="h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground">Open course</button>
+						className="h-9 rounded-lg lh-btn-accent px-4 text-[13px] font-medium">Open course</button>
 				</div>
 			)}
 		</div>
@@ -118,9 +118,9 @@ export function LessonDoneCard({ part }: PartProps) {
 	};
 
 	return (
-		<div data-testid="lesson-done-card" className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+		<div data-testid="lesson-done-card" className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
 			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				<CheckCircle2Icon className="size-3.5 text-primary" /> {done ? "Lesson done" : "Lesson goal reached?"}
+				<CheckCircle2Icon className="size-3.5 text-[var(--lh-accent-ink)]" /> {done ? "Lesson done" : "Lesson goal reached?"}
 			</div>
 			<p className="mt-2 text-[15px] leading-relaxed">{recap}</p>
 			{gaps && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Still shaky: </span>{gaps}</p>}
@@ -129,19 +129,19 @@ export function LessonDoneCard({ part }: PartProps) {
 				{done ? (
 					next ? (
 						<button type="button" data-testid="lesson-next" disabled={busy} onClick={() => void openNext()}
-							className="h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">Next lesson: {next.title}</button>
+							className="h-9 rounded-lg lh-btn-accent px-4 text-[13px] font-medium disabled:opacity-50">Next lesson: {next.title}</button>
 					) : link && (
 						<button type="button" onClick={() => router.push(`/courses/${link.courseId}`)}
-							className="h-9 rounded-full border border-border px-4 text-sm active:bg-accent">Back to the course</button>
+							className="h-9 rounded-lg lh-btn-quiet px-4 text-[13px] font-medium">Back to the course</button>
 					)
 				) : dismissed ? (
 					<p className="text-sm text-muted-foreground">Keep going. You can mark it done later on the course page.</p>
 				) : (
 					<>
 						<button type="button" data-testid="lesson-done-confirm" disabled={busy || !lesson} onClick={() => void markDone()}
-							className="h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">Mark lesson done</button>
+							className="h-9 rounded-lg lh-btn-accent px-4 text-[13px] font-medium disabled:opacity-50">Mark lesson done</button>
 						<button type="button" data-testid="lesson-done-dismiss" onClick={() => setDismissed(true)}
-							className="h-9 rounded-full border border-border px-4 text-sm active:bg-accent">Not yet</button>
+							className="h-9 rounded-lg lh-btn-quiet px-4 text-[13px] font-medium">Not yet</button>
 					</>
 				)}
 			</div>
@@ -166,8 +166,8 @@ function useLessonOpener(courseId: string | undefined) {
 	return { open, busy, error, setBusy, setError };
 }
 
-const BUTTON = "h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50";
-const BUTTON_QUIET = "h-9 rounded-full border border-border px-4 text-sm active:bg-accent disabled:opacity-50";
+const BUTTON = "h-9 rounded-lg lh-btn-accent px-4 text-[13px] font-medium disabled:opacity-50";
+const BUTTON_QUIET = "h-9 rounded-lg lh-btn-quiet px-4 text-[13px] font-medium disabled:opacity-50";
 
 /** checkpoint_result: passed or missed, per unit; on a miss the learner adds
  *  the fix lessons (then retests) or moves on. */
@@ -193,9 +193,9 @@ export function CheckpointResultCard({ part }: PartProps) {
 	};
 	const retestReady = !result.passed && proposal?.status === "applied" && lesson.status === "todo";
 	return (
-		<div data-testid="checkpoint-result-card" data-passed={result.passed ? "yes" : "no"} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+		<div data-testid="checkpoint-result-card" data-passed={result.passed ? "yes" : "no"} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
 			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				<ClipboardCheckIcon className="size-3.5 text-primary" /> {lesson.kind === "capstone" ? "Final exam" : "Checkpoint"} {result.passed ? "passed" : "missed"}
+				<ClipboardCheckIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> {lesson.kind === "capstone" ? "Final exam" : "Checkpoint"} {result.passed ? "passed" : "missed"}
 			</div>
 			<UnitResults course={course} units={result.units} />
 			{!result.passed && proposal && (
@@ -245,9 +245,9 @@ export function PlanChangeCard({ part }: PartProps) {
 		finally { setBusy(false); }
 	};
 	return (
-		<div data-testid="plan-change-card" data-status={proposal.status} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+		<div data-testid="plan-change-card" data-status={proposal.status} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
 			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				<SparklesIcon className="size-3.5 text-primary" /> Suggested course change
+				<SparklesIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Suggested course change
 			</div>
 			<p className="mt-2 text-[15px] leading-relaxed">{proposal.reason}</p>
 			<ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">
@@ -278,9 +278,9 @@ export function CapstoneChoiceCard({ part }: PartProps) {
 	if (mode !== "project" && mode !== "exam") return null;
 	const lesson = link?.lessonId && course ? findCourseLesson(course.plan, link.lessonId)?.lesson : undefined;
 	return (
-		<div data-testid="capstone-card" data-mode={mode} className="my-3 rounded-2xl border border-border bg-card px-4 py-3.5 font-sans">
+		<div data-testid="capstone-card" data-mode={mode} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
 			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				<TrophyIcon className="size-3.5 text-primary" /> Capstone: {mode}
+				<TrophyIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Capstone: {mode}
 			</div>
 			{mode === "project" ? (
 				<p className="mt-2 text-sm text-muted-foreground">The project runs here. The teacher sets the task and reviews your work.</p>

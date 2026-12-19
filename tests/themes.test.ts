@@ -18,6 +18,7 @@ import {
 	sanitizeThemeFile,
 	THEME_COLOR_KEYS,
 	themeIdFromName,
+	themeFontVars,
 	themeVars,
 	type Theme,
 } from "../src/core/index.ts";
@@ -64,13 +65,25 @@ describe("presets", () => {
 			assert.ok(sanitizeThemeFile(t), t.id);
 			assert.ok(!ids.has(t.id), `duplicate ${t.id}`);
 			ids.add(t.id);
-			assert.equal(t.id, themeIdFromName(t.name));
+			// Sleek Dark keeps the legacy "default" id so existing records move onto it.
+			assert.equal(t.id, t.id === "default" ? "default" : themeIdFromName(t.name));
 			assert.equal(t.builtin, true);
 		}
+		assert.equal(DEFAULT_THEME.name, "Sleek Dark");
 		assert.deepEqual([...ids], [
-			"default", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
+			"default", "sleek-light", "editorial-paper", "editorial-ink", "friendly", "friendly-night", "classic",
+			"catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
 			"rose-pine", "rose-pine-dawn", "gruvbox-dark", "ivory", "pastel", "nvchad-onedark",
 		]);
+	});
+
+	it("only the Editorial and Friendly looks carry fonts; Classic keeps the original palette", () => {
+		const withFonts = BUILTIN_THEMES.filter((t) => t.fonts).map((t) => t.id);
+		assert.deepEqual(withFonts, ["editorial-paper", "editorial-ink", "friendly", "friendly-night"]);
+		const classic = BUILTIN_THEMES.find((t) => t.id === "classic")!;
+		assert.equal(classic.colors.background, "#141414");
+		assert.equal(classic.colors.accent, "#8d8d8d");
+		assert.deepEqual(themeFontVars(DEFAULT_THEME), {}, "Sleek fonts come from the stylesheet");
 	});
 
 	it("an unknown or removed id resolves to Default", () => {

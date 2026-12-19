@@ -33,7 +33,6 @@ describe("FACTORY_SETTINGS (the compiled factory layer)", () => {
 		assert.deepEqual(a.colors, {});
 		assert.equal(a.fontFamily, null); // Source Sans 3
 		assert.equal(a.proseFontSize, 16);
-		assert.equal(a.sessionNameSerif, true);
 		assert.equal(a.mdRendering.headingWeight, 900);
 		assert.equal(a.mdRendering.boldColor, null); // white
 		assert.equal(a.mdRendering.italicColor, null);
@@ -88,7 +87,6 @@ describe("sanitizeUserSettings", () => {
 				background: "#ffffff",
 				fontFamily: "Some Font",
 				proseFontSize: 18,
-				sessionNameSerif: false,
 				mdRendering: { headingWeight: 700, boldColor: "#ff8800", italicColor: null },
 			},
 			graph: { enabled: false },
@@ -114,7 +112,7 @@ describe("sanitizeUserSettings", () => {
 		const out = sanitizeUserSettings({
 			general: { autoUpdate: "yes" },
 			agent: { tools: { research: "no" }, prompts: { "system-prompt.md": 1 }, models: { researcher: "fast" } },
-			appearance: { theme: "Sepia!", sessionNameSerif: "true" },
+			appearance: { theme: "Sepia!", codeLigatures: "true" },
 			graph: { enabled: 0 },
 		});
 		assert.ok(out);
@@ -122,6 +120,9 @@ describe("sanitizeUserSettings", () => {
 		assert.deepEqual(out.agent, {});
 		assert.deepEqual(out.appearance, {});
 		assert.deepEqual(out.graph, {});
+		// The removed "session names in serif" setting (redesign, 2026-12): an
+		// old record's value is ignored.
+		assert.deepEqual(sanitizeUserSettings({ version: 1, appearance: { sessionNameSerif: false } })?.appearance, {});
 
 		// extractionChunkTokens (extraction-UX redesign, 2026-09-24):
 		// clamp-never-reject — a finite positive value survives (fractions

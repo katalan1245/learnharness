@@ -33,10 +33,10 @@ export const sidebarRowBox = (depth: number) => ({ marginLeft: sidebarRuleInset(
 export const sidebarFolderBox = (depth: number) => ({ marginLeft: sidebarRuleInset(depth), paddingLeft: sidebarRowPadding(depth) - CHEVRON_INSET - sidebarRuleInset(depth) });
 
 export const SIDEBAR_COMPACT_ROW = "h-8";
-export const sidebarNameFont = (compact: boolean) => compact ? "font-ui font-normal text-sm leading-5" : "font-prose font-normal text-(length:--lh-prose-size)";
+export const sidebarNameFont = (compact: boolean) => compact ? "font-ui font-medium text-[13px] leading-5" : "font-ui font-medium text-[13.5px] leading-5 tracking-[-0.006em]";
 
 export function SidebarFolderRule({ depth, edge }: { depth: number; edge: "top" | "bottom" }) {
-	return <div aria-hidden="true" data-sidebar-folder-rule={edge} className={cn("pointer-events-none absolute right-0 z-10 border-b border-border/60", edge === "top" ? "top-0" : "bottom-0")} style={{ left: sidebarRuleInset(depth) }} />;
+	return <div aria-hidden="true" data-sidebar-folder-rule={edge} className={cn("pointer-events-none absolute right-0 z-10 hidden", edge === "top" ? "top-0" : "bottom-0")} style={{ left: sidebarRuleInset(depth) }} />;
 }
 
 const OPEN_FOLDERS_KEY = "lh:sidebar-open-folders";
@@ -127,7 +127,7 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 				<button type="button" data-testid={`sidebar-folder-${folder.id}`} aria-expanded={open}
 					aria-label={`${open ? "Collapse" : "Expand"} folder ${folder.name}`}
 					onClick={onToggle} onContextMenu={onContextMenu}
-					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
+					className={cn("flex w-full items-center gap-1.5 rounded-lg pr-3 text-left text-foreground/90 transition-colors hover:bg-foreground/[0.045]", compact ? SIDEBAR_COMPACT_ROW : "h-8")}
 					style={{ paddingLeft: sidebarFolderBox(depth).paddingLeft }}>
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/70", open && "rotate-90")} />
 					<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />

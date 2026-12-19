@@ -7,7 +7,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import { clearOpeningPrompt } from "@/components/opening-prompt";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { ActivityIcon, DumbbellIcon, FolderPlusIcon, LibraryIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, DumbbellIcon, FileTextIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
 import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
@@ -35,7 +35,7 @@ import { SourceDragRow } from "@/components/source-folder-tree";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
-import { kbdEventForAction } from "@/src/core";
+import { bindingForAction, formatBinding, kbdEventForAction, type KeyAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { PluginWidgets } from "@/components/plugins";
 import { PluginSidebarActions } from "@/components/plugin-chrome";
@@ -221,7 +221,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	return (
 		<SidebarContext.Provider value={{ open: open && !narrow && !phone, requestedOpen: open, toggle }}>
 			{/* transitions gated on mount: no slide-in flash on page load */}
-			<div data-app-frame="" data-phone-tabs={phone && pathname === "/" ? "" : undefined} className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+			<div data-app-frame="" data-sidebar-closed={!(open && !narrow && !phone) ? "" : undefined} data-phone-tabs={phone && pathname === "/" ? "" : undefined} className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
 		</SidebarContext.Provider>
 	);
 }
@@ -414,6 +414,9 @@ function SessionRowView({
 	/** Right-click opens the context menu (wave 6: Rename / Delete). */
 	onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
+	const practice = (chat.kind ?? "teach") === "practice";
+	const status = sessionStatus(chat);
+	const KindIcon = practice ? DumbbellIcon : GraduationCapIcon;
 	return (
 		<button
 			type="button"
@@ -422,25 +425,116 @@ function SessionRowView({
 			{...longPress?.handlers}
 			data-testid={kbdSelected ? "session-row-kbd" : "session-row"}
 			data-session-id={chat.id}
+			data-active={active ? "" : undefined}
 			className={cn(
-				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent",
-				phone ? "min-h-15 gap-3 py-2.5 pr-4 active:bg-accent [-webkit-touch-callout:none] select-none" : compact ? SIDEBAR_COMPACT_ROW : "py-2",
-				active && "bg-accent",
-				kbdSelected && !active && "bg-accent/60 ring-1 ring-inset ring-border",
+				"group/row relative flex w-full items-center text-left transition-colors",
+				phone
+					? "min-h-16 gap-3 py-2.5 pr-4 active:bg-foreground/[0.06] [-webkit-touch-callout:none] select-none"
+					: cn("gap-2.5 rounded-lg pr-2.5 hover:bg-foreground/[0.045]", compact ? SIDEBAR_COMPACT_ROW : "min-h-9 py-1.5"),
+				active && "bg-foreground/[0.07] shadow-[inset_0_0_0_1px_var(--lh-hairline)] hover:bg-foreground/[0.07]",
+				kbdSelected && !active && "bg-[var(--lh-accent-soft)] shadow-[inset_0_0_0_1px_var(--lh-accent-line)]",
 			)}
-			style={{ paddingLeft: sidebarRowBox(depth).paddingLeft }}
+			style={{ paddingLeft: phone ? sidebarRowBox(depth).paddingLeft : Math.max(8, sidebarRowBox(depth).paddingLeft - 4) }}
 		>
-			<SessionStatus busy={chat.busy || chat.compacting} />
-			<span className="min-w-0 flex-1">
-				<span className={cn("block truncate", phone ? "font-sans text-[17px] leading-snug" : sidebarNameFont(compact))}>{chat.title}</span>
-				{(phone || !compact) && <span className={cn("block text-muted-foreground", phone ? "mt-0.5 font-sans text-[13px]" : "text-xs")}>{sessionMeta(chat)}</span>}
+			{/* Kind tile: the session's mode at a glance — teaching cap or
+			    practice dumbbell — lit in the accent while the row is open. */}
+			<span aria-hidden="true" className={cn(
+				"relative flex shrink-0 items-center justify-center rounded-md border transition-colors",
+				phone ? "size-9 rounded-[10px]" : compact ? "size-5" : "size-6",
+				active
+					? "border-[var(--lh-accent-line)] bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)]"
+					: "border-[var(--lh-hairline)] bg-foreground/[0.03] text-muted-foreground group-hover/row:text-foreground",
+			)}>
+				{chat.busy || chat.compacting ? <SessionStatus busy /> : <KindIcon className={phone ? "size-4" : compact ? "size-3" : "size-3.5"} />}
 			</span>
-			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
-			    was left of the name; right-aligned keeps the titles flush with
-			    the teaching rows and reads cleaner. */}
-			{(chat.kind ?? "teach") === "practice" && (
-				<DumbbellIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label="Practice session" />
+			<span className="min-w-0 flex-1">
+				<span className="flex items-baseline gap-2">
+					<span className={cn("min-w-0 flex-1 truncate", phone ? "text-[16px] font-medium leading-snug tracking-[-0.01em]" : "text-[13.5px] font-medium leading-5 tracking-[-0.006em]", !active && !phone && "text-foreground/90")}>{chat.title}</span>
+					<time className={cn("shrink-0 font-mono text-muted-foreground/80", phone ? "text-[12px]" : "text-[11px]")}>{shortAgo(chat.updatedAt)}</time>
+				</span>
+				{(phone || !compact) && status && (
+					<span className={cn("mt-1 flex items-center gap-1.5 text-muted-foreground", phone ? "text-[13px]" : "text-[12px] leading-4")}>
+						<span className={cn("lh-pill", status.tone)}>{status.dot && <span className="lh-pill-dot" />}{status.label}</span>
+					</span>
+				)}
+				{phone && !status && <span className="mt-0.5 block text-[13px] text-muted-foreground">{practice ? "Practice" : "Teaching"}</span>}
+			</span>
+		</button>
+	);
+}
+
+/** The row's state pill (sleek): only states worth scanning for get one. */
+function sessionStatus(chat: ChatListItem): { label: string; tone: string; dot?: boolean } | null {
+	if (chat.compacting) return { label: "Compacting", tone: "lh-pill-muted" };
+	if (chat.busy) return { label: "Working", tone: "lh-pill-accent", dot: true };
+	if (chat.pendingQuestion) return { label: "Your turn", tone: "lh-pill-warning", dot: true };
+	if ((chat.kind ?? "teach") === "practice" && chat.pendingProblem) return { label: "Problem waiting", tone: "lh-pill-warning", dot: true };
+	return null;
+}
+
+/** "now", "5m", "3h", "2d", "Oct 10" — the right-aligned row time. */
+function shortAgo(iso: string, now = new Date()): string {
+	const ms = now.getTime() - new Date(iso).getTime();
+	const min = Math.floor(ms / 60_000);
+	if (min < 1) return "now";
+	if (min < 60) return `${min}m`;
+	const h = Math.floor(min / 60);
+	if (h < 24) return `${h}h`;
+	const d = Math.floor(h / 24);
+	if (d < 7) return `${d}d`;
+	const date = new Date(iso);
+	return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(date.getFullYear() !== now.getFullYear() ? { year: "2-digit" } : {}) });
+}
+
+/** The time bucket a root-level session is listed under. */
+export function recencyGroup(iso: string, now = new Date()): string {
+	const d = new Date(iso);
+	const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+	const diff = Math.round((day(now) - day(d)) / 86_400_000);
+	if (diff <= 0) return "Today";
+	if (diff === 1) return "Yesterday";
+	if (diff < 7) return "Previous 7 days";
+	if (diff < 30) return "Previous 30 days";
+	return d.getFullYear() === now.getFullYear()
+		? d.toLocaleDateString("en-US", { month: "long" })
+		: d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
+/** A keyboard-hint chip showing an action's LIVE binding (client only:
+ *  user rebinds live in localStorage). */
+export function KbdHint({ action, className }: { action: KeyAction; className?: string }) {
+	const [text, setText] = useState("");
+	useEffect(() => { setText(formatBinding(bindingForAction(action))); }, [action]);
+	if (!text) return null;
+	return <span className={cn("flex items-center", className)} aria-hidden="true"><kbd className="lh-kbd tracking-[0.12em]">{text}</kbd></span>;
+}
+
+/** A sidebar place (Graph, Courses, Papers): icon + label, a lit
+ *  accent tick on the active one, the shortcut on hover. */
+function SidebarNavItem({ icon: Icon, label, active, onClick, action, testid }: {
+	icon: React.ComponentType<{ className?: string }>;
+	label: string;
+	active: boolean;
+	onClick: () => void;
+	action?: KeyAction;
+	testid?: string;
+}) {
+	return (
+		<button
+			type="button"
+			data-testid={testid}
+			title={label}
+			aria-current={active ? "page" : undefined}
+			onClick={onClick}
+			className={cn(
+				"group/nav relative flex h-8 min-w-0 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors",
+				active ? "bg-foreground/[0.07] text-foreground shadow-[inset_0_0_0_1px_var(--lh-hairline)]" : "text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground",
 			)}
+		>
+			{active && <span aria-hidden="true" className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r-full bg-[var(--lh-accent)] shadow-[0_0_10px_var(--lh-accent)]" />}
+			<Icon className={cn("size-4 shrink-0", active ? "text-[var(--lh-accent-ink)]" : "")} />
+			<span className="min-w-0 flex-1 truncate text-left">{label}</span>
+			{action && <KbdHint action={action} className="opacity-0 transition-opacity group-hover/nav:opacity-100" />}
 		</button>
 	);
 }
@@ -573,7 +667,12 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 		// show here only while searching (docs/courses-plan.md).
 		const searchingNow = query.trim() !== "";
 		const include = (c: ChatListItem) => (searchingNow || !c.course) && (kindFilter === "all" || (c.kind ?? "teach") === kindFilter);
-		return buildSessionTree(chats, organization, { query, include });
+		const built = buildSessionTree(chats, organization, { query, include });
+		// Sleek: outside search, the root lists folders first, then the loose
+		// sessions under recency captions (Today, Yesterday, …). Reordering
+		// the tree itself keeps the keyboard walk in visual order.
+		if (searchingNow) return built;
+		return [...built.filter((n) => n.type === "folder"), ...built.filter((n) => n.type !== "folder")];
 	}, [chats, kindFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
 	// The keyboard walk follows the visible session rows in tree order.
@@ -862,7 +961,24 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 		setDeletingFolder({ id, name: folder.name, copy, scope });
 	};
 
+	const rootCaption = (nodes: SessionTreeNode<ChatListItem>[], index: number): string | null => {
+		const node = nodes[index]!;
+		const prev = nodes[index - 1];
+		if (searching) return index === 0 ? "Results" : null;
+		if (node.type === "folder") return prev ? null : "Folders";
+		const group = recencyGroup(node.session.updatedAt);
+		return prev?.type === "session" && recencyGroup(prev.session.updatedAt) === group ? null : group;
+	};
 	const renderTree = (nodes: SessionTreeNode<ChatListItem>[], depth: number): React.ReactNode => nodes.map((node, index) => {
+		const caption = depth === 0 ? rootCaption(nodes, index) : null;
+		const captionEl = caption && (
+			<div key={`cap-${caption}-${index}`} data-testid="session-group-caption" className={cn("lh-caption flex items-center gap-2 select-none", phone ? "px-5 pt-4 pb-1.5 text-[12.5px]" : "px-3 pt-3 pb-1", index === 0 && (phone ? "pt-1" : "pt-1"))}>
+				{caption}
+			</div>
+		);
+		return [captionEl, renderNode(nodes, node, index, depth)];
+	});
+	const renderNode = (nodes: SessionTreeNode<ChatListItem>[], node: SessionTreeNode<ChatListItem>, index: number, depth: number): React.ReactNode => {
 		if (node.type === "session") {
 			const c = node.session;
 			const placedIn = organization ? placementOf(organization, c.id)?.folderId ?? null : null;
@@ -948,7 +1064,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 				<SidebarFolderRule depth={depth} edge="bottom" />
 			</div>
 		);
-	});
+	};
 
 	return (
 		<aside
@@ -957,7 +1073,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 			aria-hidden={!open}
 			data-testid={phone ? "phone-sessions" : undefined}
 		>
-			<div className={cn("relative flex h-full flex-col bg-background", phone ? "w-full" : "border-r")} style={phone ? undefined : { width: sidebarWidth.width }}>
+			<div className={cn("relative flex h-full flex-col", phone ? "w-full bg-background" : "bg-transparent")} style={phone ? undefined : { width: sidebarWidth.width }}>
 				{!phone && open && (
 					<div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabIndex={0}
 						aria-valuemin={SIDEBAR_WIDTH.min} aria-valuemax={SIDEBAR_WIDTH.max} aria-valuenow={sidebarWidth.width}
@@ -966,125 +1082,96 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						className={cn("lh-no-drag absolute inset-y-0 -right-px z-20 w-1.5 cursor-col-resize touch-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/40 focus-visible:outline-none", sidebarWidth.resizing && "bg-primary/40")} />
 				)}
 				{phone && (
-					<div className="flex items-end justify-between px-5 pt-3 pb-2">
-						<h1 className="font-title text-[32px] leading-tight tracking-tight">Sessions</h1>
-						<div className="flex items-center">
+					<div className="flex items-end justify-between px-5 pt-4 pb-3">
+						<h1 className="font-title text-[30px] leading-tight">Sessions</h1>
+						<div className="flex items-center gap-1">
 						<PhoneActivityButton />
 						{organization && (
 							<button type="button" aria-label="Add folder" data-testid="sidebar-add-folder"
 								onClick={() => setCreatingFolder({ parentId: null })}
-								className="mb-1 flex size-10 items-center justify-center rounded-full text-muted-foreground active:bg-accent">
-								<FolderPlusIcon className="size-5" />
+								className="mb-1 flex size-10 items-center justify-center rounded-full border border-[var(--lh-hairline)] bg-card text-muted-foreground shadow-[var(--lh-shadow-sm)] active:bg-accent">
+								<FolderPlusIcon className="size-[18px]" />
 							</button>
 						)}
 						</div>
 					</div>
 				)}
 				{!phone && (<>
-				{/* LH wordmark — the owner's header; close toggle sits at the edge.
-				    Merged chrome (2026-09-17): in Electron this band is the
-				    window's drag surface and starts after the traffic lights
-				    (.lh-lights-gutter); in the browser those classes are inert. */}
-				<div className="lh-drag lh-lights-gutter flex items-center justify-between px-4 py-3">
-					{/* The owner's mark (2026-09-17) replaces the "LH" text — still the
-					    home link, still vertically centered by the band's items-center.
-					    The 92px .lh-lights-gutter keeps it clear of the traffic lights
-					    with the lights' own edge-inset as the gap. */}
-					{/* Hover mirrors the ghost toggle buttons (owner ask, 2026-09-17):
-					    same size-9 chip geometry, same hover:bg-accent treatment. */}
-					<Hint
-						// Kept (owner, subtlety round 2026-09-25) but to the RIGHT
-						// of the logo, carrying its real shortcut: ⌘G jumps to
-						// the graph view (keyboard-shortcuts routes it to "/",
-						// the same destination as this logo).
-						label="Home"
-						action="jump-graph"
-						side="right"
-					>
+				{/* Brand band: the mark + wordmark is the home link; the close
+				    toggle sits at the edge. In Electron this band is the drag
+				    surface and starts after the traffic lights. */}
+				<div className="lh-drag lh-lights-gutter flex items-center justify-between px-3 pt-3 pb-2">
+					<Hint label="Home" action="jump-graph" side="right">
 						<Link
 							href="/"
 							aria-label="Home"
-							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
+							className="lh-no-drag flex h-8 min-w-0 items-center gap-2 rounded-lg pr-2 pl-1 transition-colors hover:bg-foreground/[0.05]"
 						>
-							<LhMark className="size-6" />
+							<span className="flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-[linear-gradient(135deg,var(--lh-accent),color-mix(in_oklab,var(--lh-accent)_55%,#38bdf8))] text-white shadow-[0_0_0_1px_rgb(0_0_0/0.2),0_4px_12px_-2px_color-mix(in_oklab,var(--lh-accent)_60%,transparent),inset_0_1px_0_rgb(255_255_255/0.3)]">
+								<LhMark className="size-4 [--lh-line-strong:white]" />
+							</span>
+							<span className="truncate text-[14px] font-semibold tracking-[-0.015em]">LearnHarness</span>
 						</Link>
 					</Hint>
 					<Hint label="Close sidebar" action="toggle-sidebar">
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="Close sidebar"
-							onClick={toggle}
-							className="lh-no-drag"
-						>
+						<Button variant="ghost" size="icon" aria-label="Close sidebar" onClick={toggle} className="lh-no-drag size-8 text-muted-foreground hover:text-foreground">
 							<PanelLeftCloseIcon className="size-4" />
 						</Button>
 					</Hint>
 				</div>
-
 				</>)}
-				{/* Core doors always lead explicit plugin sidebar placements. */}
+				{/* Create + navigate. One primary action (New session, ⌘N), its
+				    practice twin beside it, then the places: Graph, Courses,
+				    Papers. Papers moved here from the old filter tabs — it is a
+				    library, not a kind of session. */}
 				<PluginSidebarActions>
 					{!phone && <>
-					<button
-						type="button"
-						data-testid="new-session"
-						title="Teaching"
-						onClick={() => void newSession()}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					>
-						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Teaching</span>
-						<span className="sr-only">create a new teaching session</span>
-					</button>
-					<button
-						type="button"
-						data-testid="new-session-practice"
-						title="Practice"
-						onClick={() => router.push("/chat/new?mode=practice")}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					>
-						<DumbbellIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Practice</span>
-						<span className="sr-only">create a new practice session</span>
-					</button>
-					<button
-						type="button"
-						data-testid="sidebar-courses"
-						title="Courses"
-						onClick={() => router.push("/courses")}
-						className={cn("flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", pathname.startsWith("/courses") && "bg-accent text-foreground")}
-					>
-						<LibraryIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Courses</span>
-					</button>
+					<div className="flex gap-1.5 pb-2">
+						<button
+							type="button"
+							data-testid="new-session"
+							title="Teaching"
+							onClick={() => void newSession()}
+							className="lh-btn-accent flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1.5 pl-2.5 text-[13px] font-medium"
+						>
+							<PlusIcon className="size-4 shrink-0" strokeWidth={2.25} />
+							<span className="min-w-0 flex-1 truncate text-left">New session</span>
+							<span className="sr-only">create a new teaching session</span>
+							<KbdHint action="new-session" className="[&_kbd]:border-white/25 [&_kbd]:bg-white/15 [&_kbd]:text-white/90" />
+						</button>
+						<Hint label="New practice session" side="bottom">
+							<button
+								type="button"
+								data-testid="new-session-practice"
+								title="Practice"
+								onClick={() => router.push("/chat/new?mode=practice")}
+								className="lh-btn-quiet flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+							>
+								<DumbbellIcon className="size-4" />
+								<span className="sr-only">Practice — create a new practice session</span>
+							</button>
+						</Hint>
+					</div>
+					<SidebarNavItem icon={NetworkIcon} label="Knowledge graph" active={pathname === "/" && !papersView} onClick={() => router.push("/")} action="jump-graph" />
+					<SidebarNavItem testid="sidebar-courses" icon={LibraryIcon} label="Courses" active={pathname.startsWith("/courses")} onClick={() => router.push("/courses")} />
+					{papersAvailable && (
+						<SidebarNavItem testid="kind-filter-papers" icon={FileTextIcon} label="Papers" active={papersView} onClick={() => setPapersView((v) => !v)} />
+					)}
 					</>}
 				</PluginSidebarActions>
 
-				<div className={cn("flex items-center gap-2", phone ? "mx-4 mb-3" : "mx-3 mb-2")}>
-					{!phone && <span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>}
+				{/* Search: a command-style field with its shortcut. */}
+				<div className={cn("flex items-center gap-2", phone ? "mx-4 mb-3" : "mx-3 mb-3")}>
 					<Hint label="Search sessions" action="sessions-search" side="bottom">
-					<span className="relative flex-1">
+					<span className="group/search relative flex-1">
 						<Input
 							ref={searchRef}
 							data-testid="session-search"
 							value={query}
 							onChange={(e) => {
 								setQuery(e.target.value);
-								// The list reorders under the query every keystroke —
-								// a stale walk index would point at the wrong row.
 								setKbdIndex(null);
 							}}
-							// THE SEARCH OWNS THE WALK (owner, 2026-10-10 — the
-							// retired Alt+↑/↓/↵ cycle's successor): ↑/↓ cycle the
-							// filtered rows (wrap), Enter opens the walked row —
-							// or the FIRST match when nothing is walked (the
-							// quick-open pattern) — then blurs (focus returns to
-							// the app per the Enter law; the query stays for
-							// re-searching). Esc leaves the search (owner,
-							// keyboard wave): blur back to normal, and claim the
-							// key so the window Esc chain (dictation / abort)
-							// doesn't also fire.
 							onKeyDown={(e) => {
 								if (e.key === "Escape") {
 									if (!interactions.isElementEligible(e.currentTarget)) return;
@@ -1093,12 +1180,10 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 									e.currentTarget.blur();
 									return;
 								}
-								// Modified keys belong to the surface (⇧↵ etc.).
 								if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 								const n = shown?.length ?? 0;
 								if (n === 0) return;
 								if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-									// The rows move, not the caret.
 									e.preventDefault();
 									const dir = e.key === "ArrowDown" ? 1 : -1;
 									setKbdIndex((i) =>
@@ -1115,15 +1200,57 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 									e.currentTarget.blur();
 								}
 							}}
-							placeholder="Search…"
+							placeholder={phone ? "Search sessions" : "Search sessions…"}
 							aria-label="Search sessions"
 							className={phone
-								? "h-10 rounded-xl border-transparent bg-accent/70 pl-9 font-sans text-[16px] placeholder:text-muted-foreground/70"
-								: "h-6 rounded-sm border-border bg-background pl-6 text-xs placeholder:text-muted-foreground/60"}
+								? "h-10 rounded-xl border-[var(--lh-hairline)] bg-card pl-9 text-[16px] shadow-[var(--lh-shadow-sm)] placeholder:text-muted-foreground/80"
+								: "h-8 rounded-lg border-[var(--lh-hairline)] bg-foreground/[0.035] pr-16 pl-8 text-[13px] shadow-none transition-colors placeholder:text-muted-foreground/80 hover:border-border focus-visible:border-[var(--lh-accent-line)] focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-[var(--lh-accent-soft)]"}
 						/>
-						<SearchIcon className={cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground/70", phone ? "left-3 size-4" : "left-1.5 size-3")} />
+						<SearchIcon className={cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground/80", phone ? "left-3 size-4" : "left-2.5 size-3.5")} />
+						{!phone && <KbdHint action="sessions-search" className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 group-focus-within/search:opacity-0" />}
 					</span>
 					</Hint>
+				</div>
+
+				{/* The list header: one caption, the type filter as a quiet
+				    segmented control, and the folder action — all on one line,
+				    scoped to the list below. (Phone: chips under the search.) */}
+				<div data-testid="session-kind-filter-band" className={cn("flex items-center gap-2", phone ? "mx-4 mb-2" : "mx-3 mb-1.5 pl-1")}>
+					{!phone && <span className="lh-caption flex-1">{papersView ? "Papers" : "Sessions"}</span>}
+					<div className={cn("flex items-center", phone ? "flex-1 gap-1.5 overflow-x-auto" : "gap-px rounded-md border border-[var(--lh-hairline)] bg-foreground/[0.03] p-px")} data-testid="session-kind-filter">
+						{(["all", "teach", "practice"] as const).map((f) => {
+							const on = !papersView && kindFilter === f;
+							return (
+								<button
+									key={f}
+									type="button"
+									data-testid={`kind-filter-${f}`}
+									aria-pressed={on}
+									onClick={() => setFilter(f)}
+									className={cn(
+										"flex items-center gap-1 transition-colors",
+										phone
+											? cn("h-8 shrink-0 rounded-full border px-3.5 text-[14px] font-medium", on ? "border-[var(--lh-accent-line)] bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)]" : "border-[var(--lh-hairline)] bg-card text-muted-foreground")
+											: cn("h-5 rounded-[5px] px-1.5 text-[11px] font-medium", on ? "bg-card text-foreground shadow-[var(--lh-shadow-sm)]" : "text-muted-foreground hover:text-foreground"),
+									)}
+								>
+									{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
+								</button>
+							);
+						})}
+						{phone && papersAvailable && (<>
+							<span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+							<button
+								type="button"
+								data-testid="kind-filter-papers"
+								aria-pressed={papersView}
+								onClick={() => setPapersView(true)}
+								className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors", papersView ? "border-[var(--lh-accent-line)] bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)]" : "border-[var(--lh-hairline)] bg-card text-muted-foreground")}
+							>
+								<FileTextIcon className="size-3.5" />Papers
+							</button>
+						</>)}
+					</div>
 					{organization && !phone && (
 						<Hint label="Add folder" side="bottom">
 							<button
@@ -1131,57 +1258,12 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 								aria-label="Add folder"
 								data-testid="sidebar-add-folder"
 								onClick={() => setCreatingFolder({ parentId: null })}
-								className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
 							>
 								<FolderPlusIcon className="size-3.5" />
 							</button>
 						</Hint>
 					)}
-				</div>
-
-				{/* The three-way filter, HEADING THE LIST (owner round 8b,
-				    2026-10-05 — moved below the search): it scopes what the
-				    list shows, so it sits directly above it as a caption row;
-				    search stays the top muscle-memory target. Order: Teaching /
-				    Practice / All — the real modes first, "All" as the escape
-				    hatch on the right, mirroring the create-buttons above.
-				    Persisted client-side. */}
-				<div data-testid="session-kind-filter-band" className={phone ? "pb-3" : "pb-2"}>
-				<div className={cn("flex items-center gap-0.5 border-border/60 bg-background p-0.5", phone ? "mx-4 rounded-xl border-0 bg-accent/50" : "mx-3 rounded-md border")} data-testid="session-kind-filter">
-					{(["teach", "practice", "all"] as const).map((f) => (
-						<button
-							key={f}
-							type="button"
-							data-testid={`kind-filter-${f}`}
-							onClick={() => setFilter(f)}
-							className={cn(
-								"flex-1 transition-colors",
-								phone ? "rounded-[10px] py-1.5 font-sans text-[14px] font-medium" : "rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider",
-								phone && !papersView && kindFilter === f && "shadow-sm",
-								!papersView && kindFilter === f
-									? "bg-accent text-foreground"
-									: "text-muted-foreground hover:text-foreground",
-							)}
-						>
-							{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
-						</button>
-					))}
-					{papersAvailable && (
-						<button
-							type="button"
-							data-testid="kind-filter-papers"
-							onClick={() => setPapersView(true)}
-							className={cn(
-								"flex-1 transition-colors",
-								phone ? "rounded-[10px] py-1.5 font-sans text-[14px] font-medium" : "rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider",
-								phone && papersView && "shadow-sm",
-								papersView ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
-							)}
-						>
-							Papers
-						</button>
-					)}
-				</div>
 				</div>
 
 				{folderFailure && (
@@ -1203,7 +1285,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						// isolate: the folder rules sit at z-10 above the rows; keep that
 						// inside this list so they don't paint over a floating side question
 						// dragged over the sidebar.
-						<div data-testid="session-rows" className="isolate">
+						<div data-testid="session-rows" className={cn("isolate", phone ? "" : "px-2")}>
 							{creatingFolder?.parentId === null && (
 								<NewFolderRow depth={0} compact={compactSessionList} onDone={() => setCreatingFolder(null)}
 									onCreate={(name) => changeFolders({ action: "create-folder", name, parentId: null })} />
@@ -1214,8 +1296,10 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 					{rows === null ? (
 						<div className="px-4 py-4 text-xs text-muted-foreground">Loading…</div>
 					) : rows.length === 0 && (
-						<div className="px-4 py-4 text-xs text-muted-foreground">
-							{query.trim() ? "No sessions match." : "No sessions yet."}
+						<div data-testid="session-list-empty" className={cn("mx-3 mt-1 flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--lh-hairline)] px-4 py-6 text-center", phone && "mx-4")}>
+							<span className="flex size-8 items-center justify-center rounded-lg bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)]"><SearchIcon className="size-4" /></span>
+							<span className="text-[13px] font-medium">{query.trim() ? "No sessions match" : "No sessions yet"}</span>
+							<span className="text-[12px] text-muted-foreground">{query.trim() ? "Try fewer letters — search is fuzzy." : "Start one with New session."}</span>
 						</div>
 					)}
 					{/* Empty space below the list: drop here to move out of all folders. */}
@@ -1237,16 +1321,17 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 					{/* Settings entry (settings-app wave): same row language as
 					    New session — quiet, bottom-pinned, opens the centered
 					    dialog (also mod+, in the keyboard registry). */}
-					{!phone && <div className="px-3 pb-3 pt-1">
+					{!phone && <div className="px-3 pb-3 pt-1.5">
 						<Hint label="Settings" action="open-settings" side="right">
 							<button
 								type="button"
 								onClick={() => openSettings()}
 								data-testid="settings-entry"
-								className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="group/nav flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.045] hover:text-foreground"
 							>
-								<SettingsIcon className="size-3" />
-								Settings
+								<SettingsIcon className="size-4" />
+								<span className="flex-1 text-left">Settings</span>
+								<KbdHint action="open-settings" className="opacity-0 transition-opacity group-hover/nav:opacity-100" />
 							</button>
 						</Hint>
 					</div>}
@@ -1459,7 +1544,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 		<HostContentRootContext.Provider value={contentRoot}>
 			<InteractionLayersProvider><SettingsDialogProvider>
 				{!phone && <SessionsSidebar />}
-				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>
+				<FilePathDropZone className="lh-main-panel relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>
 					{phoneHome && tab !== "graph" ? (
 						// Sideways, the list screens center at a reading width.
 						<div className="flex h-full min-w-0 flex-1 justify-center">

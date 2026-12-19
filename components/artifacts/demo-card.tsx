@@ -112,7 +112,7 @@ export function DemoOutputCard({
 	const failed = result.html.length === 0;
 	if (failed) {
 		return (
-			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card-failed">
+			<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="demo-card-failed">
 				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 					Interactive demo
 					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
@@ -164,7 +164,7 @@ function DemoFrame({
 	const [expanded, setExpanded] = useState(false);
 
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card">
+		<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="demo-card">
 			{/* Caption header (owner, 2026-10-07): kind label + title in the
 			   label's size/tracking (title normal-case, foreground) — the
 			   figure card's grammar plus a name. Switch + download far right. */}

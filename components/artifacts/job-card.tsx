@@ -72,7 +72,7 @@ export function PdfBriefCard({ output }: { output: unknown }) {
 	const consultedList = result.pagesConsulted ?? [];
 	const openPaper = opener && isUploadedPdf(result.path) ? opener : null;
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="pdf-brief-card">
+		<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="pdf-brief-card">
 			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				PDF brief
 				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>}
@@ -123,7 +123,7 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 	}
 	const failed = result.brief.startsWith("Research failed");
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="research-brief-card">
+		<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="research-brief-card">
 			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 				Research brief
 				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>}

@@ -2065,7 +2065,7 @@ export function Chat({
 								data-plugin-chrome-title
 								aria-label="Session title"
 								title="Rename this session"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content] max-md:max-w-full max-md:text-[21px] phone-land:text-[17px]"
+								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-[21px] caret-current outline-none [field-sizing:content] max-md:max-w-full max-md:text-[21px] phone-land:text-[17px]"
 							/>
 							{/* flex-1 spacer during rename too, so the chips stay at
 							    the right edge; clicks here commit via the header
@@ -2089,7 +2089,7 @@ export function Chat({
 							}}
 							data-plugin-chrome-title
 							data-testid="session-title"
-							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent max-md:-mx-1 max-md:cursor-pointer max-md:px-1 max-md:text-[21px] max-md:leading-tight phone-land:text-[17px]"
+							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-[21px] transition-colors hover:bg-foreground/[0.05] max-md:-mx-1 max-md:cursor-pointer max-md:px-1 max-md:text-[21px] max-md:leading-tight phone-land:text-[17px]"
 						>
 							{titleText}
 							</button>
@@ -2113,7 +2113,7 @@ export function Chat({
 									setPlanOpen((open) => !open);
 								}}
 								className={cn(
-									"lh-no-drag flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium uppercase tracking-wide transition-colors",
+									"lh-no-drag flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
 									planOpen
 										? "border-border bg-accent text-foreground"
 										: "border-border/80 text-muted-foreground hover:border-border hover:text-foreground",
@@ -2136,7 +2136,7 @@ export function Chat({
 					    instead of the phase chip. */}
 					{course && !course.lessonId ? (
 						<span data-testid="phase-chip" data-phase="course-plan" aria-hidden="true"
-							className="pointer-events-none flex shrink-0 select-none items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+							className="lh-pill lh-pill-muted pointer-events-none h-6 shrink-0 select-none px-2.5 text-[12px]">
 							<LibraryIcon className="size-3 max-md:size-4" />
 							<span className="max-md:sr-only">Course plan</span>
 						</span>
@@ -2145,7 +2145,7 @@ export function Chat({
 							data-testid="phase-chip"
 							data-phase="practice"
 							aria-hidden="true"
-							className="pointer-events-none flex shrink-0 select-none items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+							className="lh-pill lh-pill-accent pointer-events-none h-6 shrink-0 select-none px-2.5 text-[12px]"
 						>
 							<DumbbellIcon className="size-3 max-md:size-4" />
 							<span className="max-md:sr-only">Practice</span>
@@ -2291,12 +2291,12 @@ export function Chat({
 										    inset (the band is the authorship mark against the agent's
 										    transparent prose). The "You" label stays — one register
 										    with the thinking labels. */
-										className="my-2 w-full border-l-[calc(3ch-14px)] border-muted-foreground/30 bg-card py-1 pl-[14px] pr-4 font-ui text-xs"
+										className="my-2 w-full rounded-xl border border-[var(--lh-hairline)] bg-card px-4 py-2.5 font-ui text-xs shadow-[var(--lh-shadow-sm)]"
 									>
 												{/* The rail GROUPS (owner round 4, 2026-10-05): the YOU heading
 												    sits INSIDE the rail, same mono-xs register and same 1ch
 												    rail as the thinking rows — one quote geometry. */}
-												<div className="font-medium uppercase tracking-wide text-muted-foreground">You</div>
+												<div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--lh-accent-ink)]"><span className="size-1.5 rounded-full bg-[var(--lh-accent)] shadow-[0_0_6px_var(--lh-accent)]" aria-hidden="true" />You</div>
 												<div className="lh-prose whitespace-pre-wrap text-foreground">
 													<PathText text={m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")} />
 												</div>

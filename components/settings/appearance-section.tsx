@@ -23,7 +23,7 @@
  * it). In a plain dev browser the API is absent → a small curated list
  * + a footer that says exactly that — never a fabricated system list.
  * The custom-family input inside the menu is the manual escape path.
- * Empty/unset keeps meaning Source Sans 3.
+ * Empty/unset means the active look's reading font.
  *
  * Overrides live in two homes by design: `background` and
  * `mdRendering.boldColor/italicColor` keep their pre-theme keys (existing
@@ -106,9 +106,9 @@ function TranscriptWidthSlider({ value, onCommit }: { value: number | null; onCo
 	);
 }
 
-/** The factory reading family — the DEFAULT row's identity (unset =
- *  this). Exported for tests. */
-export const DEFAULT_READING_FONT = "Source Sans 3";
+/** The DEFAULT row's label (unset = the active look's reading font).
+ *  Exported for tests. */
+export const DEFAULT_READING_FONT = "Theme font";
 
 /** The dev-browser fallback list (queryLocalFonts is absent there):
  *  the app's own knowns plus a handful of ubiquitous macOS families,
@@ -466,13 +466,6 @@ export function AppearanceSection({
 					checked={resolved.codeLigatures}
 					label="Code ligatures"
 					onChange={(on) => onSectionChange({ ...appearance, codeLigatures: on })}
-				/>
-			</SettingsRow>
-			<SettingsRow label="Session names in serif" testid="row-session-serif">
-				<Toggle
-					checked={appearance?.sessionNameSerif ?? true}
-					label="session names serif"
-					onChange={(on) => onSectionChange({ ...appearance, sessionNameSerif: on })}
 				/>
 			</SettingsRow>
 			<SettingsRow label="Compact session list" testid="row-compact-session-list">

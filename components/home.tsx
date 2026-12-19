@@ -246,7 +246,7 @@ export function Home({
 									type="button"
 									data-testid="setup-cta"
 									onClick={() => setSetupOpen(true)}
-									className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 hover:bg-accent cursor-pointer"
+									className="lh-btn-quiet cursor-pointer rounded-full px-3 py-1.5 font-ui text-[12px] font-medium text-foreground"
 								>
 									Set up your models
 								</button>
@@ -282,7 +282,7 @@ export function Home({
 						dictationSlot={<DictationBar dictation={dictation} disabled={busy} />}
 						turns={[] as TurnUsage[]}
 						leadingSlot={
-							<div className="flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="home-mode-switch">
+							<div className="flex items-center gap-px rounded-full border border-[var(--lh-hairline)] bg-card/80 p-0.5 shadow-[var(--lh-shadow-sm)] backdrop-blur" data-testid="home-mode-switch">
 								{(["teach", "practice"] as const).map((m) => (
 									<button
 										key={m}
@@ -290,9 +290,9 @@ export function Home({
 										data-testid={`home-mode-${m}`}
 										onClick={() => setMode(m)}
 										className={
-											"flex items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] uppercase tracking-wider transition-colors " +
+											"flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors " +
 											(mode === m
-												? "bg-accent text-foreground"
+												? "bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)] shadow-[inset_0_0_0_1px_var(--lh-accent-line)]"
 												: "text-muted-foreground hover:text-foreground")
 										}
 									>

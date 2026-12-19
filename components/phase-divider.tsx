@@ -44,7 +44,7 @@ export function PhaseChip({ phase }: { phase: Phase3 }) {
 			data-testid="phase-chip"
 			data-phase={phase}
 			aria-hidden="true"
-			className="pointer-events-none flex shrink-0 select-none items-center text-xs font-medium uppercase tracking-wide text-muted-foreground max-md:hidden"
+			className="lh-pill lh-pill-accent pointer-events-none h-6 shrink-0 select-none px-2.5 text-[12px] max-md:hidden"
 		>
 			{CHIP_LABEL[phase]}
 		</span>
@@ -67,11 +67,11 @@ export function PhaseDivider({ phase, nodeCount }: { phase: Phase3; nodeCount?: 
 			: CHIP_LABEL[phase];
 	return (
 		<div className="my-4 flex w-full items-center gap-3" data-testid={`phase-divider-${phase}`}>
-			<span className="h-0 flex-1 border-t-2 border-dotted border-border/50" aria-hidden />
-			<span className="rounded-full border border-border/80 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<span className="h-px flex-1 bg-gradient-to-r from-transparent to-[var(--lh-hairline)]" aria-hidden />
+			<span className="lh-pill lh-pill-muted h-6 px-3 text-[12px]">
 				{label}
 			</span>
-			<span className="h-0 flex-1 border-t-2 border-dotted border-border/50" aria-hidden />
+			<span className="h-px flex-1 bg-gradient-to-r from-transparent to-[var(--lh-hairline)]" aria-hidden />
 		</div>
 	);
 }

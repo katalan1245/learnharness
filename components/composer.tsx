@@ -253,7 +253,7 @@ export function Composer({
 						type="submit"
 						data-testid="next-problem-button"
 						aria-label="Next problem"
-						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui text-xs font-medium uppercase tracking-wide text-background transition-colors hover:bg-success/85 max-md:rounded-full max-md:px-3.5"
+						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[11px] bg-success px-4 font-ui text-[13px] font-semibold text-background shadow-[0_6px_20px_-6px_var(--lh-success)] transition-colors hover:bg-success/85 max-md:rounded-full max-md:px-3.5"
 					>
 						Next<span className="max-md:hidden"> problem</span>
 						<ArrowRightIcon className="size-4" />
@@ -264,10 +264,10 @@ export function Composer({
 						aria-label={busy && !canSend ? "Stop" : sendLabel}
 						disabled={starting || (!busy && !canSend)}
 						className={cn(
-							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors max-md:rounded-full",
+							"flex size-10 shrink-0 items-center justify-center rounded-[11px] transition-all max-md:rounded-full",
 							busy && !canSend
-								? "bg-secondary text-foreground hover:bg-accent"
-								: "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40",
+								? "lh-btn-quiet text-foreground"
+								: canSend ? "lh-btn-accent" : "bg-foreground/[0.06] text-muted-foreground/70 disabled:opacity-100",
 						)}
 					>
 						{busy && !canSend ? <SquareIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}

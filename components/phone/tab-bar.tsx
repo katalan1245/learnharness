@@ -35,7 +35,7 @@ export function PhoneTabBar() {
 			<nav
 				aria-label="Main"
 				data-testid="phone-tab-bar"
-				className="lh-phone-tab-bar fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/85 backdrop-blur-xl backdrop-saturate-150 phone-land:inset-x-auto phone-land:top-0 phone-land:left-0 phone-land:w-[calc(64px+env(safe-area-inset-left,0px))] phone-land:border-t-0 phone-land:border-r"
+				className="lh-phone-tab-bar fixed inset-x-0 bottom-0 z-40 border-t border-[var(--lh-hairline)] bg-background/80 backdrop-blur-xl backdrop-saturate-150 shadow-[0_-8px_30px_-12px_rgb(0_0_0/0.5)] phone-land:inset-x-auto phone-land:top-0 phone-land:left-0 phone-land:w-[calc(64px+env(safe-area-inset-left,0px))] phone-land:border-t-0 phone-land:border-r"
 			>
 				<div className="mx-auto flex h-[50px] max-w-lg items-stretch justify-around px-2 phone-land:h-full phone-land:max-w-none phone-land:flex-col phone-land:justify-center phone-land:gap-1 phone-land:px-0 phone-land:py-2">
 					<TabButton label="Sessions" active={active === "sessions"} onClick={() => go("sessions")} testid="phone-tab-sessions">
@@ -51,7 +51,7 @@ export function PhoneTabBar() {
 						onClick={() => setNewOpen(true)}
 						className="flex flex-1 items-center justify-center phone-land:max-h-16 phone-land:flex-none phone-land:py-1"
 					>
-						<span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95">
+						<span className="lh-btn-accent flex size-10 items-center justify-center rounded-[14px] transition-transform active:scale-95">
 							<PlusIcon className="size-5" strokeWidth={2.4} />
 						</span>
 					</button>
@@ -96,9 +96,10 @@ function TabButton({ label, active, onClick, children, testid, badge = 0 }: {
 			aria-current={active ? "page" : undefined}
 			className={cn(
 				"relative flex flex-1 flex-col items-center justify-center gap-0.5 pt-1 transition-colors [&_svg]:size-[22px] phone-land:max-h-16 phone-land:pt-0",
-				active ? "text-foreground" : "text-muted-foreground/80",
+				active ? "text-[var(--lh-accent-ink)]" : "text-muted-foreground/80",
 			)}
 		>
+			{active && <span aria-hidden="true" className="absolute top-0 h-[2px] w-6 rounded-full bg-[var(--lh-accent)] shadow-[0_0_10px_var(--lh-accent)] phone-land:top-auto phone-land:left-0 phone-land:h-6 phone-land:w-[2px]" />}
 			<span className="relative">
 				{children}
 				{badge > 0 && (

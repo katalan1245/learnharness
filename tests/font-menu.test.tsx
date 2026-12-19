@@ -12,6 +12,7 @@ import fs from "node:fs";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { describe, it } from "node:test";
 import { FontMenuList, customFamilyFor, fontMenuResults } from "../components/settings/model-menu";
+import { DEFAULT_THEME } from "../src/core";
 import {
 	CURATED_FALLBACK_FONTS,
 	DEFAULT_READING_FONT,
@@ -26,11 +27,11 @@ describe("fontMenuResults — the DEFAULT row is a candidate, never a ghost pick
 		assert.deepEqual(fontMenuResults("", families), [null, "Arial", "CMU Serif", "Georgia", "Helvetica Neue", "Menlo"]);
 	});
 
-	it("the default row matches its own identity (source/sans/default), not everything", () => {
+	it("the default row matches its own identity (theme font/default), not everything", () => {
 		assert.deepEqual(fontMenuResults("georgia", families), ["Georgia"]);
 		assert.deepEqual(fontMenuResults("menlo", families), ["Menlo"]);
 		// the default row is reachable by search…
-		assert.deepEqual(fontMenuResults("source", families)[0], null);
+		assert.deepEqual(fontMenuResults("theme", families)[0], null);
 		assert.ok(fontMenuResults("default", families).includes(null));
 		// …and drops out of unrelated queries
 		assert.ok(!fontMenuResults("georgia", families).includes(null));
@@ -139,23 +140,19 @@ describe("the emphasis-ink factory ruling (globals.css)", () => {
 		assert.ok(!css.includes("--lh-ink-italic: #6fa9d6"), "italic factory is not the old blue");
 	});
 
-	it("the Default theme's inks are the regular text color", () => {
+	it("the stylesheet's factory inks are Sleek Dark's bold and italic colors", () => {
 		const css = fs.readFileSync("app/globals.css", "utf-8");
-		const text = css.match(/--foreground: (#[0-9a-f]{6});/)?.[1];
-		assert.ok(text, "the factory text color");
-		assert.ok(css.includes(`--lh-ink-strong: ${text};`), "bold ink = text");
-		assert.ok(css.includes(`--lh-ink-italic: ${text};`), "italic ink = text");
+		assert.ok(css.includes(`--lh-ink-strong: ${DEFAULT_THEME.colors.bold};`), "bold ink");
+		assert.ok(css.includes(`--lh-ink-italic: ${DEFAULT_THEME.colors.italic};`), "italic ink");
 	});
 
-	it("the bold and italic override rows' empty-state hints name the text color", () => {
+	it("the bold and italic override rows' empty-state hints name the theme's inks", () => {
 		const html = renderToStaticMarkup(
 			<AppearanceSection appearance={undefined} onSectionChange={() => true} />,
 		);
-		const text = html.match(/data-testid="row-color-text"[\s\S]*?Empty = (#[0-9a-f]{6})/)?.[1];
-		assert.ok(text, "the text row's hint");
-		for (const key of ["bold", "italic"]) {
+		for (const key of ["bold", "italic"] as const) {
 			const hint = html.match(new RegExp(`data-testid="row-color-${key}"[\\s\\S]*?Empty = (#[0-9a-f]{6})`))?.[1];
-			assert.equal(hint, text, `${key} row`);
+			assert.equal(hint, DEFAULT_THEME.colors[key], `${key} row`);
 		}
 		assert.ok(!html.includes("#ee928c"));
 		assert.ok(!html.includes("#6fa9d6"));
@@ -172,8 +169,8 @@ describe("customFamilyFor — the single-field custom escape (2026-09-26)", () =
 
 	it("a matching family is the better pick — no action row", () => {
 		assert.equal(customFamilyFor("georgia", families), null);
-		// the default row matches too — "source"/"sans"/"default" queries pick it
-		assert.equal(customFamilyFor("source", families), null);
+		// the default row matches too — "theme"/"default" queries pick it
+		assert.equal(customFamilyFor("theme", families), null);
 	});
 
 	it("an empty query is never a custom pick", () => {

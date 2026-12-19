@@ -104,7 +104,7 @@ function DispatchActivityCard({ job, label }: { job: DispatchJobStatus; label: s
 	const elapsed = now !== undefined && Number.isFinite(createdMs) ? Math.max(0, Math.round((now - createdMs) / 1000)) : null;
 	return (
 		<div
-			className="rounded-xl border bg-card p-4 text-card-foreground"
+			className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]"
 			data-testid="dispatch-card"
 		>
 			<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">

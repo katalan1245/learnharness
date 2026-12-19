@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Source_Sans_3 } from "next/font/google";
+import { Geist_Mono, Inter, JetBrains_Mono, Newsreader, Nunito, Nunito_Sans, Plus_Jakarta_Sans, Schibsted_Grotesk } from "next/font/google";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import "katex/dist/katex.min.css";
@@ -12,10 +12,21 @@ import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { cloudMode, readThemeBoot, requestAuthenticated } from "@/src/server";
 
-// Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
-// Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
-const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
-const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
+// The Sleek fonts (the default look and every color preset): Inter with its
+// optical-size axis for titles, chrome and prose, Geist Mono for code, key
+// hints and numbers. JetBrains Mono is the Editorial/Friendly code face and
+// a selectable reading font.
+const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+// The other looks' fonts (core/themes.ts EDITORIAL_FONTS, FRIENDLY_FONTS).
+// Not preloaded: a browser downloads them only when a look uses them.
+const grotesk = Schibsted_Grotesk({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-schibsted", preload: false });
+const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-newsreader", preload: false });
+const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito", preload: false });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", preload: false });
+const nunitoSans = Nunito_Sans({ subsets: ["latin"], variable: "--font-nunito-sans", preload: false });
+const fontVars = [inter, mono, jetbrains, grotesk, newsreader, nunito, jakarta, nunitoSans].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
 	title: "Learning Harness",
@@ -43,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// providers would open API streams that can only answer 401.
 	if (cloudMode() && !requestAuthenticated(new Request("http://lh.invalid/", { headers: { cookie: (await cookies()).toString() } }))) {
 		return (
-			<html lang="en" className={`${theme.mode} ${ui.variable} ${prose.variable}`} style={vars as React.CSSProperties} suppressHydrationWarning>
+			<html lang="en" className={`${theme.mode} ${fontVars}`} style={vars as React.CSSProperties} suppressHydrationWarning>
 				<body className="min-h-dvh antialiased">{children}</body>
 			</html>
 		);
@@ -51,7 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	return (
 		<html
 			lang="en"
-			className={`${theme.mode} ${ui.variable} ${prose.variable}`}
+			className={`${theme.mode} ${fontVars}`}
 			// Cloud mode (LH_CLOUD=1): attachments upload to the server (components/cloud-uploads.ts).
 			data-lh-cloud={cloudMode() ? "1" : undefined}
 			style={vars as React.CSSProperties}
