@@ -1152,3 +1152,21 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 		}, annotation));
 	});
 }
+
+/** The chat's concluded practice problems in order, numbered from 1
+ *  (course checkpoints, round 2): every CLEAN conclude call, with its
+ *  outcome and the statement of the pose it concluded. */
+export function concludedProblemsOf(messages: readonly LhMessage[]): Array<{ number: number; outcome: string; statement?: string }> {
+	const clean = cleanToolCallIds(messages);
+	const out: Array<{ number: number; outcome: string; statement?: string }> = [];
+	for (const m of messages) {
+		if ((m as { role?: string }).role !== "assistant") continue;
+		for (const block of (m as AssistantMessage).content) {
+			if (block.type !== "toolCall" || block.name !== PRACTICE_CONCLUDE_TOOL || !clean.has(block.id)) continue;
+			const outcome = (block.arguments as { outcome?: unknown } | undefined)?.outcome;
+			const statement = problemInputForConclude(messages, block.id)?.statement;
+			out.push({ number: out.length + 1, outcome: typeof outcome === "string" ? outcome : "unknown", ...(typeof statement === "string" ? { statement } : {}) });
+		}
+	}
+	return out;
+}

@@ -90,6 +90,11 @@ export function runningTurn(chatId: string): PiTurnHandle | undefined {
 	return runs().get(chatId);
 }
 
+/** Chats with a running turn (Clear all data stops every one). */
+export function runningTurnChatIds(): string[] {
+	return [...runs().keys()];
+}
+
 /** The remote kill: any client (original sender, reattached viewer, future
  *  surfaces) may stop a running turn. not_running mirrors abortJob's
  *  honest 409 — there was nothing to abort, the caller refetches. */

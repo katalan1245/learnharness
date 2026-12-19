@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { invalidInputResult, serverExecute, toToolResult } from "../tool-execute.ts";
-import type { CoursePlanInput } from "../../core/contracts/course.ts";
+import type { CheckpointResultInput, CoursePlanInput, PlanOp } from "../../core/contracts/course.ts";
 
 /**
  * COURSE TOOLS (docs/courses-plan.md):
@@ -15,6 +15,9 @@ import type { CoursePlanInput } from "../../core/contracts/course.ts";
  */
 export const COURSE_PLAN_TOOL = "course_plan";
 export const LESSON_DONE_TOOL = "lesson_done";
+export const CHECKPOINT_RESULT_TOOL = "checkpoint_result";
+export const PROPOSE_PLAN_CHANGE_TOOL = "propose_plan_change";
+export const CAPSTONE_CHOICE_TOOL = "capstone_choice";
 
 const resource = Type.Object({
 	type: Type.Union([Type.Literal("paper"), Type.Literal("video"), Type.Literal("link")]),
@@ -90,5 +93,113 @@ export function createLessonDoneTool(): AgentTool<typeof lessonDoneParameters> {
 		executionMode: "sequential",
 		execute: serverExecute(LESSON_DONE_TOOL, lessonDoneParameters, () =>
 			"The card is shown. The learner decides whether to mark the lesson done; if they keep going, keep teaching."),
+	};
+}
+
+// ─── Round 2 ─────────────────────────────────────────────────────────────────
+
+const checkpointResultParameters = Type.Object({
+	units: Type.Array(Type.Object({
+		unitId: Type.String({ minLength: 1, description: "A unit id from the checkpoint context (a lesson id, or a module id in a capstone exam)." }),
+		shown: Type.Boolean({ description: "True only if one of its problems was solved (light hints are fine)." }),
+		reason: Type.String({ minLength: 1, description: "One line: what the learner showed, or exactly what fell short." }),
+		problems: Type.Array(Type.Integer({ minimum: 1 }), { minItems: 1, description: "Numbers of this chat's concluded problems that covered the unit, counting from 1 in the order they were concluded." }),
+	}), { minItems: 1, description: "Exactly one entry per unit." }),
+	fixLessons: Type.Optional(Type.Array(Type.Object({
+		unitId: Type.String({ minLength: 1, description: "The missed unit this lesson fixes." }),
+		title: Type.String({ minLength: 1 }),
+		goal: Type.String({ minLength: 1, description: "Exactly what the learner will be able to do that they couldn't in this checkpoint." }),
+		estMinutes: Type.Integer({ minimum: 5, maximum: 120 }),
+	}), { maxItems: 2, description: "Only on a miss: 1 or 2 short lessons on exactly what was missed." })),
+});
+
+const checkpointResultDescription = "Record this checkpoint's result once every unit has had at least one concluded problem. The server checks it against the concluded problems; pass = every unit shown. On a miss, include 1 or 2 fix lessons; the learner then sees a card to add them and retest, or move on. If refused, fix the listed problems (or pose more problems) and call again.";
+
+/** The composition root's recorder for this checkpoint chat. */
+export interface CheckpointRecorder {
+	record: (input: CheckpointResultInput) => { ok: true; summary: string } | { ok: false; problems: string[] };
+}
+
+export function createCheckpointResultTool(recorder: CheckpointRecorder): AgentTool<typeof checkpointResultParameters> {
+	return {
+		name: CHECKPOINT_RESULT_TOOL,
+		label: CHECKPOINT_RESULT_TOOL,
+		description: checkpointResultDescription,
+		parameters: checkpointResultParameters,
+		executionMode: "sequential",
+		execute: async (_toolCallId, input) => {
+			const result = recorder.record(input as CheckpointResultInput);
+			if (!result.ok) return invalidInputResult(CHECKPOINT_RESULT_TOOL, result.problems);
+			return toToolResult(result.summary);
+		},
+	};
+}
+
+const opLesson = Type.Object({
+	id: Type.String({ minLength: 1, description: "New unique slug, lowercase with dashes." }),
+	title: Type.String({ minLength: 1 }),
+	goal: Type.String({ minLength: 1 }),
+	kind: Type.Union([Type.Literal("teach"), Type.Literal("reading"), Type.Literal("project")]),
+	estMinutes: Type.Integer({ minimum: 5, maximum: 600 }),
+	prereqs: Type.Optional(Type.Array(Type.String())),
+	exercises: Type.Optional(Type.String()),
+	resources: Type.Optional(Type.Array(resource, { maxItems: 8 })),
+});
+
+const planOp = Type.Union([
+	Type.Object({ op: Type.Literal("add"), moduleId: Type.String(), after: Type.Optional(Type.String({ description: "Lesson id it goes after; leave out for the module's start." })), lesson: opLesson, requiredBy: Type.Optional(Type.Array(Type.String(), { description: "Lesson ids that should now require the new lesson." })) }),
+	Type.Object({ op: Type.Literal("skip"), lessonId: Type.String() }),
+	Type.Object({ op: Type.Literal("move"), lessonId: Type.String(), moduleId: Type.String(), after: Type.Optional(Type.String()) }),
+	Type.Object({ op: Type.Literal("split"), lessonId: Type.String(), into: Type.Tuple([opLesson, opLesson]) }),
+]);
+
+const proposeParameters = Type.Object({
+	reason: Type.String({ minLength: 1, description: "One or two sentences the learner reads: why this change helps them." }),
+	ops: Type.Array(planOp, { minItems: 1, maxItems: 6 }),
+});
+
+const proposeDescription = "Propose a change to the course plan: add, skip, move or split lessons. Nothing changes until the learner applies it on the card or the course page. Use it only for a real reason (they already showed a later lesson's content, a gap needs its own lesson, a lesson is too big). The server checks it fits the plan; if refused, fix the listed problems.";
+
+export interface PlanChangeProposer {
+	propose: (reason: string, ops: PlanOp[]) => { ok: true; summary: string } | { ok: false; problems: string[] };
+}
+
+export function createProposePlanChangeTool(proposer: PlanChangeProposer): AgentTool<typeof proposeParameters> {
+	return {
+		name: PROPOSE_PLAN_CHANGE_TOOL,
+		label: PROPOSE_PLAN_CHANGE_TOOL,
+		description: proposeDescription,
+		parameters: proposeParameters,
+		executionMode: "sequential",
+		execute: async (_toolCallId, input) => {
+			const result = proposer.propose(input.reason, input.ops as PlanOp[]);
+			if (!result.ok) return invalidInputResult(PROPOSE_PLAN_CHANGE_TOOL, result.problems);
+			return toToolResult(result.summary);
+		},
+	};
+}
+
+const capstoneParameters = Type.Object({
+	mode: Type.Union([Type.Literal("project"), Type.Literal("exam")], { description: "The learner's choice." }),
+});
+
+const capstoneDescription = "Record the learner's capstone choice, after asking them (project or exam). project: you then set and review the build task here. exam: a separate exam session is created and the learner gets a card to start it; don't pose exam problems here.";
+
+export interface CapstoneChooser {
+	choose: (mode: "project" | "exam") => { ok: true; summary: string } | { ok: false; problems: string[] };
+}
+
+export function createCapstoneChoiceTool(chooser: CapstoneChooser): AgentTool<typeof capstoneParameters> {
+	return {
+		name: CAPSTONE_CHOICE_TOOL,
+		label: CAPSTONE_CHOICE_TOOL,
+		description: capstoneDescription,
+		parameters: capstoneParameters,
+		executionMode: "sequential",
+		execute: async (_toolCallId, input) => {
+			const result = chooser.choose(input.mode);
+			if (!result.ok) return invalidInputResult(CAPSTONE_CHOICE_TOOL, result.problems);
+			return toToolResult(result.summary);
+		},
 	};
 }

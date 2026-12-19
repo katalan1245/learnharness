@@ -331,6 +331,7 @@ export function Chat({
 	// settled terminal's callback — a stable ref assigned below, once
 	// syncFromServer exists (refs, not closures: no stale capture).
 	const reattachSettledRef = useRef<() => void>(() => {});
+	const courseLinkValue = useMemo(() => (course ? { ...course, chatId } : null), [course, chatId]);
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
 
 	// THE SESSION HOOK (Wave D, owner-approved 2026-09-26): the app-owned
@@ -1991,7 +1992,7 @@ export function Chat({
 		<SavedDispatchReturnsContext.Provider value={dispatchReturns}>
 		<CitationActionsContext.Provider value={citationActions}>
 		<LessonDockProvider value={lessonDock}>
-		<CourseLinkContext.Provider value={course ?? null}>
+		<CourseLinkContext.Provider value={courseLinkValue}>
 		<PaperOpenContext.Provider value={lessonPaper.openPaper}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to

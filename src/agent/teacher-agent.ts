@@ -33,7 +33,7 @@ import { sendToUserApplies, sendToUserTool } from "./tools/send-to-user.ts";
 import { createQuerySessionsTool } from "./tools/query-sessions.ts";
 import { createGrepSessionsTool, GREP_SESSIONS_TOOL } from "./tools/grep-sessions.ts";
 import { PAPER_NOTES_TOOL } from "./tools/paper-notes.ts";
-import { COURSE_PLAN_TOOL, LESSON_DONE_TOOL } from "./tools/course.ts";
+import { CAPSTONE_CHOICE_TOOL, CHECKPOINT_RESULT_TOOL, COURSE_PLAN_TOOL, PROPOSE_PLAN_CHANGE_TOOL, LESSON_DONE_TOOL } from "./tools/course.ts";
 import type { SessionMemory } from "../core/session-evidence.ts";
 import { makeNarrationGuard, narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from "./narration-guard.ts";
 import { createReadTool, readTool } from "./tools/read.ts";
@@ -76,7 +76,7 @@ export type AgentKind = "prober" | "teacher" | "practice" | "course";
 /** Reserve conversation builtins even when role/mechanics/settings gates hide them.
  * New builtin names must join this catalog; actual turn tools are reserved too. */
 export const CONVERSATION_TOOL_NAMES = Object.freeze([
-	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, PAPER_NOTES_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, "probe_done", "read", "ls", "find", "grep",
+	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, PAPER_NOTES_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, CHECKPOINT_RESULT_TOOL, PROPOSE_PLAN_CHANGE_TOOL, CAPSTONE_CHOICE_TOOL, "probe_done", "read", "ls", "find", "grep",
 	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", sendToUserTool.name,
 ] as const);
 

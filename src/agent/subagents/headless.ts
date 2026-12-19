@@ -84,6 +84,27 @@ export interface HeadlessApi {
 	renderSvg(svg: string, opts?: RenderSvgOptions): Promise<Buffer>;
 	/** Render PDF pages to PNGs natively (pdfjs + Skia) for the pdf-reader. */
 	renderPdfPages(pdfPath: string, pages: number[], opts?: RenderPdfOptions): Promise<RenderedPdfPage[]>;
+	/** Load an animation document (src/core/animation-runtime.ts) and
+	 *  screenshot its stage + caption at the given times (seconds). */
+	renderAnimationFrames?(html: string, times: (number | "end")[]): Promise<AnimationFramesResult>;
+}
+
+export interface AnimationFrame {
+	t: number;
+	png: Buffer;
+}
+
+export interface AnimationFramesResult {
+	/** Runtime or page errors (an animation with errors is never delivered). */
+	errors: string[];
+	total: number;
+	steps: { caption: string; duration: number }[];
+	/** The stage size the scene declared. */
+	size?: { width: number; height: number };
+	frames: AnimationFrame[];
+	/** True when a frame rendered twice from different histories differed —
+	 *  frame() is not a pure function of time. */
+	historyDependent?: boolean;
 }
 
 /** Test seam — undefined in production. */
@@ -676,6 +697,78 @@ async function renderPdfPages(
 
 // ─── the real API ────────────────────────────────────────────────────────────
 
+// ─── Animation frames ────────────────────────────────────────────────────────
+
+const ANIMATION_VIEWPORT = { width: 800, height: 1000 };
+
+async function renderAnimationFrames(html: string, times: (number | "end")[]): Promise<AnimationFramesResult> {
+	return withBrowserPage(page => renderAnimationFramesOnPage(page, html, times));
+}
+
+export async function renderAnimationFramesOnPage(page: import("puppeteer-core").Page, html: string, times: (number | "end")[]): Promise<AnimationFramesResult> {
+	const errors: string[] = [];
+	const onConsole = (msg: import("puppeteer-core").ConsoleMessage) => {
+		if (msg.type() === "error") errors.push(msg.text());
+	};
+	const onError = (err: unknown) => errors.push(err instanceof Error ? err.message : String(err));
+	page.on("console", onConsole);
+	page.on("pageerror", onError);
+	const result: AnimationFramesResult = { errors, total: 0, steps: [], frames: [] };
+	let cleanup: (() => Promise<void>) | undefined;
+	try {
+		await page.setViewport(ANIMATION_VIEWPORT);
+		cleanup = await loadIsolatedPage(page, html);
+		const ready = await page.evaluate(`(async () => {
+			const a = window.__lhAnim;
+			if (!a) return { ok: false, error: "the animation runtime did not load" };
+			const ok = await Promise.race([a.ready, new Promise((r) => setTimeout(() => r(false), 8000))]);
+			return { ok, error: a.error, total: a.total, steps: a.steps, size: a.size };
+		})()`) as { ok: boolean; error?: string | null; total?: number; steps?: { caption: string; duration: number }[]; size?: { width: number; height: number } | null };
+		if (ready.error) errors.push(ready.error);
+		if (!ready.ok) {
+			if (errors.length === 0) errors.push("the animation never became ready (did the scene call LH.animation?)");
+			return result;
+		}
+		result.total = ready.total ?? 0;
+		result.steps = ready.steps ?? [];
+		if (ready.size) result.size = ready.size;
+		const clip = await page.evaluate(`(() => {
+			const a = document.getElementById("lh-stage").getBoundingClientRect();
+			const b = document.getElementById("lh-caption").getBoundingClientRect();
+			return { x: 0, y: a.top, width: Math.ceil(Math.max(a.width, b.width)), height: Math.ceil(b.bottom - a.top) };
+		})()`) as { x: number; y: number; width: number; height: number };
+		const shoot = async (t: number): Promise<Buffer> => {
+			await page.evaluate(`window.__lhAnim.seek(${JSON.stringify(t)})`);
+			await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+			return providerSafePng(Buffer.from(await page.screenshot({ type: "png", clip })));
+		};
+		for (const time of times) {
+			const t = time === "end" ? result.total : Math.min(Math.max(0, time), result.total);
+			result.frames.push({ t, png: await shoot(t) });
+			if (errors.length > 0) break;
+		}
+		// Purity check: render the first middle frame again after visiting the end.
+		const probe = result.frames.find((frame) => frame.t > 0 && frame.t < result.total);
+		if (probe && errors.length === 0) {
+			await shoot(result.total);
+			const again = await shoot(probe.t);
+			result.historyDependent = !again.equals(probe.png);
+		}
+		return result;
+	} catch (err) {
+		if (err instanceof IsolatedPageCleanupError) throw err;
+		errors.push(err instanceof Error ? err.message : String(err));
+		return result;
+	} finally {
+		try {
+			await cleanup?.();
+		} finally {
+			page.off("console", onConsole);
+			page.off("pageerror", onError);
+		}
+	}
+}
+
 export const realHeadless: HeadlessApi = {
 	available() {
 		// The helper binary exists by construction in the packaged app; in dev
@@ -688,4 +781,5 @@ export const realHeadless: HeadlessApi = {
 	runDemo,
 	renderSvg,
 	renderPdfPages,
+	renderAnimationFrames,
 };

@@ -62,6 +62,7 @@ import { AppearanceSection, GraphSection, StartExpandedSwitches } from "./appear
 import { KeyboardSection } from "./keyboard-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
 import { DataSection } from "./data-section.tsx";
+import { DangerZone } from "./danger-zone.tsx";
 import { cloudUploadsEnabled } from "@/components/cloud-uploads";
 import { PluginSettingsPage } from "./plugin-settings-page.tsx";
 import { usePlugins } from "@/components/plugins";
@@ -549,6 +550,7 @@ export function SettingsDialogBody({
 											void write("general", { ...record.general, autoUpdate: on })
 										}
 									/>
+									<DangerZone />
 								</SettingsSection>
 							)}
 							{active === "data" && (

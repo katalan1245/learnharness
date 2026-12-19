@@ -57,6 +57,7 @@ export type ModelRole =
 	| "demoBuilder"
 	| "visualMaker"
 	| "pdfReader"
+	| "animationMaker"
 	| "extractor"
 	| "auditor"
 	| "sideQuestion";

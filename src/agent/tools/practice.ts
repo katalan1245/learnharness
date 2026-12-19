@@ -26,10 +26,12 @@ import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
 import { createShowImageTool } from "./show-image.ts";
 import type { ChatStore } from "../../core/ports.ts";
-import { activeProblemOf } from "../../core/native-messages.ts";
+import { activeProblemOf, concludedProblemsOf } from "../../core/native-messages.ts";
 import type { LhMessage } from "../../core/native-messages.ts";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
+import { CHECKPOINT_RESULT_TOOL, createCheckpointResultTool } from "./course.ts";
+import type { CheckpointResultInput } from "../../core/contracts/course.ts";
 
 
 /** The record-reading context the gates need (the plan-tools idiom). */
@@ -47,6 +49,9 @@ export interface PracticeToolContext {
 	 *  Each absent context (tests) = absent from the registry. */
 	graph?: GraphToolContext;
 	jobs?: JobToolContext;
+	/** Course checkpoints (round 2): records the result against the turn's
+	 *  concluded problems. */
+	checkpoint?: { record: (input: CheckpointResultInput, concluded: ReadonlyArray<{ number: number; outcome: string; statement?: string }>) => { ok: true; summary: string } | { ok: false; problems: string[] } };
 }
 
 /** TURN-SCOPED GATE STATE (the BKT incident, 2026-10-05): the gates used
@@ -61,13 +66,24 @@ export interface PracticeToolContext {
  *  this closure — the intra-turn truth the record cannot hold yet. */
 export interface PracticeGate {
 	problemActive: boolean;
+	/** Concluded problems so far, this turn's included (course checkpoints
+	 *  score against them; the stored record lags until the turn ends). */
+	concluded?: Array<{ number: number; outcome: string; statement?: string }>;
+	/** The live pose's statement, for the conclude that ends it. */
+	activeStatement?: string;
 }
 
 /** Seed the turn's gate from the record (result-aware activeProblemOf —
  *  only a cleanly-posed problem counts). */
 export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 	const record = ctx.chatStore.getChat(ctx.chatId);
-	return { problemActive: record ? activeProblemOf(record.messages) !== null : false };
+	const active = record ? activeProblemOf(record.messages) : null;
+	const statement = (active?.input as { statement?: unknown } | undefined)?.statement;
+	return {
+		problemActive: active !== null,
+		concluded: record ? concludedProblemsOf(record.messages) : [],
+		...(typeof statement === "string" ? { activeStatement: statement } : {}),
+	};
 }
 
 // ─── problem: the pose ───────────────────────────────────────────────────────
@@ -116,7 +132,10 @@ export function problemTool(
 			return { ...(healed as Record<string, unknown>), target: normalized } as never;
 		},
 		execute: async (_toolCallId, input) => {
-			return admitPracticeProblem(gate, input, graphNodes) ?? problemResult();
+			const refused = admitPracticeProblem(gate, input, graphNodes);
+			if (refused) return refused;
+			gate.activeStatement = typeof (input as { statement?: unknown }).statement === "string" ? (input as { statement: string }).statement : undefined;
+			return problemResult();
 		},
 	};
 }
@@ -182,11 +201,13 @@ export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInput
 		parameters: concludeInputObject,
 		prepareArguments: (args: unknown) => healEncodedArguments(args, concludeInputObject) as never,
 		executionMode: "sequential",
-		execute: async (_toolCallId, _input) => {
+		execute: async (_toolCallId, input) => {
 			if (!gate.problemActive) {
 				return invalidInputResult("conclude", ["no active problem to conclude — pose one first"]);
 			}
 			gate.problemActive = false;
+			gate.concluded = [...(gate.concluded ?? []), { number: (gate.concluded?.length ?? 0) + 1, outcome: input.outcome, ...(gate.activeStatement ? { statement: gate.activeStatement } : {}) }];
+			gate.activeStatement = undefined;
 			return concludeResult();
 		},
 	};
@@ -217,6 +238,7 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 		...(jobs?.research ? { research: jobs.research } : {}),
 		...(jobs ? { pdf: jobs.pdf! } : {}),
 		...(ctx.graph ? proberGraphTools(ctx.graph) : {}),
+		...(ctx.checkpoint ? { [CHECKPOINT_RESULT_TOOL]: createCheckpointResultTool({ record: (input) => ctx.checkpoint!.record(input, gate.concluded ?? []) }) } : {}),
 		...(ctx.chatStore?.saveImageSnapshot
 			? { show_image: createShowImageTool({ chatId: ctx.chatId, chatStore: { saveImageSnapshot: ctx.chatStore.saveImageSnapshot.bind(ctx.chatStore) }, canAnnotate: false }) }
 			: {}),

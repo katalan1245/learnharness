@@ -20,7 +20,7 @@ import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
-import { COURSE_PLAN_TOOL, LESSON_DONE_TOOL, createCoursePlanTool, createLessonDoneTool, type CoursePlanWriter } from "./tools/course.ts";
+import { CAPSTONE_CHOICE_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, PROPOSE_PLAN_CHANGE_TOOL, createCapstoneChoiceTool, createCoursePlanTool, createLessonDoneTool, createProposePlanChangeTool, type CapstoneChooser, type CoursePlanWriter, type PlanChangeProposer } from "./tools/course.ts";
 import { createPaperNotesTool, PAPER_NOTES_TOOL, type PaperNotesSource } from "./tools/paper-notes.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
@@ -410,6 +410,10 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** Course lessons (docs/courses-plan.md): set when this chat is a lesson
 	 *  of a course; adds `lesson_done`. */
 	courseLesson?: boolean;
+	/** Round 2: plan change proposals from a course lesson. */
+	planProposer?: PlanChangeProposer;
+	/** Round 2: the capstone lesson's project-or-exam choice. */
+	capstoneChooser?: CapstoneChooser;
 }
 
 /**
@@ -474,6 +478,8 @@ export function createTeacherTools(
 			// highlights and notes on this lesson's PDFs, read on request.
 			...(ctx.paperNotes ? { [PAPER_NOTES_TOOL]: createPaperNotesTool(ctx.paperNotes) } : {}),
 			...(ctx.courseLesson ? { [LESSON_DONE_TOOL]: createLessonDoneTool() } : {}),
+			...(ctx.planProposer ? { [PROPOSE_PLAN_CHANGE_TOOL]: createProposePlanChangeTool(ctx.planProposer) } : {}),
+			...(ctx.capstoneChooser ? { [CAPSTONE_CHOICE_TOOL]: createCapstoneChoiceTool(ctx.capstoneChooser) } : {}),
 			...planTools(ctx),
 			...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable, videoAvailable: ctx.videoAvailable }),
 		},
@@ -490,6 +496,8 @@ export interface CoursePlannerToolContext {
 	spawn: ProberToolContext["spawn"];
 	searchAvailable?: () => boolean;
 	coursePlan: CoursePlanWriter;
+	/** Round 2: once the course has started, the planner proposes changes. */
+	planProposer?: PlanChangeProposer;
 }
 
 /** The planner's tools: the interview (ask), the probe quiz (no nodeId),
@@ -501,7 +509,10 @@ export function createCoursePlannerTools(
 	const jobs = jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable });
 	const quizzing: Record<string, AgentTool<any>> =
 		quizMechanics(enabled) === "free" ? { recall: probeExplainTool } : { probe: probeQuizTool };
-	const plan = { [COURSE_PLAN_TOOL]: createCoursePlanTool(ctx.coursePlan) };
+	const plan = {
+		[COURSE_PLAN_TOOL]: createCoursePlanTool(ctx.coursePlan),
+		...(ctx.planProposer ? { [PROPOSE_PLAN_CHANGE_TOOL]: createProposePlanChangeTool(ctx.planProposer) } : {}),
+	};
 	return healToolRecord({
 		...filterEnabledTools(
 			{
