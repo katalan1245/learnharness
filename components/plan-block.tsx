@@ -136,6 +136,10 @@ function browserLines(box: HTMLDivElement, title: string, maxWidth: number): str
 	return kept.length > 0 ? kept : [""];
 }
 
+/** Extra px per measured line, so sub-pixel differences between the probe
+ *  and the drawn label never push text past the box padding. */
+export const MEASURE_HEADROOM = 1;
+
 /** The real-font measure: the breaker answers line breaks, the SVG
  *  measurer answers widths (PROBE_TYPE on both). Answers are cached per
  *  measure — a new measure is made whenever the font may have changed. */
@@ -148,7 +152,10 @@ function probeMeasure(el: SVGTextElement, box: HTMLDivElement): LabelMeasure {
 			let w = widths.get(text);
 			if (w === undefined) {
 				el.textContent = text;
-				w = el.getComputedTextLength();
+				// +1px headroom: the measuring <text> and the drawn label can
+				// round a fallback font's advances a fraction apart (a Korean
+				// title drew 0.7px wider on a Linux CI runner with Inter).
+				w = el.getComputedTextLength() + MEASURE_HEADROOM;
 				widths.set(text, w);
 			}
 			return w;
