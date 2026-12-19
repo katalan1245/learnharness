@@ -384,10 +384,14 @@ export function ActivitySection({ feed: feedProp, phone = false }: { feed?: Acti
 	// rows match the session rows' hover. Empty means empty: the header sits
 	// alone (the cost span is population, not decoration).
 	return (
-		<section data-testid="activity-section" className={phone ? "flex min-h-0 flex-1 flex-col px-4 pb-4" : "border-t border-border px-3 pb-3 pt-2"}>
-			<div className={phone ? (blobs.length > 0 ? "mb-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" : "hidden") : "mb-1 flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground/70"}>
-				<ActivityIcon className="size-3" />
+		<section data-testid="activity-section" className={phone ? "flex min-h-0 flex-1 flex-col px-4 pb-4" : "mx-3 mt-2 rounded-xl border border-[var(--lh-hairline)] bg-foreground/[0.025] px-2.5 py-2"}>
+			<div className={phone ? (blobs.length > 0 ? "mb-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" : "hidden") : cn("flex items-center gap-2 text-[12px] font-medium text-muted-foreground", blobs.length > 0 && "mb-1.5")}>
+				<span className={cn("relative flex size-2 items-center justify-center", phone && "hidden")} aria-hidden="true">
+					<span className={cn("size-1.5 rounded-full", blobs.length > 0 ? "bg-[var(--lh-success)] shadow-[0_0_8px_var(--lh-success)]" : "bg-muted-foreground/40")} />
+				</span>
+				<ActivityIcon className={cn("size-3", !phone && "hidden")} />
 				Background agents
+				{blobs.length === 0 && !phone && <span className="ml-auto text-[11px] text-muted-foreground/70">Idle</span>}
 				{blobs.length > 0 && (
 					<span className="ml-auto tabular-nums" data-testid="activity-total-cost" title="Total running cost (inferred)">
 						{planCostLabel(totalCost, subscriptionLabels(blobs.map((blob) => blob.model)))}

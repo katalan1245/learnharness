@@ -428,7 +428,7 @@ describe("AppearanceSection (thin SSR)", () => {
 		const html = renderAppearance({ theme: "my-ayu" }, [custom]);
 		assert.ok(tagOf(html, "theme-card-my-ayu").includes('aria-pressed="true"'));
 		assert.ok(html.includes('data-testid="theme-remove-my-ayu"'));
-		assert.match(html, />custom</);
+		assert.match(html, />Custom</);
 	});
 
 	it("the Colors block has one override row per theme color, hinting the theme's own hex", () => {

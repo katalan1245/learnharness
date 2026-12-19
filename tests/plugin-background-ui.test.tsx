@@ -75,7 +75,7 @@ describe("persisted plugin worker result UI without an active plugin", () => {
 
 	it("keeps the existing learner-abort marker presentation for plugin jobs", () => {
 		const html = renderToStaticMarkup(<SubagentSteerCard message={projectView([buildAbortSteer(job)])[0]!} />);
-		assert.match(html, /job-aborted-badge/); assert.match(html, /plugin/); assert.match(html, /aborted by the learner/);
+		assert.match(html, /job-aborted-badge/); assert.match(html, /Plugin/); assert.match(html, /aborted by the learner/);
 	});
 });
 

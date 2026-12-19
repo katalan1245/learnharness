@@ -18,6 +18,7 @@ import {
 	sanitizeThemeFile,
 	THEME_COLOR_KEYS,
 	themeIdFromName,
+	themeFontVars,
 	themeVars,
 	type Theme,
 } from "../src/core/index.ts";
@@ -64,13 +65,25 @@ describe("presets", () => {
 			assert.ok(sanitizeThemeFile(t), t.id);
 			assert.ok(!ids.has(t.id), `duplicate ${t.id}`);
 			ids.add(t.id);
-			assert.equal(t.id, themeIdFromName(t.name));
+			// Sleek Dark keeps the legacy "default" id so existing records move onto it.
+			assert.equal(t.id, t.id === "default" ? "default" : themeIdFromName(t.name));
 			assert.equal(t.builtin, true);
 		}
+		assert.equal(DEFAULT_THEME.name, "Sleek Dark");
 		assert.deepEqual([...ids], [
-			"default", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
+			"default", "sleek-light", "editorial-paper", "editorial-ink", "friendly", "friendly-night", "classic",
+			"catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
 			"rose-pine", "rose-pine-dawn", "gruvbox-dark", "ivory", "pastel", "nvchad-onedark",
 		]);
+	});
+
+	it("only the Editorial and Friendly looks carry fonts; Classic keeps the original palette", () => {
+		const withFonts = BUILTIN_THEMES.filter((t) => t.fonts).map((t) => t.id);
+		assert.deepEqual(withFonts, ["editorial-paper", "editorial-ink", "friendly", "friendly-night"]);
+		const classic = BUILTIN_THEMES.find((t) => t.id === "classic")!;
+		assert.equal(classic.colors.background, "#141414");
+		assert.equal(classic.colors.accent, "#8d8d8d");
+		assert.deepEqual(themeFontVars(DEFAULT_THEME), {}, "Sleek fonts come from the stylesheet");
 	});
 
 	it("an unknown or removed id resolves to Default", () => {
@@ -159,4 +172,22 @@ describe("exportThemeFile", () => {
 		assert.deepEqual(Object.keys(out.colors).sort(), [...THEME_COLOR_KEYS].sort());
 		assert.ok(sanitizeThemeFile(out), "an export is always importable");
 	});
+});
+
+describe("the six looks meet WCAG AA", () => {
+	const lum = (hex: string) => {
+		const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]!;
+	};
+	const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+	for (const id of ["default", "sleek-light", "editorial-paper", "editorial-ink", "friendly", "friendly-night"]) {
+		it(`${id}: text, muted, accent and status colors reach 4.5:1 on the background and surface`, () => {
+			const t = BUILTIN_THEMES.find((x) => x.id === id)!;
+			for (const key of ["text", "textMuted", "accent", "bold", "italic", "code", "error", "success", "warning"] as const) {
+				for (const ground of ["background", "surface"] as const) {
+					assert.ok(ratio(t.colors[key], t.colors[ground]) >= 4.5, `${key} on ${ground}: ${ratio(t.colors[key], t.colors[ground]).toFixed(2)}`);
+				}
+			}
+		});
+	}
 });

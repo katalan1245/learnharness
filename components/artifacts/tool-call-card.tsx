@@ -100,7 +100,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 		>
 			<summary aria-keyshortcuts={images.length > 0 ? "ArrowDown ArrowUp" : undefined}
 				className="flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">
-				<span className={`font-medium uppercase tracking-wide ${failed ? "text-error" : ""}`}>
+				<span className={`font-medium tracking-wide ${failed ? "text-error" : ""}`}>
 					{tool}
 				</span>
 				{arg && <span className="truncate">{arg}</span>}
@@ -109,7 +109,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 			<div className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-xs">
 				{p.input != null && (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="mb-1 font-medium tracking-wide text-muted-foreground">
 							Input
 						</div>
 						<pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed">
@@ -119,7 +119,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 				)}
 				{typeof p.errorText === "string" ? (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="mb-1 font-medium tracking-wide text-muted-foreground">
 							Error
 						</div>
 						<pre className="whitespace-pre-wrap break-all font-mono text-[11px] text-error">
@@ -128,7 +128,7 @@ function ToolCallTrace({ part: p, tool, arg }: { part: ToolCallPart; tool: strin
 					</div>
 				) : out != null ? (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="mb-1 font-medium tracking-wide text-muted-foreground">
 							Output
 						</div>
 						<pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed">

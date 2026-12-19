@@ -76,50 +76,42 @@
 :root,
 .dark {
 	color-scheme: dark;
-	--radius: 8px;
-	--background: #141414;
-	--foreground: #e6e6e6;
-	--card: #1c1c1c;
-	--card-foreground: #e6e6e6;
-	--popover: #1c1c1c;
-	--popover-foreground: #e6e6e6;
-	--primary: #e6e6e6;
-	--primary-foreground: #141414;
-	--secondary: #1c1c1c;
-	--secondary-foreground: #e6e6e6;
-	--muted: #1c1c1c;
-	--muted-foreground: #8d8d8d;
-	--accent: #2a2a2a;
-	--accent-foreground: #e6e6e6;
-	--destructive: #ef4444;
-	--border: #434343;
-	--input: #434343;
-	--ring: #8d8d8d;
+	--radius: 10px;
+	--background: #0d0d10;
+	--foreground: #ececf1;
+	--card: #15151a;
+	--card-foreground: #ececf1;
+	--popover: #15151a;
+	--popover-foreground: #ececf1;
+	--primary: #ececf1;
+	--primary-foreground: #0d0d10;
+	--secondary: #15151a;
+	--secondary-foreground: #ececf1;
+	--muted: #15151a;
+	--muted-foreground: #9b9ba8;
+	--accent: #232328;
+	--accent-foreground: #ececf1;
+	--destructive: #f87171;
+	--border: #26262d;
+	--input: #26262d;
+	--ring: #8b7cff;
 	/* The theme accent (rings, toggles, the selected theme card). The
 	   shadcn --accent above is the HOVER surface, not this. */
-	--lh-accent: #8d8d8d;
+	--lh-accent: #8b7cff;
 	/* The strong line ink: plan-map outlines, callout borders, the LH mark. */
-	--lh-line-strong: #e6e6e6;
-	/* Emphasis inks default to the REGULAR TEXT COLOR (owner ruling,
-	   appearance wave 2026-09-26); themes give them their own colors. */
-	--lh-ink-strong: #e6e6e6;
-	--lh-ink-italic: #e6e6e6;
-	--lh-ink-code: #e6e6e6;
+	--lh-line-strong: #ececf1;
+	--lh-ink-strong: #ffffff;
+	--lh-ink-italic: #c7bfff;
+	--lh-ink-code: #e2b8ff;
 	/* Status inks (text-error, bg-success/15, border-warning/40, …). */
-	--lh-error: #ef4444;
-	--lh-success: #22c55e;
-	--lh-warning: #f59e0b;
-	/* THE READING SIZE = the ladder's 16px rung (--text-lg). Can't be
-	   var()-linked: @theme inline inlines literals into utilities without
-	   emitting runtime vars — so this is the one documented duplication:
-	   change one, change both. (owner, typography round 4: snapped from
-	   the reskin's hand-tuned 16.5 to the ladder's 16.) */
+	--lh-error: #f87171;
+	--lh-success: #4ade80;
+	--lh-warning: #fbbf24;
+	/* THE READING SIZE = the ladder's 16px rung (--text-lg). */
 	--lh-prose-size: 16px;
-	--lh-prose-leading: 1.5;
-	/* Markdown heading weight (appearance settings; 900 = the Black cut). */
-	--lh-heading-weight: 900;
-	/* Chat diagrams (Pele): bind to house tokens so dark, light, and custom
-	   themes cascade into SVGs without re-rendering. */
+	--lh-prose-leading: 1.6;
+	/* Markdown heading weight (sleek: semibold, not Black). */
+	--lh-heading-weight: 650;
 	--pele-bg: var(--background);
 	--pele-fg: var(--foreground);
 	--pele-muted: var(--muted-foreground);
@@ -133,6 +125,36 @@
 	--pele-radius: var(--radius);
 }
 
+/* ── SLEEK layer tokens ──────────────────────────────────────────────────
+   Derived from the 12 theme colors, so every theme (presets and imports)
+   gets the same depth model:
+     frame   — the window behind everything (sidebar sits on it)
+     page    — --background, the inset main panel
+     card    — --card, raised surfaces
+     glow    — the accent at low alpha, for halos and selected states */
+:root {
+	--lh-frame: color-mix(in oklab, var(--background) 62%, black);
+	--lh-hairline: color-mix(in oklab, var(--border) 70%, transparent);
+	--lh-edge-light: rgb(255 255 255 / 0.06);
+	--lh-accent-soft: color-mix(in oklab, var(--lh-accent) 14%, transparent);
+	--lh-accent-line: color-mix(in oklab, var(--lh-accent) 45%, transparent);
+	--lh-accent-solid: color-mix(in oklab, var(--lh-accent) 72%, black);
+	--lh-accent-ink: color-mix(in oklab, var(--lh-accent) 70%, white);
+	--lh-shadow-sm: 0 1px 0 0 var(--lh-edge-light) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+	--lh-shadow-md: 0 1px 0 0 var(--lh-edge-light) inset, 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+	--lh-shadow-lg: 0 1px 0 0 var(--lh-edge-light) inset, 0 24px 60px -20px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+.light {
+	--lh-frame: color-mix(in oklab, var(--background) 94%, #3a3a55);
+	--lh-edge-light: rgb(255 255 255 / 0.9);
+	--lh-accent-solid: color-mix(in oklab, var(--lh-accent) 90%, black);
+	--lh-accent-ink: color-mix(in oklab, var(--lh-accent) 85%, black);
+	--lh-accent-soft: color-mix(in oklab, var(--lh-accent) 9%, transparent);
+	--lh-shadow-sm: 0 1px 2px rgb(16 16 30 / 0.06), 0 0 0 1px rgb(16 16 30 / 0.02);
+	--lh-shadow-md: 0 1px 2px rgb(16 16 30 / 0.05), 0 8px 24px -10px rgb(16 16 30 / 0.14);
+	--lh-shadow-lg: 0 2px 4px rgb(16 16 30 / 0.04), 0 24px 60px -20px rgb(16 16 30 / 0.22);
+}
+
 /* The light variant: the colors come from the active light theme (inline
    on <html>); the class only flips the UA color scheme and the `.light`
    rules below. Must follow the block above: :root still matches
@@ -141,22 +163,11 @@
 	color-scheme: light;
 }
 
-/* CMU Serif bold (titles) — bundled local file, no CDN dependency. */
-@font-face {
-	font-family: "lh-cmu";
-	src: url("/fonts/cmunbx.ttf") format("truetype");
-	font-weight: 700;
-	font-style: normal;
-	font-display: swap;
-}
-
 @theme inline {
-	/* Chrome/code = JetBrains Mono; sans surfaces follow the reading font
-	   (Source Sans 3 by default). The loading-face variables attach in
-	   app/layout.tsx. Keep the sans alias pointed at the RUNTIME prose token,
-	   not the loading face, so font-sans also honors Appearance changes. */
-	--font-ui: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
-	--font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+	/* Sans surfaces follow the reading font. The loading-face variables
+	   attach in app/layout.tsx. Keep the sans alias pointed at the RUNTIME
+	   prose token, not the loading face, so font-sans also honors the look
+	   and the Appearance reading font. */
 	--font-sans: var(--font-prose);
 	/* The modular type ladder — each size carries its own line-height.
 	   Component sizes must pull from this ladder. (owner, typography
@@ -165,9 +176,10 @@
 	   legibility floor; quiet labels get their quiet from color +
 	   tracking, not a notch of size. Reading prose = the 16px rung via
 	   --lh-prose-size.) */
-	/* --font-prose and --font-title live in the NON-inline @theme below:
-	   their utilities must read the runtime variables, not bake in the
-	   defaults and bypass the Appearance reading-font/serif overrides. */
+	/* --font-ui, --font-mono, --font-prose and --font-title live in the
+	   NON-inline @theme below: their utilities must read the runtime
+	   variables, so a look (core/themes.ts themeFontVars) and the
+	   Appearance reading font can replace them. */
 	--text-xs: 11px;
 	--text-xs--line-height: 1.4;
 	--text-sm: 12.5px;
@@ -217,9 +229,15 @@
 }
 
 body {
-	background: var(--color-background);
+	background: var(--lh-frame);
 	color: var(--color-foreground);
 	font-family: var(--font-ui);
+	/* Inter's alternates: single-storey-free a, open digits, straight-sided
+	   l with tail (cv05), tabular-friendly. The Linear/Raycast "tool" cut.
+	   Looks with other fonts set --lh-ui-features to normal. */
+	font-feature-settings: var(--lh-ui-features, "cv01", "cv05", "cv08", "cv11", "ss03");
+	font-optical-sizing: auto;
+	-webkit-font-smoothing: antialiased;
 }
 
 /* Teaching prose (the markdown renderer's container gets .lh-prose):
@@ -261,14 +279,12 @@ body {
 	overflow-y: auto;
 }
 
-/* Session-name weight (owner, fix wave round 3): with the serif toggle
-   OFF, --font-title resolves to the prose font — Source Sans 3 is loaded
-   as a VARIABLE font, and without an explicit weight the titles render at
-   400, a whisper next to CMU's bold-only face. Request 900: the variable
-   font takes it, and CMU (a single 700 face) snaps to its nearest
-   available weight — the same rendering it already had. */
+/* Title weight: each look sets its own (--lh-title-weight, core/themes.ts);
+   the Sleek default is Inter at 640. */
 .font-title {
-	font-weight: 900;
+	font-weight: var(--lh-title-weight, 640);
+	letter-spacing: -0.022em;
+	font-optical-sizing: auto;
 }
 
 .lh-prose :where(strong, b) {
@@ -1034,12 +1050,14 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	display: none;
 }
 
-/* Runtime font contracts: Appearance overrides the reading family and,
-   independently, whether titles use serif or the reading family. Non-inline
-   utilities read these vars; Source Sans 3 remains the default/loading face. */
+/* Runtime font contracts. Defaults = the Sleek fonts; a look replaces all
+   four inline on <html>, and the Appearance reading font replaces prose.
+   Non-inline, so the font-* utilities read these variables at runtime. */
 @theme {
-	--font-prose: var(--font-sans3), ui-sans-serif, system-ui, sans-serif;
-	--font-title: "lh-cmu", serif;
+	--font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+	--font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+	--font-prose: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+	--font-title: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Card enter (owner round, 2026-10-05): the transcript cards' one-shot
@@ -1356,4 +1374,156 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	z-index: 0;
 	cursor: default;
 	user-select: none;
+}
+
+/* ============================================================
+ * SLEEK direction — surfaces, chrome type, micro-details
+ * ============================================================ */
+
+/* Numbers line up everywhere (times, counts, progress). */
+.tabular-nums, time { font-variant-numeric: tabular-nums; }
+
+/* The inset main panel (desktop): the sidebar sits on the window frame;
+   every page lives on one raised, rounded sheet beside it. */
+@media (width >= 48rem) and (height >= 32rem), (width >= 48rem) and (pointer: fine) {
+	.lh-main-panel {
+		margin: 8px 8px 8px 0;
+		border-radius: 14px;
+		border: 1px solid var(--lh-hairline);
+		background: var(--background);
+		box-shadow: var(--lh-shadow-md);
+		overflow: hidden;
+	}
+	[data-sidebar-closed] .lh-main-panel { margin-left: 8px; }
+	.lh-main-panel :is(.h-dvh, [data-page-frame]) {
+		height: calc(100dvh - 18px) !important;
+	}
+}
+
+@layer components {
+/* Keyboard hint chips (⌘K, ↵, N). */
+.lh-kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.3rem;
+	border-radius: 5px;
+	border: 1px solid var(--lh-hairline);
+	border-bottom-width: 2px;
+	background: color-mix(in oklab, var(--card) 70%, transparent);
+	color: var(--muted-foreground);
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	line-height: 1;
+	font-weight: 500;
+}
+
+/* The accent button: a lit gradient with an inner highlight and a glow. */
+.lh-btn-accent {
+	background: linear-gradient(180deg, color-mix(in oklab, var(--lh-accent-solid) 94%, white) 0%, var(--lh-accent-solid) 100%);
+	color: white;
+	box-shadow: 0 0 0 1px color-mix(in oklab, var(--lh-accent-solid) 70%, black), 0 1px 0 0 rgb(255 255 255 / 0.22) inset, 0 6px 20px -6px color-mix(in oklab, var(--lh-accent) 70%, transparent);
+	transition: filter 120ms, box-shadow 120ms, transform 120ms;
+}
+.lh-btn-accent:hover { filter: brightness(1.08); box-shadow: 0 0 0 1px color-mix(in oklab, var(--lh-accent-solid) 70%, black), 0 1px 0 0 rgb(255 255 255 / 0.25) inset, 0 8px 28px -6px color-mix(in oklab, var(--lh-accent) 85%, transparent); }
+.lh-btn-accent:active { transform: translateY(0.5px); filter: brightness(0.97); }
+
+/* Quiet raised button: hairline, inner top highlight. */
+.lh-btn-quiet {
+	background: color-mix(in oklab, var(--card) 85%, transparent);
+	border: 1px solid var(--lh-hairline);
+	box-shadow: var(--lh-shadow-sm);
+	transition: background-color 120ms, border-color 120ms;
+}
+.lh-btn-quiet:hover { background: var(--accent); border-color: var(--border); }
+
+/* A raised card surface. */
+.lh-surface {
+	background: var(--card);
+	border: 1px solid var(--lh-hairline);
+	box-shadow: var(--lh-shadow-sm);
+}
+
+/* Section captions in lists ("Today", "Folders", "Up next"). */
+.lh-caption {
+	font-size: 11.5px;
+	font-weight: 550;
+	letter-spacing: 0.01em;
+	color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
+}
+
+/* Status pills. */
+.lh-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	height: 1.25rem;
+	padding: 0 0.45rem;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 550;
+	line-height: 1;
+	white-space: nowrap;
+	border: 1px solid transparent;
+}
+.lh-pill-accent { color: var(--lh-accent-ink); background: var(--lh-accent-soft); border-color: color-mix(in oklab, var(--lh-accent) 25%, transparent); }
+.lh-pill-success { color: var(--lh-success); background: color-mix(in oklab, var(--lh-success) 12%, transparent); border-color: color-mix(in oklab, var(--lh-success) 22%, transparent); }
+.lh-pill-warning { color: var(--lh-warning); background: color-mix(in oklab, var(--lh-warning) 12%, transparent); border-color: color-mix(in oklab, var(--lh-warning) 22%, transparent); }
+.lh-pill-muted { color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 6%, transparent); border-color: var(--lh-hairline); }
+/* Light looks: status text on its tint is darkened so it keeps WCAG AA. */
+.light .lh-pill-success { color: color-mix(in oklab, var(--lh-success) 85%, black); }
+.light .lh-pill-warning { color: color-mix(in oklab, var(--lh-warning) 85%, black); }
+.lh-pill-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+/* Ambient page glow: a faint accent aurora at the top of list pages. */
+.lh-aurora {
+	background:
+		radial-gradient(60% 40% at 50% -8%, color-mix(in oklab, var(--lh-accent) 16%, transparent) 0%, transparent 70%),
+		radial-gradient(40% 30% at 90% 0%, color-mix(in oklab, #38bdf8 7%, transparent) 0%, transparent 70%);
+}
+.light .lh-aurora {
+	background:
+		radial-gradient(60% 40% at 50% -8%, color-mix(in oklab, var(--lh-accent) 9%, transparent) 0%, transparent 70%),
+		radial-gradient(40% 30% at 90% 0%, color-mix(in oklab, #38bdf8 6%, transparent) 0%, transparent 70%);
+}
+
+/* Progress bars: an accent gradient with a soft glow. */
+.lh-progress-track { background: color-mix(in oklab, var(--foreground) 8%, transparent); border-radius: 999px; overflow: hidden; }
+.lh-progress-fill {
+	background: linear-gradient(90deg, color-mix(in oklab, var(--lh-accent) 70%, #38bdf8), var(--lh-accent));
+	box-shadow: 0 0 12px color-mix(in oklab, var(--lh-accent) 60%, transparent);
+	border-radius: 999px;
+}
+
+}
+
+/* Selection in the accent. */
+::selection { background: color-mix(in oklab, var(--lh-accent) 35%, transparent); }
+@media (width < 48rem), (height < 32rem) and (pointer: coarse) {
+	body { background: var(--background); }
+}
+
+/* The composer: a floating glass slab; focus lights an accent halo. */
+[data-attachment-composer] {
+	border-color: var(--lh-hairline) !important;
+	background: color-mix(in oklab, var(--card) 88%, transparent) !important;
+	backdrop-filter: blur(18px) saturate(1.4);
+	-webkit-backdrop-filter: blur(18px) saturate(1.4);
+	box-shadow: var(--lh-shadow-lg) !important;
+	transition: border-color 160ms, box-shadow 160ms;
+}
+[data-attachment-composer]:focus-within {
+	border-color: var(--lh-accent-line) !important;
+	box-shadow: var(--lh-shadow-lg), 0 0 0 4px var(--lh-accent-soft), 0 10px 50px -12px color-mix(in oklab, var(--lh-accent) 45%, transparent) !important;
+}
+
+/* Floating chrome (graph search, Chains, Extract, pickers): one glass
+   recipe — hairline edge, inner highlight, deep soft shadow. */
+:where(.backdrop-blur.shadow-lg) {
+	border-color: var(--lh-hairline);
+	box-shadow: var(--lh-shadow-md);
+	background-color: color-mix(in oklab, var(--card) 78%, transparent);
+	backdrop-filter: blur(16px) saturate(1.4);
 }

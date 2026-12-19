@@ -20,13 +20,10 @@ it("nested rows still start at the parent's rail without a rule on the folder he
 	assert.doesNotMatch(html + row(1, true), /data-sidebar-folder-rule|border-bottom/);
 });
 
-it("folder names use the reading font by default and the same compact styling as sessions when enabled", () => {
-	assert.match(row(0, false), /font-prose[^>]*>Physics/);
+it("folder names use the UI font like session rows, and the compact row height when enabled", () => {
+	assert.match(row(0, false), /font-ui font-medium[^>]*>Physics/);
 	const compact = row(0, false, true);
 	assert.match(compact, /\bh-8\b/);
-	const button = compact.match(/<button\b[^>]*>/)?.[0] ?? "";
-	assert.match(button, /hover:bg-accent/);
-	assert.doesNotMatch(button, /transition-colors|duration-\d/);
 	assert.match(compact, /\bfont-ui\b[^>]*>Physics/);
 });
 

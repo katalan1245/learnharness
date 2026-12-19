@@ -23,9 +23,9 @@ export function SuggestedChanges({ course, busy, onApply, onDismiss }: {
 	const pending = (course.proposals ?? []).filter((p) => p.status === "pending");
 	if (pending.length === 0) return null;
 	return (
-		<section data-testid="course-proposals" className="mt-5 rounded-2xl border border-primary/40 bg-card px-4 py-3.5">
-			<h2 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				<SparklesIcon className="size-3.5 text-primary" /> Suggested changes
+		<section data-testid="course-proposals" className="mt-5 rounded-2xl lh-surface border-[var(--lh-accent-line)]! bg-[linear-gradient(180deg,var(--lh-accent-soft),transparent_60%)] px-4 py-3.5">
+			<h2 className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
+				<SparklesIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Suggested changes
 			</h2>
 			<ul className="mt-2 space-y-3">
 				{pending.map((p) => (
@@ -37,11 +37,11 @@ export function SuggestedChanges({ course, busy, onApply, onDismiss }: {
 						</ul>
 						<div className="mt-2 flex gap-2">
 							<button type="button" data-testid="course-proposal-apply" disabled={busy} onClick={() => onApply(p.id)}
-								className="h-8 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground disabled:opacity-50">
+								className="h-8 rounded-lg lh-btn-accent px-3.5 text-[13px] font-medium disabled:opacity-50">
 								{p.checkpoint ? "Add fix lessons and retest" : "Apply"}
 							</button>
 							<button type="button" data-testid="course-proposal-dismiss" disabled={busy} onClick={() => onDismiss(p.id)}
-								className="h-8 rounded-full border border-border px-3.5 text-sm active:bg-accent disabled:opacity-50">Dismiss</button>
+								className="h-8 rounded-lg lh-btn-quiet px-3.5 text-[13px] font-medium disabled:opacity-50">Dismiss</button>
 						</div>
 					</li>
 				))}
@@ -75,9 +75,9 @@ export function PaceLine({ course, busy, onSet }: { course: Course; busy: boolea
 					value={draft} onChange={(e) => setDraft(e.target.value)}
 					className="h-8 w-20 rounded-lg border border-border bg-background px-2 text-base tabular-nums outline-none focus:border-primary md:text-sm" />
 				<button type="submit" data-testid="course-pace-save" disabled={busy || !(Number(draft) > 0 && Number(draft) <= 80)}
-					className="h-8 rounded-full bg-primary px-3.5 font-medium text-primary-foreground disabled:opacity-50">Save</button>
+					className="h-8 rounded-lg lh-btn-accent px-3.5 text-[13px] font-medium disabled:opacity-50">Save</button>
 				{hours && <button type="button" data-testid="course-pace-clear" disabled={busy} onClick={() => { onSet(null); setEditing(false); setDraft(""); }}
-					className="h-8 rounded-full border border-border px-3.5 active:bg-accent">No pace</button>}
+					className="h-8 rounded-lg lh-btn-quiet px-3.5 text-[13px] font-medium">No pace</button>}
 				<button type="button" onClick={() => setEditing(false)} aria-label="Cancel" className="flex size-8 items-center justify-center rounded-full text-muted-foreground active:bg-accent"><XIcon className="size-4" /></button>
 			</form>
 		);
@@ -96,10 +96,10 @@ export function PaceLine({ course, busy, onSet }: { course: Course; busy: boolea
 						</>
 					)}
 					{!started && <span>Dates start when you start the course.</span>}
-					<button type="button" data-testid="course-pace-edit" onClick={() => { setDraft(String(hours)); setEditing(true); }} className="text-primary underline-offset-2 hover:underline">Change</button>
+					<button type="button" data-testid="course-pace-edit" onClick={() => { setDraft(String(hours)); setEditing(true); }} className="text-[var(--lh-accent-ink)] font-medium underline-offset-2 hover:underline">Change</button>
 				</>
 			) : (
-				<button type="button" data-testid="course-pace-edit" onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-primary underline-offset-2 hover:underline">
+				<button type="button" data-testid="course-pace-edit" onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-[var(--lh-accent-ink)] font-medium underline-offset-2 hover:underline">
 					<GaugeIcon className="size-4" /> Set a weekly pace (optional)
 				</button>
 			)}
@@ -132,10 +132,10 @@ export function CheckpointStatus({ course, lesson, busy, onApply, onMoveOn }: {
 						<div className="mt-2 flex flex-wrap gap-2">
 							{proposal?.status === "pending" && (
 								<button type="button" data-testid="checkpoint-apply-fix" disabled={busy} onClick={() => onApply(proposal.id)}
-									className="h-8 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground disabled:opacity-50">Add fix lessons and retest</button>
+									className="h-8 rounded-lg lh-btn-accent px-3.5 text-[13px] font-medium disabled:opacity-50">Add fix lessons and retest</button>
 							)}
 							<button type="button" data-testid="checkpoint-move-on" disabled={busy} onClick={onMoveOn}
-								className="h-8 rounded-full border border-border px-3.5 text-sm active:bg-accent disabled:opacity-50">Move on anyway</button>
+								className="h-8 rounded-lg lh-btn-quiet px-3.5 text-[13px] font-medium disabled:opacity-50">Move on anyway</button>
 						</div>
 					)}
 				</>

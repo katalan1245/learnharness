@@ -36,7 +36,6 @@ describe("resolveAppearance — delta over factory", () => {
 		assert.deepEqual(a.colors, {});
 		assert.equal(a.fontFamily, null);
 		assert.equal(a.proseFontSize, 16);
-		assert.equal(a.sessionNameSerif, true);
 		assert.deepEqual(a.mdRendering, { headingWeight: 900, boldColor: null, italicColor: null });
 	});
 
@@ -50,22 +49,24 @@ describe("resolveAppearance — delta over factory", () => {
 });
 
 describe("appearanceVars — the mapping the provider applies", () => {
-	it("factory appearance on Default: the Default palette plus the type tokens", () => {
+	it("factory appearance on Sleek Dark: its palette plus the type tokens", () => {
 		const vars = appearanceVars(resolveAppearance(undefined), DEFAULT_THEME);
-		assert.equal(vars["--background"], "#141414");
-		assert.equal(vars["--accent"], "#2a2a2a", "the hover surface keeps its hand-picked value");
-		assert.equal(vars["--lh-ink-strong"], "#e6e6e6", "emphasis = text on Default");
+		assert.equal(vars["--background"], "#0d0d10");
+		assert.equal(vars["--accent"], "#232328", "the hover surface is one step off the card surface");
+		assert.equal(vars["--lh-ink-strong"], "#ffffff");
+		assert.equal(vars["--lh-accent"], "#8b7cff");
 		assert.equal(vars["--lh-prose-size"], "16px");
 		assert.equal(vars["--lh-heading-weight"], "900");
 		assert.equal(vars["--font-prose"], undefined, "no font override at factory");
-		assert.equal(vars["--font-title"], undefined, "CMU stays");
+		assert.equal(vars["--font-title"], undefined, "Sleek fonts come from the stylesheet");
+		assert.equal(vars["--font-ui"], undefined);
 	});
 
 	it("JetBrains Mono renders from the bundled face when it is not installed", () => {
 		const vars = appearanceVars(resolveAppearance({ fontFamily: "JetBrains Mono" }), mocha);
 		assert.equal(
 			vars["--font-prose"],
-			`"JetBrains Mono", var(--font-jetbrains), var(--font-sans3), ui-sans-serif, system-ui, sans-serif`,
+			`"JetBrains Mono", var(--font-jetbrains), var(--font-inter), ui-sans-serif, system-ui, sans-serif`,
 		);
 	});
 
@@ -76,7 +77,6 @@ describe("appearanceVars — the mapping the provider applies", () => {
 				colors: { warning: "#fab387" },
 				fontFamily: "Georgia",
 				proseFontSize: 18,
-				sessionNameSerif: false,
 				mdRendering: { headingWeight: 700, boldColor: "#ff0000", italicColor: "#00ff00" },
 			}),
 			mocha,
@@ -84,19 +84,33 @@ describe("appearanceVars — the mapping the provider applies", () => {
 		assert.equal(vars["--background"], "#101820");
 		assert.equal(vars["--card"], mocha.colors.surface, "un-overridden colors stay the theme's");
 		assert.equal(vars["--lh-warning"], "#fab387");
-		assert.equal(vars["--font-prose"], `"Georgia", var(--font-sans3), ui-sans-serif, system-ui, sans-serif`);
+		assert.equal(vars["--font-prose"], `"Georgia", var(--font-inter), ui-sans-serif, system-ui, sans-serif`);
 		assert.equal(vars["--lh-prose-size"], "18px");
-		assert.equal(vars["--font-title"], "var(--font-prose)", "serif off → titles follow the prose font");
+		assert.equal(vars["--font-title"], undefined, "color presets keep the Sleek fonts");
 		assert.equal(vars["--lh-heading-weight"], "700");
 		assert.equal(vars["--lh-ink-strong"], "#ff0000");
 		assert.equal(vars["--lh-ink-italic"], "#00ff00");
 	});
 
-	it("sessionNameSerif false alone: only the title token changes", () => {
-		const factory = appearanceVars(resolveAppearance(undefined), DEFAULT_THEME);
-		assert.deepEqual(appearanceVars(resolveAppearance({ sessionNameSerif: false }), DEFAULT_THEME), {
-			...factory, "--font-title": "var(--font-prose)",
-		});
+	it("a look sets its whole font set and title weight", () => {
+		const paper = BUILTIN_THEMES.find((t) => t.id === "editorial-paper")!;
+		const vars = appearanceVars(resolveAppearance({ theme: paper.id }), paper);
+		assert.equal(vars["--background"], "#f6f1e7");
+		assert.match(vars["--font-title"]!, /^var\(--font-schibsted\)/);
+		assert.match(vars["--font-ui"]!, /^var\(--font-schibsted\)/);
+		assert.match(vars["--font-prose"]!, /^var\(--font-newsreader\)/);
+		assert.match(vars["--font-mono"]!, /^var\(--font-jetbrains\)/);
+		assert.equal(vars["--lh-title-weight"], "640");
+		assert.equal(vars["--lh-ui-features"], "normal", "Inter's alternates are off for other fonts");
+		const friendly = BUILTIN_THEMES.find((t) => t.id === "friendly")!;
+		assert.equal(appearanceVars(resolveAppearance(undefined), friendly)["--lh-title-weight"], "800");
+	});
+
+	it("a picked reading font wins over the look's and falls back to it", () => {
+		const ink = BUILTIN_THEMES.find((t) => t.id === "editorial-ink")!;
+		const vars = appearanceVars(resolveAppearance({ fontFamily: "Georgia" }), ink);
+		assert.equal(vars["--font-prose"], `"Georgia", ${ink.fonts!.prose}`);
+		assert.match(vars["--font-title"]!, /^var\(--font-schibsted\)/, "the rest of the look stays");
 	});
 });
 
@@ -106,17 +120,17 @@ describe("staleVarNames — the removal half of application (owner repro: resets
 			resolveAppearance({
 				background: "#101820",
 				fontFamily: "Georgia",
-				sessionNameSerif: false,
 				mdRendering: { headingWeight: 700, boldColor: "#ff0000", italicColor: "#00ff00" },
 			}),
-			DEFAULT_THEME,
+			BUILTIN_THEMES.find((t) => t.id === "friendly")!,
 		);
 		const factory = appearanceVars(resolveAppearance(undefined), DEFAULT_THEME);
 		const stale = staleVarNames(Object.keys(fullDelta), factory);
 		assert.ok(stale.includes("--font-prose"));
-		assert.ok(stale.includes("--font-title"), "serif toggle back ON must clear the title override");
+		assert.ok(stale.includes("--font-title"), "leaving a look clears its fonts");
+		assert.ok(stale.includes("--lh-title-weight"));
 		assert.ok(!stale.includes("--background"), "a theme always sets every color");
-		assert.equal(factory["--background"], "#141414", "an emptied background is the theme's again");
+		assert.equal(factory["--background"], "#0d0d10", "an emptied background is the theme's again");
 		assert.ok(!stale.includes("--lh-prose-size"), "always-applied tokens never go stale");
 	});
 

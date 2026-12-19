@@ -33,6 +33,10 @@ function Dot({ color, edge }: { color: string; edge?: string }) {
 }
 
 /** The literal-color miniature: never reads the page tokens. */
+/** The Sleek reading font (app/globals.css --font-prose default): the sample
+ *  for every theme without its own font set, whatever look is active. */
+const SLEEK_PROSE = "var(--font-inter), ui-sans-serif, system-ui, sans-serif";
+
 function Preview({ theme }: { theme: Theme }) {
 	const c = theme.colors;
 	return (
@@ -41,7 +45,7 @@ function Preview({ theme }: { theme: Theme }) {
 			className="flex h-11 items-center justify-between rounded-md border px-3"
 			style={{ background: c.background, borderColor: c.border }}
 		>
-			<span className="font-prose text-xl font-semibold" style={{ color: c.text }}>
+			<span className="text-xl font-semibold" style={{ color: c.text, fontFamily: theme.fonts?.prose ?? SLEEK_PROSE }}>
 				Aa <i className="font-normal" style={{ color: c.accent }}>ai</i>
 			</span>
 			<span className="flex gap-1.5">
@@ -163,8 +167,8 @@ export function ThemeCards({
 										{selected && <CheckIcon className="size-3.5 shrink-0" strokeWidth={2.5} />}
 										<span className="truncate">{theme.name}</span>
 									</span>
-									<span className="shrink-0 rounded-sm border border-border px-1.5 font-ui text-xs uppercase tracking-wider text-muted-foreground">
-										{theme.builtin ? theme.mode : "custom"}
+									<span className="shrink-0 rounded-sm border border-border px-1.5 font-ui text-xs font-medium text-muted-foreground">
+										{theme.builtin ? (theme.mode === "dark" ? "Dark" : "Light") : "Custom"}
 									</span>
 								</span>
 							</button>

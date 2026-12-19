@@ -31,12 +31,10 @@ describe("PhaseChip (header)", () => {
 		}
 	});
 
-	it("UN-PILLED (owner, extraction-UX redesign 2026-09-24): a flat tag — no border, no rounding, no padding", () => {
+	it("Sleek redesign: a small accent pill in sentence case, no colored dot", () => {
 		const html = renderToStaticMarkup(<PhaseChip phase="plan" />);
-		assert.ok(!html.includes("rounded-full"), "no pill curve");
-		assert.ok(!html.includes("border-border"), "no border chrome");
-		assert.ok(!html.includes("px-2"), "no pill padding");
-		assert.match(html, /class="[^"]*text-xs font-medium uppercase/, "the quiet flat label keeps its type treatment");
+		assert.ok(html.includes("lh-pill lh-pill-accent"), "the shared accent pill");
+		assert.ok(!html.includes("uppercase"), "sentence case, no forced caps");
 	});
 
 	it("NEVER shows a working spinner — the pill's curve suits text, not glyph cells (owner, round 2)", () => {
@@ -47,12 +45,12 @@ describe("PhaseChip (header)", () => {
 });
 
 describe("PhaseDivider (transcript boundary)", () => {
-	it("the plan seam: monochrome dotted rules + node count", () => {
+	it("the plan seam: fading hairline rules + node count", () => {
 		const html = renderToStaticMarkup(<PhaseDivider phase="plan" nodeCount={3} />);
 		assert.ok(html.includes('data-testid="phase-divider-plan"'));
 		assert.match(html, /Plan · 3 nodes/);
-		assert.ok(html.includes("border-dotted"), "dotted rule");
-		assert.ok(html.includes("border-border"), "monochrome rule");
+		assert.ok(html.includes("to-[var(--lh-hairline)]"), "hairline rule");
+		assert.ok(html.includes("lh-pill lh-pill-muted"), "muted label pill");
 		assert.ok(!html.includes("border-phase-"), "phase-colored rules are retired");
 	});
 

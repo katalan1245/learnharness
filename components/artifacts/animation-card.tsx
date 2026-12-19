@@ -63,10 +63,10 @@ export function AnimationOutputCard({ output }: { output: unknown }) {
 	}
 	if (result.scene.length === 0) {
 		return (
-			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="animation-card-failed">
-				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="animation-card-failed">
+				<div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground">
 					Animation
-					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
+					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">Failed</span>
 				</div>
 				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The animation could not be built."}</p>
 			</div>
@@ -99,13 +99,13 @@ function AnimationPlayer({ result }: { result: AnimationResult }) {
 	const aspect = result.aspect && result.aspect > 0 ? result.aspect : 16 / 9;
 
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="animation-card" data-mode={mode}>
+		<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="animation-card" data-mode={mode}>
 			<div className="flex items-center justify-between gap-2">
-				<div className="flex min-w-0 items-baseline gap-2">
-					<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-						{mode === "3d" ? "3D animation" : "animation"}
+				<div className="flex min-w-0 items-center gap-2.5">
+					<span className="lh-pill lh-pill-accent shrink-0">
+						{mode === "3d" ? "3D" : "2D"} animation
 					</span>
-					<span className="truncate text-xs font-medium tracking-wide text-foreground">{result.title}</span>
+					<span className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{result.title}</span>
 				</div>
 				<div className="flex shrink-0 items-center gap-1">
 					<button type="button" aria-label="Open animation full screen" title="Full screen" onClick={() => setExpanded(true)} disabled={!srcDoc}

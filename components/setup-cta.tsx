@@ -85,9 +85,9 @@ export function ZeroKeysPill({ onOpen, inline = false }: { onOpen: () => void; i
 			type="button"
 			data-testid="setup-cta-keys"
 			onClick={onOpen}
-			className="rounded-sm border border-border bg-card px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 hover:bg-accent cursor-pointer"
+			className="lh-pill lh-pill-warning h-7 cursor-pointer px-3 text-[12px] backdrop-blur transition-[filter] hover:brightness-125"
 		>
-			Add a provider key
+			<span className="lh-pill-dot" />Add a provider key
 		</button>
 	);
 	return inline ? button : <div className="pointer-events-auto mb-2 flex justify-center">{button}</div>;

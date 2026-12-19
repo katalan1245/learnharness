@@ -38,6 +38,7 @@ import {
 	FACTORY_SETTINGS,
 	resolveExpandByDefault,
 	resolveTheme,
+	themeFontVars,
 	themeVars,
 	type AppearanceSettings,
 	type RenderedMode,
@@ -56,7 +57,6 @@ export function resolveAppearance(delta: AppearanceSettings | undefined) {
 		fontFamily: delta?.fontFamily ?? f.fontFamily,
 		proseFontSize: delta?.proseFontSize ?? f.proseFontSize,
 		codeLigatures: delta?.codeLigatures ?? f.codeLigatures,
-		sessionNameSerif: delta?.sessionNameSerif ?? f.sessionNameSerif,
 		compactSessionList: delta?.compactSessionList ?? f.compactSessionList,
 		transcriptMaxWidth: delta?.transcriptMaxWidth ?? f.transcriptMaxWidth,
 		adaptiveQuestions: delta?.adaptiveQuestions ?? f.adaptiveQuestions,
@@ -85,10 +85,13 @@ export function appearanceVars(
 	a: ReturnType<typeof resolveAppearance>,
 	theme: Theme,
 ): Record<string, string> {
-	const vars: Record<string, string> = themeVars(effectiveColors(theme, a), theme.mode);
+	// Colors, then the look's fonts (built-in looks only; others keep the
+	// stylesheet's Sleek fonts). A picked reading font wins over the look's.
+	const vars: Record<string, string> = { ...themeVars(effectiveColors(theme, a), theme.mode), ...themeFontVars(theme) };
 	if (a.fontFamily !== null) {
 		const bundled = BUNDLED_READING_FONTS[a.fontFamily];
-		vars["--font-prose"] = `"${a.fontFamily}", ${bundled ? `${bundled}, ` : ""}var(--font-sans3), ui-sans-serif, system-ui, sans-serif`;
+		const fallback = theme.fonts?.prose ?? "var(--font-inter), ui-sans-serif, system-ui, sans-serif";
+		vars["--font-prose"] = `"${a.fontFamily}", ${bundled ? `${bundled}, ` : ""}${fallback}`;
 	}
 	// The ONE documented reading-size variable (typography round 4): prose,
 	// inputs, and session titles all read it, so one setProperty moves them.
@@ -96,10 +99,6 @@ export function appearanceVars(
 	// Code surfaces opt in to this token; never change prose or UI shaping.
 	// "normal" permits the font's behavior rather than forcing glyph joining.
 	vars["--lh-code-ligatures"] = a.codeLigatures ? "normal" : "none";
-	// Session names: CMU Serif by default; the toggle swaps the title font
-	// to the prose family — covers chat.tsx + new-session.tsx titles with
-	// zero component edits (they use the .font-title utility).
-	if (!a.sessionNameSerif) vars["--font-title"] = "var(--font-prose)";
 	// The session transcript's maximum width (rem). Absent = Full: the
 	// stylesheet's `none` returns, exactly today's full-width column.
 	if (a.transcriptMaxWidth !== null) vars["--lh-transcript-max"] = `${a.transcriptMaxWidth}rem`;
@@ -107,6 +106,9 @@ export function appearanceVars(
 	vars["--lh-heading-weight"] = String(a.mdRendering.headingWeight);
 	return vars;
 }
+
+/** Every variable a look's font set can write (core/themes.ts themeFontVars). */
+const LOOK_FONT_VAR_NAMES = Object.keys(themeFontVars({ fonts: { title: "", ui: "", prose: "", mono: "", titleWeight: 0 } }));
 
 /** Pure: the previously-applied names ABSENT from the next var set —
  *  these get removeProperty so the factory stylesheet value returns.
@@ -206,7 +208,9 @@ export function AppearanceProvider({
 	// commit, descendants' included, so a descendant measuring text in a
 	// layout effect (the adaptive question layout) already sees the new
 	// font and sizes rather than the previous ones.
-	const appliedNamesRef = useRef<Set<string>>(new Set());
+	// Seeded with the look's font names: the server boot may have set them
+	// inline, and switching to a look without fonts must clear them.
+	const appliedNamesRef = useRef<Set<string>>(new Set(LOOK_FONT_VAR_NAMES));
 	useInsertionEffect(() => {
 		if (appliedRef.current === key) return;
 		appliedRef.current = key;

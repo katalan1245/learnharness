@@ -22,13 +22,13 @@ export function CourseChatBar({ link }: { link: ChatCourseLink }) {
 	if (!course) return null;
 	const found = link.lessonId ? findCourseLesson(course.plan, link.lessonId) : null;
 	return (
-		<div data-testid="course-chat-bar" className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border px-3 py-1.5 font-sans text-xs [scrollbar-width:none]">
-			<Link href={`/courses/${course.id}`} data-testid="course-chat-back" className="flex shrink-0 items-center gap-0.5 rounded-full py-1 pr-2 text-muted-foreground hover:text-foreground">
+		<div data-testid="course-chat-bar" className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-[var(--lh-hairline)] bg-foreground/[0.015] px-4 py-1.5 font-sans text-[12.5px] [scrollbar-width:none]">
+			<Link href={`/courses/${course.id}`} data-testid="course-chat-back" className="flex shrink-0 items-center gap-1 rounded-md py-1 pr-2 pl-1 font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
 				<ChevronLeftIcon className="size-3.5" />
 				<span className="max-w-[12rem] truncate">{course.title}</span>
 			</Link>
 			{found && (
-				<span className="shrink-0 uppercase tracking-wide text-muted-foreground/80">{LESSON_KIND_LABEL[found.lesson.kind]}{found.lesson.status === "done" ? " · done" : ""}</span>
+				<span className="lh-pill lh-pill-muted shrink-0">{LESSON_KIND_LABEL[found.lesson.kind]}{found.lesson.status === "done" ? " · done" : ""}</span>
 			)}
 			{found?.lesson.resources.map((r) => {
 				const Icon = r.type === "video" ? PlayCircleIcon : r.type === "paper" ? BookOpenIcon : ExternalLinkIcon;

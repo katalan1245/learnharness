@@ -67,12 +67,50 @@ export interface ThemeFile {
 	colors: ThemeColors;
 }
 
+/** A look's type: CSS font-family stacks for each role, plus the title
+ *  weight. Only built-in looks carry one; every other theme (presets and
+ *  imported files) renders with the stylesheet's Sleek fonts. The stacks
+ *  name next/font variables attached in app/layout.tsx. */
+export interface ThemeFonts {
+	title: string;
+	ui: string;
+	prose: string;
+	mono: string;
+	titleWeight: number;
+}
+
 /** A theme in the catalog: a preset (`builtin`) or an imported file,
  *  addressed by its slug id. */
 export interface Theme extends ThemeFile {
 	id: string;
 	builtin: boolean;
+	/** Built-in looks only (Editorial, Friendly): their font set. */
+	fonts?: ThemeFonts;
 }
+
+const SANS_FALLBACK = "ui-sans-serif, system-ui, sans-serif";
+const SERIF_FALLBACK = "ui-serif, Georgia, serif";
+const MONO_FALLBACK = "ui-monospace, SFMono-Regular, monospace";
+
+/** The Editorial look: a clean grotesk for titles and chrome, a reading
+ *  serif for prose. */
+export const EDITORIAL_FONTS: ThemeFonts = {
+	title: `var(--font-schibsted), ${SANS_FALLBACK}`,
+	ui: `var(--font-schibsted), ${SANS_FALLBACK}`,
+	prose: `var(--font-newsreader), ${SERIF_FALLBACK}`,
+	mono: `var(--font-jetbrains), ${MONO_FALLBACK}`,
+	titleWeight: 640,
+};
+
+/** The Friendly look: rounded display titles, a warm UI sans, a rounded
+ *  reading sans. */
+export const FRIENDLY_FONTS: ThemeFonts = {
+	title: `var(--font-nunito), ${SANS_FALLBACK}`,
+	ui: `var(--font-jakarta), ${SANS_FALLBACK}`,
+	prose: `var(--font-nunito-sans), ${SANS_FALLBACK}`,
+	mono: `var(--font-jetbrains), ${MONO_FALLBACK}`,
+	titleWeight: 800,
+};
 
 /** The theme a record without `appearance.theme` renders. */
 export const DEFAULT_THEME_ID = "default";
@@ -125,12 +163,15 @@ export function isThemeId(value: unknown): value is string {
 	return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 64;
 }
 
-function builtin(name: string, mode: ThemeMode, c: ThemeColors): Theme {
-	return { id: themeIdFromName(name), name, mode, colors: c, builtin: true };
+function builtin(name: string, mode: ThemeMode, c: ThemeColors, fonts?: ThemeFonts): Theme {
+	return { id: themeIdFromName(name), name, mode, colors: c, builtin: true, ...(fonts ? { fonts } : {}) };
 }
 
-/** The presets, in grid order. Default = the app's original dark palette
- *  (app/globals.css carries it as literals; tests pin the two equal).
+/** The presets, in grid order. First the looks (redesign, 2026-12):
+ *  Sleek Dark keeps the `default` id so existing records move onto it
+ *  (app/globals.css carries its palette as literals; tests pin the two
+ *  equal), then Sleek Light, Editorial Paper/Ink and Friendly/Friendly
+ *  Night. Classic = the app's original grey palette.
  *  Catppuccin: base/surface0/surface1, mauve accent, lavender/pink/peach
  *  emphasis; Latte takes mantle/surface0 instead, because surface0 on a
  *  light page reads as a heavy gray slab, and Frappé's bold is flamingo
@@ -144,15 +185,45 @@ function builtin(name: string, mode: ThemeMode, c: ThemeColors): Theme {
 export const BUILTIN_THEMES: readonly Theme[] = [
 	{
 		id: DEFAULT_THEME_ID,
-		name: "Default",
+		name: "Sleek Dark",
 		mode: "dark",
 		builtin: true,
 		colors: {
-			background: "#141414", surface: "#1c1c1c", border: "#434343", text: "#e6e6e6", textMuted: "#8d8d8d",
-			accent: "#8d8d8d", bold: "#e6e6e6", italic: "#e6e6e6", code: "#e6e6e6",
-			error: "#ef4444", success: "#22c55e", warning: "#f59e0b",
+			background: "#0d0d10", surface: "#15151a", border: "#26262d", text: "#ececf1", textMuted: "#9b9ba8",
+			accent: "#8b7cff", bold: "#ffffff", italic: "#c7bfff", code: "#e2b8ff",
+			error: "#f87171", success: "#4ade80", warning: "#fbbf24",
 		},
 	},
+	builtin("Sleek Light", "light", {
+		background: "#fcfcfd", surface: "#ffffff", border: "#e4e4ea", text: "#18181b", textMuted: "#62626e",
+		accent: "#5b4be6", bold: "#0b0b0e", italic: "#4c3fd1", code: "#9d34d8",
+		error: "#dc2626", success: "#15803d", warning: "#b45309",
+	}),
+	builtin("Editorial Paper", "light", {
+		background: "#f6f1e7", surface: "#fbf8f2", border: "#e2d8c6", text: "#28231c", textMuted: "#6b6152",
+		accent: "#9b3d22", bold: "#1c1813", italic: "#5a4632", code: "#8a3a1c",
+		error: "#b42318", success: "#33703a", warning: "#9a5b0c",
+	}, EDITORIAL_FONTS),
+	builtin("Editorial Ink", "dark", {
+		background: "#17140f", surface: "#1f1b16", border: "#36302a", text: "#ece4d4", textMuted: "#a69a86",
+		accent: "#e0956a", bold: "#f6efe2", italic: "#dcc6a3", code: "#e3a77c",
+		error: "#f08470", success: "#93c483", warning: "#e2b660",
+	}, EDITORIAL_FONTS),
+	builtin("Friendly", "light", {
+		background: "#fbf8f3", surface: "#ffffff", border: "#ebe4d8", text: "#2b2540", textMuted: "#6b6480",
+		accent: "#6956f5", bold: "#5a46e0", italic: "#c2367d", code: "#c2410c",
+		error: "#d52e41", success: "#158056", warning: "#b45309",
+	}, FRIENDLY_FONTS),
+	builtin("Friendly Night", "dark", {
+		background: "#16141f", surface: "#211e2c", border: "#363049", text: "#efebf7", textMuted: "#a7a0bb",
+		accent: "#a594ff", bold: "#b9adff", italic: "#ff8cc6", code: "#ffb26b",
+		error: "#ff6b7a", success: "#4ade9b", warning: "#fbbf24",
+	}, FRIENDLY_FONTS),
+	builtin("Classic", "dark", {
+		background: "#141414", surface: "#1c1c1c", border: "#434343", text: "#e6e6e6", textMuted: "#8d8d8d",
+		accent: "#8d8d8d", bold: "#e6e6e6", italic: "#e6e6e6", code: "#e6e6e6",
+		error: "#ef4444", success: "#22c55e", warning: "#f59e0b",
+	}),
 	builtin("Catppuccin Latte", "light", {
 		background: "#eff1f5", surface: "#e6e9ef", border: "#ccd0da", text: "#4c4f69", textMuted: "#6c6f85",
 		accent: "#8839ef", bold: "#7287fd", italic: "#ea76cb", code: "#fe640b",
@@ -205,7 +276,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 	}),
 ];
 
-/** The app's original dark palette, and the fallback for a missing id. */
+/** Sleek Dark: the default look, and the fallback for a missing id. */
 export const DEFAULT_THEME: Theme = BUILTIN_THEMES[0]!;
 
 /** Preset ids are reserved: imports never take them, DELETE refuses them. */
@@ -283,6 +354,22 @@ export function themeVars(c: ThemeColors, mode: ThemeMode): Record<string, strin
 		"--lh-error": c.error,
 		"--lh-success": c.success,
 		"--lh-warning": c.warning,
+	};
+}
+
+/** A look's fonts → CSS variables on <html>. Themes without a font set
+ *  return none, so the stylesheet's Sleek fonts apply. */
+export function themeFontVars(theme: Pick<Theme, "fonts">): Record<string, string> {
+	const f = theme.fonts;
+	if (!f) return {};
+	return {
+		"--font-title": f.title,
+		"--font-ui": f.ui,
+		"--font-prose": f.prose,
+		"--font-mono": f.mono,
+		"--lh-title-weight": String(f.titleWeight),
+		// The stylesheet's Inter-only glyph alternates don't apply.
+		"--lh-ui-features": "normal",
 	};
 }
 

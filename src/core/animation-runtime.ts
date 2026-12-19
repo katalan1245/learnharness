@@ -50,7 +50,7 @@ export function scriptSafe(source: string): string {
 const STYLE = `
 :root{color-scheme:light;--lh-bg:#ffffff;--lh-fg:#1b1d21;--lh-muted:#6b7280;--lh-faint:#e5e7eb;--lh-panel:#f4f5f7;
 --lh-blue:#2563eb;--lh-orange:#ea580c;--lh-green:#16a34a;--lh-red:#dc2626;--lh-purple:#7c3aed;--lh-teal:#0d9488;--lh-yellow:#ca8a04}
-:root[data-scheme=dark]{color-scheme:dark;--lh-bg:#17181b;--lh-fg:#e8e9ec;--lh-muted:#9ca3af;--lh-faint:#33363d;--lh-panel:#202227;
+:root[data-scheme=dark]{color-scheme:dark;--lh-bg:#111115;--lh-fg:#ececf1;--lh-muted:#9b9ba8;--lh-faint:#2a2a32;--lh-panel:#1d1d23;
 --lh-blue:#60a5fa;--lh-orange:#fb923c;--lh-green:#4ade80;--lh-red:#f87171;--lh-purple:#a78bfa;--lh-teal:#2dd4bf;--lh-yellow:#facc15}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--lh-bg);color:var(--lh-fg);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -59,7 +59,7 @@ html,body{margin:0;background:var(--lh-bg);color:var(--lh-fg);font:14px/1.45 ui-
 #lh-stage>svg,#lh-stage>canvas{display:block;width:100%;height:100%}
 #lh-stage svg text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--lh-fg)}
 #lh-caption{min-height:2.9em;padding:8px 12px 6px;display:flex;gap:10px;align-items:baseline}
-#lh-step{flex:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--lh-muted);font-variant-numeric:tabular-nums}
+#lh-step{flex:none;font-size:11.5px;font-weight:500;color:var(--lh-muted);font-variant-numeric:tabular-nums}
 #lh-text{flex:1;font-size:14px}
 #lh-controls{display:flex;align-items:center;gap:4px;padding:4px 8px 8px}
 #lh-controls button{appearance:none;border:0;background:transparent;color:var(--lh-fg);height:32px;min-width:32px;padding:0 6px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:12px;font-variant-numeric:tabular-nums}
