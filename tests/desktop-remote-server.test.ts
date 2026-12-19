@@ -8,7 +8,7 @@ import { runInNewContext } from "node:vm";
 
 const require = createRequire(import.meta.url);
 const { parseServerUrl, readServerTarget, writeServerTarget } = require("../electron/server-target.cjs");
-const { UPDATES_ENABLED } = require("../electron/update-policy.cjs");
+const { UPDATES_ENABLED, installModeFor, releasePageUrl, RELEASES_URL } = require("../electron/update-policy.cjs");
 
 describe("Connect to Server: address parsing", () => {
 	it("keeps only the origin of an https address", () => {
@@ -98,6 +98,13 @@ describe("remote-mode main process", () => {
 	});
 });
 
-it("fork desktop builds never auto-update from the original author's feed", () => {
-	assert.equal(UPDATES_ENABLED, false);
+it("fork desktop builds update from this fork's releases; the Mac build only notifies", () => {
+	assert.equal(UPDATES_ENABLED, true);
+	assert.equal(RELEASES_URL, "https://github.com/katalan1245/learnharness/releases");
+	assert.equal(installModeFor("darwin"), "manual");
+	assert.equal(installModeFor("win32"), "auto");
+	assert.equal(installModeFor("linux"), "auto");
+	assert.equal(releasePageUrl("0.9.3"), `${RELEASES_URL}/tag/v0.9.3`);
+	assert.equal(releasePageUrl("1.0.0-beta.2"), `${RELEASES_URL}/tag/v1.0.0-beta.2`);
+	for (const bad of [null, undefined, "", "../x", "0.9", "0.9.3/../../evil"]) assert.equal(releasePageUrl(bad), `${RELEASES_URL}/latest`);
 });

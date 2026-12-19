@@ -6,9 +6,9 @@
 #     because native .node/dylib can't dlopen from a read-only archive and
 #     server.js process.chdir()s into its own dir;
 #   - the asar holds only the shell (electron/main.cjs + package.json);
-#   - signed + notarized since 2026-10-08 (Developer ID Application cert in
-#     the login keychain; notary credentials in the LH_NOTARY keychain
-#     profile; the profile + team env vars are baked into desktop:dist).
+#   - this fork's Mac build is ad-hoc signed only (identity "-"): no Apple
+#     developer account, so no Developer ID and no notarization. Updates on
+#     Mac are notify-only (electron/update-policy.cjs).
 appId: com.learnharness.LearnHarness
 productName: LearnHarness
 directories:
@@ -135,16 +135,16 @@ mac:
   # reads this string; macOS asks regardless of Electron's own handlers.
   extendInfo:
     NSMicrophoneUsageDescription: "LearnHarness uses the microphone only for speech-to-text input into your sessions."
-  hardenedRuntime: true
+  # Ad-hoc signed (this fork, round 2 part C): Apple Silicon only runs signed
+  # code, and "-" signs the bundle without a certificate. Hardened runtime is
+  # off: it only matters for notarization, and under ad-hoc signing it would
+  # block loading the app's own native libraries. Gatekeeper still asks the
+  # learner to allow the first launch (System Settings → Privacy & Security).
+  identity: "-"
+  hardenedRuntime: false
   entitlements: build/entitlements.mac.plist
-  # Signing + notarization (flipped 2026-10-08): identity auto-detects the
-  # Developer ID Application certificate from the login keychain;
-  # notarize: true makes electron-builder sign → submit to Apple's notary
-  # service → staple the ticket, all inside this one build (credentials
-  # via the LH_NOTARY keychain profile, env baked into desktop:dist).
-  # Adds minutes per build (Apple's scan queue). Verification battery:
-  # codesign --verify --deep / spctl --assess / stapler validate.
-  notarize: true
+  # No notarization without an Apple developer account.
+  notarize: false
 dmg:
   title: "${productName} ${version}"
   # Owner artwork: 540×380 at 1×; the sibling background@2x.png is
@@ -190,14 +190,13 @@ linux:
   # Both targets update via electron-updater 6.8.9. AppImage replaces its
   # own file; deb uses dpkg/apt and may request administrator permission.
 publish:
-  # Update feed = GitHub Releases (decided 2026-10-08): latest-mac.yml +
-  # zip/blockmap live on releases; electron-updater reads them anonymously.
-  # REQUIRES THE REPO TO BE PUBLIC before 0.3.0 ships — anonymous downloads
-  # from a private repo are impossible, and a token baked into the app
-  # would be a leak. desktop:dist passes no --publish flag, so builds never
-  # upload; publishing happens at release time (GH_TOKEN + --publish).
+  # Update feed = this fork's GitHub Releases (round 2 plan, part C):
+  # latest*.yml + installers live on releases; electron-updater reads them
+  # anonymously, so the repo must stay public. desktop:dist passes no
+  # --publish flag, so local builds never upload; the release workflow
+  # publishes on a tag (GH_TOKEN + --publish).
   - provider: github
-    owner: amosblomqvist
+    owner: katalan1245
     repo: learnharness
     # All three CI jobs contribute assets; only the owner publishes it.
     releaseType: draft
