@@ -64,9 +64,9 @@ export function AnimationOutputCard({ output }: { output: unknown }) {
 	if (result.scene.length === 0) {
 		return (
 			<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="animation-card-failed">
-				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground">
 					Animation
-					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
+					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">Failed</span>
 				</div>
 				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The animation could not be built."}</p>
 			</div>

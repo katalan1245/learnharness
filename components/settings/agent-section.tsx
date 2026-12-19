@@ -980,7 +980,7 @@ export function AgentSection({
 						    each agent's own section in prompt-assembly order. */}
 						{sectionedSegments(prompts).map((section) => (
 							<div key={section.id} data-testid={`prompt-section-${section.id}`}>
-								<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">
+								<p className="mb-1 text-xs font-medium tracking-widest text-muted-foreground/70">
 									{section.label}
 								</p>
 								{section.segments.map((info) => <PromptSegmentRow key={info.path}

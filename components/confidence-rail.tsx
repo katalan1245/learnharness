@@ -54,7 +54,7 @@ export function confidenceRailStyle(value: number): CSSProperties {
 // dock's surrounding CONFIDENCE_ROW_PAD supplies its vertical spacing; the
 // rail itself has no separator or extra padding.
 export const QC_CONFIDENCE_ROW = "flex items-center gap-3";
-export const QC_CONFIDENCE_LABEL = "shrink-0 text-xs font-medium uppercase tracking-wide";
+export const QC_CONFIDENCE_LABEL = "shrink-0 text-xs font-medium tracking-wide";
 export const QC_CONFIDENCE_TRACK = "relative h-4 min-w-0 flex-1";
 // The 12px flex gap plus the 8px rail inset balance label and value.
 // The slot fits "100%" exactly, with shorter values centered in it.

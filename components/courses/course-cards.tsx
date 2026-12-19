@@ -44,7 +44,7 @@ export function CoursePlanCard({ part }: PartProps) {
 	return (
 		<div data-testid="course-plan-card" className="my-3 overflow-hidden rounded-2xl lh-surface font-sans">
 			<div className="px-4 pt-3.5 pb-3">
-				<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 					<LibraryIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Course plan
 				</div>
 				<p className="mt-1 font-title text-xl leading-snug tracking-tight">{plan.title}</p>
@@ -119,7 +119,7 @@ export function LessonDoneCard({ part }: PartProps) {
 
 	return (
 		<div data-testid="lesson-done-card" className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
-			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 				<CheckCircle2Icon className="size-3.5 text-[var(--lh-accent-ink)]" /> {done ? "Lesson done" : "Lesson goal reached?"}
 			</div>
 			<p className="mt-2 text-[15px] leading-relaxed">{recap}</p>
@@ -194,7 +194,7 @@ export function CheckpointResultCard({ part }: PartProps) {
 	const retestReady = !result.passed && proposal?.status === "applied" && lesson.status === "todo";
 	return (
 		<div data-testid="checkpoint-result-card" data-passed={result.passed ? "yes" : "no"} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
-			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 				<ClipboardCheckIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> {lesson.kind === "capstone" ? "Final exam" : "Checkpoint"} {result.passed ? "passed" : "missed"}
 			</div>
 			<UnitResults course={course} units={result.units} />
@@ -246,7 +246,7 @@ export function PlanChangeCard({ part }: PartProps) {
 	};
 	return (
 		<div data-testid="plan-change-card" data-status={proposal.status} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
-			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 				<SparklesIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Suggested course change
 			</div>
 			<p className="mt-2 text-[15px] leading-relaxed">{proposal.reason}</p>
@@ -279,7 +279,7 @@ export function CapstoneChoiceCard({ part }: PartProps) {
 	const lesson = link?.lessonId && course ? findCourseLesson(course.plan, link.lessonId)?.lesson : undefined;
 	return (
 		<div data-testid="capstone-card" data-mode={mode} className="my-3 rounded-2xl lh-surface px-4 py-3.5 font-sans">
-			<div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 				<TrophyIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Capstone: {mode}
 			</div>
 			{mode === "project" ? (

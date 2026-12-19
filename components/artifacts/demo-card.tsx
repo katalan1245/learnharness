@@ -113,9 +113,9 @@ export function DemoOutputCard({
 	if (failed) {
 		return (
 			<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="demo-card-failed">
-				<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground">
 					Interactive demo
-					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
+					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">Failed</span>
 				</div>
 				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The demo could not be built."}</p>
 			</div>
@@ -170,7 +170,7 @@ function DemoFrame({
 			   figure card's grammar plus a name. Switch + download far right. */}
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex min-w-0 items-baseline gap-2">
-					<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+					<span className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
 						interactive demo
 					</span>
 					<span className="truncate text-xs font-medium tracking-wide text-foreground">{title}</span>

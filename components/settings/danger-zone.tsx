@@ -39,7 +39,7 @@ export function DangerZone() {
 	const opener = useRef<HTMLButtonElement>(null);
 	return (
 		<div data-testid="danger-zone" className="mt-6 rounded-md border border-destructive/40 px-3 py-2">
-			<p className="mb-1 text-xs font-medium uppercase tracking-wide text-destructive">Danger zone</p>
+			<p className="mb-1 text-xs font-medium tracking-wide text-destructive">Danger zone</p>
 			<SettingsRow label="Clear all data"
 				hint="Deletes sessions, courses, the knowledge graph, background jobs, uploaded files and papers. Keeps settings, API keys, subscriptions, plugins and the password.">
 				<Button ref={opener} type="button" variant="destructive" size="sm" data-testid="clear-data-open" onClick={() => setOpen(true)}>

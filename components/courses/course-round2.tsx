@@ -24,7 +24,7 @@ export function SuggestedChanges({ course, busy, onApply, onDismiss }: {
 	if (pending.length === 0) return null;
 	return (
 		<section data-testid="course-proposals" className="mt-5 rounded-2xl lh-surface border-[var(--lh-accent-line)]! bg-[linear-gradient(180deg,var(--lh-accent-soft),transparent_60%)] px-4 py-3.5">
-			<h2 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<h2 className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
 				<SparklesIcon className="size-3.5 text-[var(--lh-accent-ink)]" /> Suggested changes
 			</h2>
 			<ul className="mt-2 space-y-3">

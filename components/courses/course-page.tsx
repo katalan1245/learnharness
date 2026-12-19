@@ -173,7 +173,7 @@ function LessonRow({ course, lesson, open, busy, onToggle, onOpen, onDone, onReo
 			</button>
 			{open && (
 				<div data-testid="course-lesson-detail" className="space-y-2 px-3.5 pb-3.5 pl-[3.25rem] text-sm">
-					<p className="text-xs uppercase tracking-wide text-muted-foreground">{LESSON_KIND_LABEL[lesson.kind]}{lesson.kind === "capstone" && lesson.capstoneMode ? ` · ${lesson.capstoneMode}` : ""}{state === "skipped" ? " · skipped" : ""}</p>
+					<p className="text-xs font-medium tracking-wide text-muted-foreground">{LESSON_KIND_LABEL[lesson.kind]}{lesson.kind === "capstone" && lesson.capstoneMode ? ` · ${lesson.capstoneMode}` : ""}{state === "skipped" ? " · skipped" : ""}</p>
 					{state === "locked" && lock === "checkpoint" && <p className="text-muted-foreground">Unlocks when the previous module&apos;s checkpoint is passed.</p>}
 					<p className="leading-relaxed">{lesson.goal}</p>
 					{lesson.exercises && <p className="leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Practice: </span>{lesson.exercises}</p>}

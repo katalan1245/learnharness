@@ -57,7 +57,7 @@ function DispatchStatusLine({ label, outcome }: { label: string; outcome?: Dispa
 	return (
 		<div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid={outcome ? "dispatch-settled" : "dispatch-unavailable"}>
 			<Icon className={outcome === "error" ? "size-3.5 text-error" : "size-3.5"} />
-			<span className="font-medium uppercase tracking-wide">{label}</span>
+			<span className="font-medium tracking-wide">{label}</span>
 			<span>{outcome === "error" ? "failed" : outcome === "done" ? "finished" : "Status unavailable"}</span>
 		</div>
 	);
@@ -72,7 +72,7 @@ function DispatchRefusedCard({ label, line, button }: { label: string; line: str
 			data-testid="dispatch-refused"
 		>
 			<SettingsIcon className="size-3.5" />
-			<span className="font-medium uppercase tracking-wide">{label}</span>
+			<span className="font-medium tracking-wide">{label}</span>
 			<span>{line}</span>
 			{ctx && (
 				<button
@@ -107,7 +107,7 @@ function DispatchActivityCard({ job, label }: { job: DispatchJobStatus; label: s
 			className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]"
 			data-testid="dispatch-card"
 		>
-			<div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground">
 				{/* The working-state grammar (owner, streaming round 2026-10-01):
 				    the Braille spinner replaces the pulsing dot — one indicator
 				    everywhere. This is the ONLY dispatch-card change; the card's

@@ -110,7 +110,7 @@ export function StatsBar({
 	const costLabel = planCostLabel(pricedCount > 0 ? cost : null, cliBilled ? [...providers, "CLI"] : providers);
 
 	const detail = (<>
-						<div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="mb-2 text-xs font-medium tracking-wide text-muted-foreground">
 							Session stats
 						</div>
 						<div className="flex flex-col gap-1 text-muted-foreground">
@@ -143,7 +143,7 @@ export function StatsBar({
 						</div>
 						{turns.length > 0 && (
 							<>
-								<div className="mb-1 mt-2.5 border-t pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+								<div className="mb-1 mt-2.5 border-t pt-2 text-xs font-medium tracking-wide text-muted-foreground">
 									Turns
 								</div>
 								<ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
@@ -192,7 +192,7 @@ export function StatsBar({
 					<div className="flex flex-col gap-5 px-5 pb-6 font-sans text-[15px] text-muted-foreground">
 						{leadingSlot && <div className="lh-phone-mode flex justify-center [&_button]:min-h-9 [&_button]:px-4 [&_button]:text-[13px]">{leadingSlot}</div>}
 						<div className="flex flex-col gap-2">
-							<span className="text-[13px] uppercase tracking-wide">Model</span>
+							<span className="text-[13px] font-medium tracking-wide">Model</span>
 							<div className="flex flex-wrap gap-2 [&_button]:min-h-9"><ModelControl chatId={chatId} onModelChange={modelChanged} /></div>
 						</div>
 						{(chatId || turns.length > 0) && <div className="text-[14px] [&_.text-xs]:text-[13px]">{detail}</div>}
