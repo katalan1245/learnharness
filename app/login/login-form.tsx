@@ -44,7 +44,7 @@ export default function LoginForm({ next }: { next?: string }) {
 		<main className="flex min-h-dvh items-center justify-center bg-background px-6 text-foreground">
 			<form onSubmit={submit} className="flex w-full max-w-xs flex-col items-center gap-5">
 				<LhMark className="size-14" />
-				<h1 className="font-ui text-sm font-medium tracking-widest text-muted-foreground">LearnHarness</h1>
+				<h1 className="font-ui text-sm font-medium text-muted-foreground">LearnHarness</h1>
 				<Input
 					type="password"
 					autoComplete="current-password"
