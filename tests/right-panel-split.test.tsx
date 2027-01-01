@@ -25,7 +25,7 @@ const tree = (view = "first") => <><Page view={view} /><PluginWidgets /></>;
 async function fixture(storage = new Map<string, string>()) {
 	const panels: Record<string, PluginSidePanelRegistration> = {};
 	const f = await mountPluginChrome({ activate(context) {
-		for (const [id, title] of [["alpha", "Alpha"], ["beta", "Beta"], ["gamma", "Gamma"]]) panels[id] = context.registerSidePanel({ id, title, mount(root) {
+		for (const [id, title] of [["alpha", "Alpha"], ["beta", "Beta"], ["gamma", "Gamma"]] as const) panels[id] = context.registerSidePanel({ id, title, mount(root) {
 			const input = root.ownerDocument.createElement("input"); input.dataset.input = id; root.append(input);
 		} });
 	} }, tree(), { prepareDom(dom) {
