@@ -1,5 +1,5 @@
 /**
- * COURSES (docs/courses-plan.md): a long, structured way to learn a big
+ * COURSES (docs/archive/courses-plan.md): a long, structured way to learn a big
  * subject. A planner chat interviews the learner, probes, researches and
  * writes the plan (modules → lessons with prerequisites); the course then
  * runs the lessons, each one an ordinary teaching chat linked back here.

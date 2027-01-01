@@ -20,7 +20,7 @@ export const PHONE_RAIL_WIDTH = 64;
  * from the Sessions header). Shown only on the phone home ("/"); pushed screens (a session,
  * a plugin page) hide it and show a back arrow instead. Sideways it becomes
  * a rail on the left edge with the same buttons, stacked
- * (docs/landscape-iphone-plan.md).
+ * (docs/archive/landscape-iphone-plan.md).
  */
 export function PhoneTabBar() {
 	const router = useRouter();

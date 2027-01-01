@@ -1,5 +1,5 @@
 /**
- * Daily reminders (docs/night-plan.md, group B): the pure rules. When a
+ * Daily reminders (docs/archive/night-plan.md, group B): the pure rules. When a
  * device's reminder is due, how it backs off when ignored, and what it says.
  *
  *  - One reminder a day at the device's time (default 19:00) in the phone's

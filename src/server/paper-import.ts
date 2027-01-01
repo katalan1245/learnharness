@@ -1,5 +1,5 @@
 /**
- * Add a paper from a link (docs/courses-plan.md, round 1; part 5 of the
+ * Add a paper from a link (docs/archive/courses-plan.md, round 1; part 5 of the
  * paper reader plan): download a PDF into uploads so the paper reader can
  * open it. Used by course research (papers attached to lessons) and by the
  * composer's "Paper from link".

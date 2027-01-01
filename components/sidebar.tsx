@@ -678,7 +678,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const tree = useMemo(() => {
 		if (!chats) return null;
 		// Course chats (planning and lessons) live on their course page; they
-		// show here only while searching (docs/courses-plan.md).
+		// show here only while searching (docs/archive/courses-plan.md).
 		const searchingNow = query.trim() !== "";
 		const include = (c: ChatListItem) => (searchingNow || !c.course) && (kindFilter === "all" || (c.kind ?? "teach") === kindFilter);
 		const built = buildSessionTree(chats, organization, { query, include });

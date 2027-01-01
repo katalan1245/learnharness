@@ -1,5 +1,5 @@
 /**
- * The paper reader's API (docs/paper-reader-plan.md), cloud mode only:
+ * The paper reader's API (docs/archive/paper-reader-plan.md), cloud mode only:
  *
  *   GET  /api/papers                → every uploaded PDF across sessions
  *   GET  /api/papers/file?path=…    → the PDF's bytes

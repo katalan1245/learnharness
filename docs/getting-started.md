@@ -1,6 +1,6 @@
 # Getting started
 
-Download LearnHarness from [learnharness.ai](https://learnharness.ai) or [GitHub Releases](https://github.com/amosblomqvist/learnharness/releases). For running from source, see [Development](development.md).
+Use LearnHarness from your own [cloud server](cloud-deploy.md) (the iPhone app, a browser, or the desktop app connected to it), or install the desktop app from this fork's [releases page](https://github.com/katalan1245/learnharness/releases). For running from source, see [Development](development.md). On the iPhone, see [The iPhone app](iphone.md).
 
 ## Connect models
 
@@ -87,4 +87,4 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
-Packaged apps support updates under **Settings → General**. Development builds do not run the updater. Report problems through [GitHub Issues](https://github.com/amosblomqvist/learnharness/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
+Packaged apps support updates under **Settings → General** (the Mac build shows a download link instead of updating itself). Development builds do not run the updater. Report problems through [GitHub Issues](https://github.com/katalan1245/learnharness/issues), with reproduction steps and the app/OS version rather than private learning records or keys.

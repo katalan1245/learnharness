@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { checkpointUnitTitle, coursePace, describePlanOp, type Course, type CourseLesson, type PlanProposal } from "@/src/core";
 
 /**
- * Course round 2 on the course page (docs/round2-plan.md): suggested plan
+ * Course round 2 on the course page (docs/archive/round2-plan.md): suggested plan
  * changes, the optional weekly pace, and a checkpoint's latest result.
  */
 

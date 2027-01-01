@@ -8,7 +8,7 @@ import { isSubagentSteer } from "@/components/transcript-rows";
 import { cn } from "@/lib/utils";
 
 /**
- * The sideways lesson's media dock (docs/landscape-iphone-plan.md): on a
+ * The sideways lesson's media dock (docs/archive/landscape-iphone-plan.md): on a
  * phone turned sideways, the lesson's latest video / demo / picture sits on
  * the left and the chat scrolls on the right. In the chat each media result
  * becomes a one-line chip; tapping an older chip docks that one. A new

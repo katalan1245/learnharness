@@ -12,7 +12,7 @@ import { LESSON_KIND_LABEL } from "./lesson-kind";
 export const CourseLinkContext = createContext<(ChatCourseLink & { chatId?: string }) | null>(null);
 
 /**
- * The thin bar under a course chat's header (docs/courses-plan.md): back to
+ * The thin bar under a course chat's header (docs/archive/courses-plan.md): back to
  * the course, the lesson's kind, and its attached material. Saved papers
  * open in the paper reader; other material opens in the browser.
  */

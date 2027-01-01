@@ -1,4 +1,4 @@
-/** The paper reader's server side (docs/paper-reader-plan.md). */
+/** The paper reader's server side (docs/archive/paper-reader-plan.md). */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

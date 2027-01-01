@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ProgressPayload } from "@/src/core";
 import { useServerEvent } from "@/components/server-events";
 
-/** Client side of GET /api/progress (docs/night-plan.md, group C). */
+/** Client side of GET /api/progress (docs/archive/night-plan.md, group C). */
 
 const REFRESH_MS = 60_000;
 

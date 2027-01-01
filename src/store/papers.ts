@@ -1,5 +1,5 @@
 /**
- * The paper reader's saved state (docs/paper-reader-plan.md): per paper, the
+ * The paper reader's saved state (docs/archive/paper-reader-plan.md): per paper, the
  * last page you read and your highlights with optional notes. One JSON file
  * per paper under <data>/papers/, keyed by a hash of the PDF's path, so the
  * iPhone and the PC read and write the same record.

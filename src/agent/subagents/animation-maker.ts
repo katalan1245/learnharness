@@ -14,7 +14,7 @@ import { getHeadless, type AnimationFramesResult, type HeadlessApi } from "./hea
 import { streamOnce, toolText } from "./visual-maker.ts";
 
 /**
- * The animation maker (docs/animations-plan.md): writes ONE short animated
+ * The animation maker (docs/archive/animations-plan.md): writes ONE short animated
  * explanation as a scene script for the player runtime
  * (src/core/animation-runtime.ts), renders frames of it in the headless
  * browser, LOOKS at them, and iterates — the visual maker's doctrine,

@@ -34,7 +34,7 @@ export interface ChatRecord {
 	kind?: ChatKind;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
-	/** The course this chat belongs to (docs/courses-plan.md): no lessonId =
+	/** The course this chat belongs to (docs/archive/courses-plan.md): no lessonId =
 	 *  the course's planning chat. Course chats stay out of the Sessions lists. */
 	course?: ChatCourseLink;
 	/** Append-only usage log, separate from message history: one entry per billed

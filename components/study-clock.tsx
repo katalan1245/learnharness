@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { activeCredit, dayKeyIn, isStudyPath, MAX_HEARTBEAT_SECONDS, type ActiveClockState } from "@/src/core";
 
 /**
- * The study clock (docs/night-plan.md, group C): counts ACTIVE study time on
+ * The study clock (docs/archive/night-plan.md, group C): counts ACTIVE study time on
  * this device and sends it to the server in small heartbeats, so the phone
  * and the PC add up. Time counts in a session (lessons, practice, papers and
  * videos) or the Flashcards review, while the window is in front and was

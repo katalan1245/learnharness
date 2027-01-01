@@ -1,5 +1,5 @@
 /**
- * Which server the desktop window talks to (Phase 7, docs/cloud-sync-plan.md).
+ * Which server the desktop window talks to (Phase 7, docs/archive/cloud-sync-plan.md).
  *
  *   local  — the default and the original behavior: spawn the bundled server
  *            on 127.0.0.1 with this PC's data folder.

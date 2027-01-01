@@ -1,4 +1,4 @@
-/** Teacher animations (docs/animations-plan.md): the player document, the
+/** Teacher animations (docs/archive/animations-plan.md): the player document, the
  *  maker's look-before-finish loop (faux model, fake browser), the job
  *  contracts, and the teacher tool. No real browser or provider. */
 import assert from "node:assert/strict";

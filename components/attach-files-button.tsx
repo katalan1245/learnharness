@@ -99,7 +99,7 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const choosingFolder = useRef(false);
 	const [open, setOpen] = useState(false);
 	const [notice, setNotice] = useState("");
-	// Paper from link (cloud, docs/courses-plan.md): the menu's third choice.
+	// Paper from link (cloud, docs/archive/courses-plan.md): the menu's third choice.
 	const [linkMode, setLinkMode] = useState(false);
 	const [link, setLink] = useState("");
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);

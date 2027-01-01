@@ -9,7 +9,7 @@ import { PhoneSheet } from "@/components/phone/sheet";
 import { buildAnimationDocument, type AnimationResult, type ArtifactPartProps } from "@/src/core";
 
 /**
- * Teacher animations (docs/animations-plan.md). The tool part shows the
+ * Teacher animations (docs/archive/animations-plan.md). The tool part shows the
  * live dispatch card; the delivered steer renders AnimationOutputCard: the
  * scene inside the player runtime (src/core/animation-runtime.ts) in a
  * sandboxed iframe (allow-scripts only). The card tells the frame the app's

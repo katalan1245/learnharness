@@ -1,4 +1,4 @@
-/** Courses round 2 (docs/round2-plan.md): soft lock, pace, plan changes,
+/** Courses round 2 (docs/archive/round2-plan.md): soft lock, pace, plan changes,
  *  checkpoints with fix lessons and retests, and the capstone choice. */
 import assert from "node:assert/strict";
 import fs from "node:fs";

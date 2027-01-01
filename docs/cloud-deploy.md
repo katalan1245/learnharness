@@ -172,25 +172,31 @@ servers; the teacher then works from the video's chapters and description.
 
 The desktop app from this fork can show your cloud server instead of its own local data, so
 your PC and your iPhone see the same sessions. The original author's downloads cannot do
-this; build the app from this repository once on each computer.
+this.
 
-### Build it
+### Install it
 
-You need Node.js 26 (the version the release builds use) and Git. In a checkout of this repository:
+Download the installer from this fork's
+[releases page](https://github.com/katalan1245/learnharness/releases):
+
+- **Windows:** `LearnHarness-<version>-x64-setup.exe`. The installer is not signed, so Windows
+  SmartScreen may warn: choose **More info → Run anyway**. It updates itself from this fork's
+  releases.
+- **Mac (Apple silicon):** the `.dmg`. Drag LearnHarness to Applications. The app is not signed;
+  if macOS refuses to open it, Control-click it in Applications and choose **Open**. It can't
+  update itself, so it tells you when a new version is out, with a download link.
+
+Installing over the original app keeps your local data: both use the same data folder.
+
+### Or build it yourself
+
+You need Node.js 26 (the version the release builds use) and Git. In a checkout of this
+repository:
 
 ```bash
 npm ci
-```
-
-```bash
 npm run plugins:setup
-```
-
-```bash
 npm run build
-```
-
-```bash
 node scripts/build-server.mjs
 ```
 
@@ -200,8 +206,7 @@ Then, on **Windows**:
 npx electron-builder --win --x64 --publish never
 ```
 
-It writes `dist\LearnHarness-<version>-x64-setup.exe`. Run it. The installer is not signed,
-so Windows SmartScreen may warn: choose **More info → Run anyway**.
+It writes `dist\LearnHarness-<version>-x64-setup.exe`.
 
 On a **Mac** with Apple silicon (for an Intel Mac use `--x64` instead of `--arm64`):
 
@@ -209,14 +214,7 @@ On a **Mac** with Apple silicon (for an Intel Mac use `--x64` instead of `--arm6
 CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --publish never -c.mac.notarize=false
 ```
 
-It writes a `.dmg` in `dist/`. Open it and drag LearnHarness to Applications. The app is
-not signed; if macOS refuses to open it, Control-click it in Applications and choose
-**Open**.
-
-Installing over the original app keeps your local data: both use the same data folder.
-
-This build **never updates itself**. The original app updates from its author's releases,
-which would replace your version. To update, pull this repository and build again.
+It writes a `.dmg` in `dist/`.
 
 ### Connect it
 

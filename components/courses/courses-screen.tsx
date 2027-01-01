@@ -9,7 +9,7 @@ import { courseOpeningPrompt, createCourse, useCourses } from "./course-client";
 import { formatMinutes } from "./lesson-kind";
 
 /**
- * The Courses list (docs/courses-plan.md): the phone's Courses tab and the
+ * The Courses list (docs/archive/courses-plan.md): the phone's Courses tab and the
  * PC's /courses page. Each row shows progress and the next lesson; New
  * course asks for the subject and opens the planner.
  */

@@ -1,5 +1,5 @@
 /**
- * The course store (docs/courses-plan.md): one JSON file per course under
+ * The course store (docs/archive/courses-plan.md): one JSON file per course under
  * <data>/courses/, written atomically. Every change announces
  * "courses-changed" so open course screens on the phone and PC refetch.
  *

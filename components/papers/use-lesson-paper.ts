@@ -7,7 +7,7 @@ import { fetchPapers, stashPaperAsk, takePaperAsk } from "@/components/papers/pa
 export interface OpenPaper { path: string; page?: number }
 
 /**
- * A lesson's paper reader state (docs/paper-reader-plan.md):
+ * A lesson's paper reader state (docs/archive/paper-reader-plan.md):
  * - which paper is open, and at which page (a chip, a citation, or the
  *   Papers list's "?paper=…&page=…" link);
  * - "Ask" (owner 2026-12-18: always the lesson the paper belongs to — the

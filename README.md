@@ -16,7 +16,7 @@
   <a href="https://github.com/katalan1245/learnharness/issues">Issues</a>
 </p>
 
-This is a personal fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist, used as one learning environment across an iPhone and a computer. It keeps the original teaching method and adds a new look, a cloud server, courses, papers, videos and study tracking. The original project, its website and its community are upstream; please don't report this fork's problems there.
+This is a personal fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist, used as one learning environment across an iPhone and a computer. It keeps the original teaching method and adds six looks, a cloud server with an iPhone app, courses, papers, videos and study tracking. The original project, its website and its community are upstream; please don't report this fork's problems there.
 
 LearnHarness uses AI agents to plan and teach lessons from your current understanding to your goal. It builds a detailed picture of what you understand and how you reason. That picture is updated as you learn.
 
@@ -26,18 +26,17 @@ Instead of just giving you an explanation, it uses your answers and thinking to 
 
 ## What's in this fork
 
-- **Six looks.** Sleek Dark (default), Sleek Light, Editorial Paper, Editorial Ink, Friendly and Friendly Night, each a color palette and a font set. The older color themes are still there.
+- **Six looks.** Sleek Dark (default), Sleek Light, Editorial Paper, Editorial Ink, Friendly and Friendly Night, each a color palette and a font set. The older color themes are still there. ([guide](docs/themes.md))
 - **One server for every device.** Run LearnHarness on a server (Railway is the easiest) and open it from the iPhone Home Screen app, a browser, or the desktop app. Everything lives in one place, so there is nothing to sync. See [Cloud server](docs/cloud-deploy.md).
-- **An iPhone app.** The Home Screen app has its own layouts, upright and sideways, with model menus as bottom sheets and a Focus mode that hides everything but the lesson.
-- **Courses.** A planner interviews you, checks what you know, researches the field and builds modules and lessons. Each lesson opens as a teaching session that knows the course.
-- **Papers.** Read PDFs in the app with highlights, notes and Ask about a passage. Turn a highlight into a flashcard with **Make card**, and search the full text, highlights and notes of every paper.
-- **Flashcards** with spaced review, made from lessons or papers.
-- **Videos in lessons**, with **video notes**: pause, note the moment, and jump back to it later.
+- **An iPhone app.** The Home Screen app has its own layouts, upright and sideways, with model menus as bottom sheets and a Focus mode that hides everything but the lesson. ([guide](docs/iphone.md))
+- **Courses.** A planner interviews you, checks what you know, researches the field and builds modules and lessons. Each lesson opens as a teaching session that knows the course. ([guide](docs/courses.md))
+- **Papers.** Read PDFs in the app with highlights, notes and Ask about a passage. Turn a highlight into a flashcard with **Make card**, and search the full text, highlights and notes of every paper. ([guide](docs/papers.md))
+- **Videos in lessons**, with **video notes**: pause, note the moment, and jump back to it later. ([guide](docs/videos-and-animations.md))
 - **Animations** and interactive demos that the teacher builds for a step.
-- **Side-by-side panels.** A paper, a demo, the Drawing Pad and the **Session Structure** timeline can sit next to each other beside the lesson.
-- **Progress.** Study time across devices, streaks, a 12-week calendar, cards reviewed, lessons finished and the topics that grew most.
-- **Daily reminders on the iPhone.** One push a day with the cards due and the next lesson, which backs off when you're busy and skips days you've already studied.
-- **Shortcuts you can change**, with one-key bindings and moving between panels by keyboard.
+- **Side-by-side panels.** A paper, a demo, the Drawing Pad and the **Session Structure** timeline can sit next to each other beside the lesson. ([guide](docs/panels.md))
+- **Progress.** Study time across devices, streaks, a 12-week calendar, cards reviewed, lessons finished and the topics that grew most. ([guide](docs/progress-and-reminders.md))
+- **Daily reminders on the iPhone.** One push a day with the cards due and the next lesson, which backs off when you're busy and skips days you've already studied. ([guide](docs/progress-and-reminders.md#daily-reminders-on-the-iphone))
+- **Shortcuts you can change**, with one-key bindings and moving between panels by keyboard. ([guide](docs/keyboard.md))
 
 ## How it works
 

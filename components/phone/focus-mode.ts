@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
- * Focus mode (docs/landscape-iphone-plan.md §4): on a phone, a lesson can
+ * Focus mode (docs/archive/landscape-iphone-plan.md §4): on a phone, a lesson can
  * hide its header so the lesson takes the whole screen. The choice is kept
  * per device (localStorage), so the next lesson opens in focus too.
  */

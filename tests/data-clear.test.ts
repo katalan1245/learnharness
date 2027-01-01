@@ -1,4 +1,4 @@
-/** Clear all data (docs/round2-plan.md part B): exactly the learning-data
+/** Clear all data (docs/archive/round2-plan.md part B): exactly the learning-data
  *  folders are emptied; settings, keys, plugins and graph display settings
  *  survive; the route needs DELETE and passes the API access checks. */
 import assert from "node:assert/strict";

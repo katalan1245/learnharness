@@ -1,5 +1,5 @@
 /**
- * The Progress dashboard on the server (docs/night-plan.md, group C):
+ * The Progress dashboard on the server (docs/archive/night-plan.md, group C):
  * study-time heartbeats in, the Progress payload out, plus the two reads
  * the reminders use (studiedToday, weeklySummary).
  *

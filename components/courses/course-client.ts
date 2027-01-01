@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Course, CourseLesson, CourseSummary } from "@/src/core";
 import { useServerEvent } from "@/components/server-events";
 
-/** Client side of /api/courses (docs/courses-plan.md). */
+/** Client side of /api/courses (docs/archive/courses-plan.md). */
 
 async function json<T>(res: Response): Promise<T> {
 	const body = await res.json().catch(() => ({})) as T & { error?: string };

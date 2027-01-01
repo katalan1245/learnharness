@@ -5,7 +5,7 @@ each delivered as its own PR in this order: A, B, C.
 
 ## A. Courses round 2
 
-Builds on `docs/courses-plan.md` (round 1, live).
+Builds on `docs/archive/courses-plan.md` (round 1, live).
 
 ### Decisions
 

@@ -61,4 +61,4 @@ Order (your choice): **animations → redesign → desktop app**. Each ships as 
   3. I write an exact plan for your approval, then implement it as its own PR.
 
 ## C. Desktop app (after the redesign)
-- As already approved in `docs/round2-plan.md` part C: Mac (Apple Silicon, unsigned, notify plus download link) and Windows (auto-update), updating from your fork.
+- As already approved in `docs/archive/round2-plan.md` part C: Mac (Apple Silicon, unsigned, notify plus download link) and Windows (auto-update), updating from your fork.

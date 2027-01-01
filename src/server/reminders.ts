@@ -1,5 +1,5 @@
 /**
- * Daily reminders on the server (docs/night-plan.md, group B): web push to
+ * Daily reminders on the server (docs/archive/night-plan.md, group B): web push to
  * the Home Screen app, the once-a-minute scheduler inside the always-on
  * server process, and the HTTP handlers behind /api/reminders.
  *

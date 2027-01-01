@@ -34,7 +34,7 @@ import { LessonMediaChip, lessonMediaOf, useLessonDock } from "@/components/phon
  */
 export function SubagentSteerCard({ message, inDock = false }: { message: LhViewMessage; inDock?: boolean }) {
 	// Sideways phone lesson: media lives in the dock on the left; the chat
-	// keeps a one-line chip in its place (docs/landscape-iphone-plan.md).
+	// keeps a one-line chip in its place (docs/archive/landscape-iphone-plan.md).
 	const dock = useLessonDock();
 	const media = dock && !inDock ? lessonMediaOf(message) : null;
 	if (media) return <LessonMediaChip item={media} />;

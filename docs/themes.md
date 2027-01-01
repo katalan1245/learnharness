@@ -1,8 +1,20 @@
 # Themes
 
-**Settings → Appearance → Theme** sets the app's UI palette.
-LearnHarness ships eleven presets: Default (the original dark palette), Catppuccin
-Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé Pine Dawn, Gruvbox Dark, Ivory, Pastel, and NvChad Onedark.
+**Settings → Appearance** chooses a **look**: a color palette and a font set. A look changes
+colors and fonts, never the layout.
+
+| Look | Mode | Fonts (titles, UI and reading) |
+| --- | --- | --- |
+| **Sleek Dark** (default) | dark | Inter |
+| **Sleek Light** | light | Inter |
+| **Editorial Paper** | light | Schibsted Grotesk, with Newsreader (serif) for reading |
+| **Editorial Ink** | dark | Schibsted Grotesk, with Newsreader (serif) for reading |
+| **Friendly** | light | Nunito and Plus Jakarta Sans |
+| **Friendly Night** | dark | Nunito and Plus Jakarta Sans |
+
+Below the six looks are the older color presets, which use Sleek's fonts: Classic (the
+original dark palette), Catppuccin Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé
+Pine Dawn, Gruvbox Dark, Ivory, Pastel, and NvChad Onedark, plus any themes you import.
 Each theme declares whether it is dark or light. The native window background
 follows the effective background, including your override; native control symbols
 choose a contrasting ink. Mermaid diagrams follow the theme's light/dark mode.

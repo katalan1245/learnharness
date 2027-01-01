@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * THE PHONE BREAKPOINT (Phase 6, docs/cloud-sync-plan.md): below 768 px
+ * THE PHONE BREAKPOINT (Phase 6, docs/archive/cloud-sync-plan.md): below 768 px
  * wide the app uses the phone layout, and so does a short touch screen
  * (a phone turned sideways: wider than 768 px but under 512 px tall).
  * app/globals.css redefines Tailwind's `md` / `max-md` with the same
@@ -14,7 +14,7 @@ import { useSyncExternalStore } from "react";
  * hides desktop-only chrome before then, so a phone never flashes it.
  */
 export const PHONE_QUERY = "(width < 48rem), (height < 32rem) and (pointer: coarse)";
-/** The phone layout turned sideways (docs/landscape-iphone-plan.md). */
+/** The phone layout turned sideways (docs/archive/landscape-iphone-plan.md). */
 export const PHONE_LANDSCAPE_QUERY = "(height < 32rem) and (pointer: coarse) and (orientation: landscape)";
 
 // No matchMedia (test DOMs, very old engines) reads as "not a phone": the

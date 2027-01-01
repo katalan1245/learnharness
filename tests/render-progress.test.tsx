@@ -1,4 +1,4 @@
-/** The Progress dashboard's view (docs/night-plan.md, group C): SSR of the
+/** The Progress dashboard's view (docs/archive/night-plan.md, group C): SSR of the
  *  pure presentation over a payload. */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;

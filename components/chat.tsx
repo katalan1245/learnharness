@@ -317,7 +317,7 @@ export function Chat({
 	course,
 }: {
 	chatId: string;
-	/** The course this chat belongs to (docs/courses-plan.md). */
+	/** The course this chat belongs to (docs/archive/courses-plan.md). */
 	course?: ChatCourseLink;
 	title: string;
 	initialMessages: LhMessage[];
@@ -771,7 +771,7 @@ export function Chat({
 	const recordComposerText = useCallback((v: string) => {
 		textRef.current = v; composerEditRevision.current++;
 	}, []);
-	// The paper reader (docs/paper-reader-plan.md): the open paper, and
+	// The paper reader (docs/archive/paper-reader-plan.md): the open paper, and
 	// "Ask" / "Explain simpler" landing in this composer, ready to send.
 	const insertIntoComposer = useCallback((t: string) => {
 		applyText(textRef.current.trim() ? `${textRef.current.trimEnd()}\n\n${t}` : t);
