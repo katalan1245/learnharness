@@ -118,3 +118,15 @@ describe("interceptor definition capture and deterministic ordering", () => {
 		assert.deepEqual(entries.sort(comparePluginSubmissionInterceptors).map(item => [item.pluginId, item.definition.id]), [["z", "z"], ["a", "a"], ["a", "z"], ["z", "a"]]);
 	});
 });
+
+describe("large submission images", () => {
+	it("accepts a multi-megabyte base64 image without overflowing the regex stack", () => {
+		const data = Buffer.alloc(12 * 1024 * 1024, 7).toString("base64");
+		assert.equal(preparePluginSubmissionImage({ type: "image", mimeType: "image/png", data }).data.length, data.length);
+	});
+	it("still rejects empty, misaligned and misplaced-padding data", () => {
+		for (const data of ["", "abc", "a=bc", "ab=c"]) {
+			assert.throws(() => preparePluginSubmissionImage({ type: "image", mimeType: "image/png", data }), undefined, data);
+		}
+	});
+});

@@ -131,6 +131,37 @@ export function resolvedChartFont(el?: Element | null): string | undefined {
 }
 
 /** Synchronously render one Mermaid-syntax chart source to an SVG string. */
+/** Does `statement` parse as a sequence-diagram statement on its own? */
+function isSequenceStatement(statement: string): boolean {
+	try { render(`sequenceDiagram\n${statement}`, { ...PELE_RENDER_OPTIONS, measurer: SSR_MEASURER }); return true; } catch { return false; }
+}
+
+/** In a sequence diagram, ";" separates statements, so a message like
+ *  `K->>K: pull the image; CNI: assign an IP` breaks. For each ";" in a
+ *  message's text, keep it as a separator when what follows is a statement
+ *  of its own (`; title Overview`, `; A-->>K: ok`), else escape it as
+ *  `#59;` so it shows as text. Null when there is nothing to change. */
+export function escapeSequenceSemicolons(chart: string): string | null {
+	const lines = chart.split("\n");
+	if (!/^\s*sequenceDiagram\b/.test(lines[0] ?? "")) return null;
+	let changed = false;
+	const out = lines.map((line, index) => {
+		if (index === 0 || !line.includes(";")) return line;
+		const parts = line.split(";");
+		let result = parts[0]!;
+		for (const part of parts.slice(1)) {
+			// Only inside a message's text (after "Actor->>Actor:").
+			const inMessage = /->>|-->>|->|-->|-x|--x|-\)|--\)/.test(result) && result.includes(":");
+			// The ";" closing an entity (`#lt;`, `#59;`) is not a separator.
+			const endsEntity = /#\w+$/.test(result);
+			if (inMessage && !endsEntity && !isSequenceStatement(part.trim())) { result += `#59;${part}`; changed = true; }
+			else result += `;${part}`;
+		}
+		return result;
+	});
+	return changed ? out.join("\n") : null;
+}
+
 export function renderMermaid(chart: string, fontFamily?: string, idPrefix?: string): DiagramRenderResult {
 	let probe: HTMLDivElement | null = null;
 	try {
@@ -161,7 +192,16 @@ export function renderMermaid(chart: string, fontFamily?: string, idPrefix?: str
 		const options = fontFamily
 			? { ...PELE_RENDER_OPTIONS, fontFamily, math, ...(safePrefix ? { idPrefix: safePrefix } : {}) }
 			: { ...PELE_RENDER_OPTIONS, measurer: SSR_MEASURER, math, ...(safePrefix ? { idPrefix: safePrefix } : {}) };
-		const { svg } = render(chart, options);
+		let svg: string;
+		try {
+			({ svg } = render(chart, options));
+		} catch (error) {
+			// A literal ";" in a sequence message splits the line into a bogus
+			// statement. Retry once with those semicolons escaped.
+			const retry = escapeSequenceSemicolons(chart);
+			if (retry === null) throw error;
+			try { ({ svg } = render(retry, options)); } catch { throw error; }
+		}
 		return { svg, error: null };
 	} catch (error) {
 		return { svg: null, error: error instanceof Error ? error.message : String(error) };
