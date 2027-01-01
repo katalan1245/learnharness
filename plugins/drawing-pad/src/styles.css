@@ -11,6 +11,14 @@
 /* Keep the opacity of each edit button that was enabled before the gesture. */
 .drawing-pad-tools[data-undo-gesture-lock] > [data-tool="Undo"] button:disabled,
 .drawing-pad-tools[data-clear-gesture-lock] > [data-tool="Clear"] button:disabled { opacity: 1; }
+@media (width < 48rem) { .drawing-pad-tools > [data-pin] { display: none; } }
+.drawing-pad-zoom {
+  position: absolute; right: 0; bottom: 0; z-index: 1;
+  display: flex; gap: 4px; align-items: center; padding: 8px 12px; pointer-events: none;
+}
+.drawing-pad-zoom > span { flex: 0 0 auto; pointer-events: auto; }
+.drawing-pad-zoom > span:nth-child(2) button { min-width: 3.5rem; font-variant-numeric: tabular-nums; }
+.drawing-pad-zoom[hidden] { display: none; }
 .drawing-pad-viewport { position: absolute; inset: 0; min-width: 0; min-height: 0; overflow: hidden; }
 .drawing-pad-paper { position: absolute; inset: 0; overflow: hidden; }
 .drawing-pad-background { position: absolute; max-width: none; max-height: none; pointer-events: none; user-select: none; }

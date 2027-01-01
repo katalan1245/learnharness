@@ -7,6 +7,7 @@ import { mountSheet, type MountedSheet } from "./sheet.ts";
 import { Sheets, type SessionSheet } from "./state.ts";
 import { appendDrawing } from "./submission.ts";
 import { PEN } from "./icons.ts";
+import { readPlacement, writePlacement, type Placement } from "./placement.ts";
 import { appPalette, recolorReference } from "./theme.ts";
 type SessionAction = Extract<PluginActionContext, { surface: "session" }>;
 interface OpenPad {
@@ -15,6 +16,7 @@ interface OpenPad {
   handle?: PluginWidgetHandle<PluginSurfaceProps>;
   mounted?: MountedSheet;
   closed: boolean;
+  placement: Placement;
 }
 export async function activate(ctx: PluginFrontendContext): Promise<() => void> {
   let disposed = false, open: OpenPad | undefined, current: Settings | undefined;
@@ -56,30 +58,46 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     // Acceptance can empty a sheet while it is closed. Apply the same empty-
     // sheet policy as close before deciding whether this mount needs a reference.
     sheets.dropUntouched(state);
-    const pad: OpenPad = { session: state, controller: new AbortController(), closed: false };
+    show(context, state, readPlacement());
+  }
+  /** Open the pad in the main pane or pinned in the right panel. */
+  function show(context: SessionAction, state: SessionSheet, placement: Placement): void {
+    const pad: OpenPad = { session: state, controller: new AbortController(), closed: false, placement };
     open = pad;
+    // Moving the pad keeps its sheet, tool, pan and zoom: only the mount changes.
+    const move = () => {
+      if (pad.closed || open !== pad) return;
+      const next: Placement = pad.placement === "side" ? "page" : "side";
+      writePlacement(next);
+      pad.closed = true; open = undefined;
+      pad.mounted?.dispose(); pad.controller.abort(); pad.handle?.dispose();
+      show(context, state, next);
+    };
+    const content = (container: HTMLElement, signal: AbortSignal) => {
+      if (pad.closed || signal.aborted) return;
+      const mounted = mountSheet(container, ctx, sheets, state, context.view.input, signal, { pinned: placement === "side", move });
+      pad.mounted = mounted;
+      return () => {
+        mounted.dispose();
+        // Content mounts can be replayed by the host (e.g. development
+        // StrictMode). Only the latest, genuinely departed mount owns close.
+        queueMicrotask(() => {
+          if (pad.mounted !== mounted) return;
+          pad.mounted = undefined;
+          close(pad);
+        });
+      };
+    };
     try {
-      pad.handle = ctx.ui.openSurface(context.surfaceTarget, {
-        title: "Drawing pad", background: "opaque",
-        content(container, signal) {
-          if (pad.closed || signal.aborted) return;
-          const mounted = mountSheet(container, ctx, sheets, state, context.view.input, signal);
-          pad.mounted = mounted;
-          return () => {
-            mounted.dispose();
-            // Content mounts can be replayed by the host (e.g. development
-            // StrictMode). Only the latest, genuinely departed mount owns close.
-            queueMicrotask(() => {
-              if (pad.mounted !== mounted) return;
-              pad.mounted = undefined;
-              close(pad);
-            });
-          };
-        },
-        onClose: () => close(pad),
-      }, { signal: pad.controller.signal });
+      pad.handle = placement === "side"
+        ? ctx.ui.openSidePanel(context.surfaceTarget, { title: "Drawing pad", content, onClose: () => close(pad) }, { signal: pad.controller.signal })
+        : ctx.ui.openSurface(context.surfaceTarget, { title: "Drawing pad", background: "opaque", content, onClose: () => close(pad) }, { signal: pad.controller.signal });
       if (pad.closed) pad.handle.dispose();
-    } catch (error) { close(pad); throw error; }
+    } catch (error) {
+      // A page without a right panel opens the pad in the main pane instead.
+      if (placement === "side" && !pad.closed) { pad.closed = true; open = undefined; pad.controller.abort(); show(context, state, "page"); return; }
+      close(pad); throw error;
+    }
   }
   const action: PluginAction = {
     id: "draw", icon: PEN,
@@ -129,12 +147,16 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
     description: "Export percentage (default 50%). Applied before the fixed 2000 × 2000 pixel cap. Does not change the drawing surface.",
     validate: imageScaleError,
     async onChange(imageScale) { applySettings(await ctx.call("set-image-scale", { imageScale })); },
+  }, {
+    key: "showQuestion", type: "toggle", label: "Show question", value: value.showQuestion,
+    description: "Show the question on the pad and include it in the image you send. Off, the pad is blank and only your ink is sent.",
+    async onChange(showQuestion: boolean) { applySettings(await ctx.call("set-show-question", { showQuestion })); },
   }];
   function applySettings(value: unknown): void {
     if (disposed || ctx.signal.aborted) return;
     const next = parseSettings(value);
     if (current && next.revision <= current.revision) return;
-    current = next; sheets.setImageScale(next.imageScale);
+    current = next; sheets.setImageScale(next.imageScale); sheets.setShowQuestion(next.showQuestion);
     const palette = appPalette();
     sheets.setInkForPalette(activeInk(), palette.key);
     if (palette.key !== appliedPalette || [...sheets.sessions.values()].some(state => state.draft && state.draft.palette !== palette.key))

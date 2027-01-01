@@ -10,11 +10,36 @@ export function exportRaster(bounds: Bounds, pixelRatio: number, imageScale: num
   return { width: Math.max(1, Math.min(2000, Math.round(bounds.width * scale))),
     height: Math.max(1, Math.min(2000, Math.round(bounds.height * scale))) };
 }
-/** A camera translation, never a scale. References stay bottom-centered with a
- * 24px gap plus the saved pan offset; blank sheets retain their centered origin. */
-export function viewOrigin(width: number, height: number, pan: Offset, referenceHeight = 0): Offset {
+/** Where world (0, 0) shows: a translation plus the zoom. References stay
+ * bottom-centered, clear of the zoom buttons, plus the saved pan offset;
+ * blank sheets retain their centered origin. */
+export const REFERENCE_GAP = 56;
+export function viewOrigin(width: number, height: number, pan: Offset, referenceHeight = 0, zoom = 1): Offset {
   return { x: width / 2 + pan.x,
-    y: (referenceHeight > 0 ? height - 24 - referenceHeight / 2 : height / 2) + pan.y };
+    y: (referenceHeight > 0 ? height - REFERENCE_GAP - referenceHeight * zoom / 2 : height / 2) + pan.y };
+}
+
+export const MIN_ZOOM = 0.5, MAX_ZOOM = 2;
+/** The − and + buttons step through these. */
+export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+export const clampZoom = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number.isFinite(zoom) ? zoom : 1));
+export function stepZoom(zoom: number, direction: 1 | -1): number {
+  const next = direction > 0 ? ZOOM_STEPS.find(step => step > zoom + 1e-6) : [...ZOOM_STEPS].reverse().find(step => step < zoom - 1e-6);
+  return next ?? (direction > 0 ? MAX_ZOOM : MIN_ZOOM);
+}
+/** A wheel or pinch step: a mouse-wheel click (100 px) is about 10%, and a
+ * trackpad pinch (reported with ctrlKey and small deltas) is finer grained. */
+export function wheelZoom(zoom: number, deltaY: number, deltaMode: number, pinch: boolean): number {
+  const pixels = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
+  return clampZoom(zoom * Math.exp(-pixels * (pinch ? 0.01 : 0.001)));
+}
+/** The pan that keeps the world point under `anchor` (view pixels) there
+ * while the zoom changes. */
+export function zoomPan(width: number, height: number, pan: Offset, referenceHeight: number, zoom: number, next: number, anchor: Offset): Offset {
+  const origin = viewOrigin(width, height, pan, referenceHeight, zoom);
+  const world = { x: (anchor.x - origin.x) / zoom, y: (anchor.y - origin.y) / zoom };
+  const base = viewOrigin(width, height, { x: 0, y: 0 }, referenceHeight, next);
+  return { x: anchor.x - world.x * next - base.x, y: anchor.y - world.y * next - base.y };
 }
 export function referenceBounds(width: number, height: number): Bounds {
   return { x: -width / 2, y: -height / 2, width, height };
