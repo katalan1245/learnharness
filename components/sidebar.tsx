@@ -7,13 +7,13 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import { clearOpeningPrompt } from "@/components/opening-prompt";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { ActivityIcon, DumbbellIcon, FileTextIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DumbbellIcon, FileTextIcon, FolderIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
 import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
 import { PhoneTabBar } from "@/components/phone/tab-bar";
 import { PhoneActivityScreen } from "@/components/phone/activity-screen";
-import { PhoneLongPressArea, PhoneSessionSwipe, usePhoneLongPress, PhoneMoveSheet } from "@/components/phone/session-actions";
+import { PhoneLongPressArea, PhoneSessionSwipe, usePhoneLongPress, PhoneMoveSheet, orderedFolders } from "@/components/phone/session-actions";
 import { PhoneSheet, SheetRow } from "@/components/phone/sheet";
 import { ActivitySection, toBlobs, useActivity } from "@/components/activity-dock";
 import { CoursesScreen } from "@/components/courses/courses-screen";
@@ -805,6 +805,9 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	   right-clicked — assigned into a ref before the state flip so the
 	   shell measures it on its first (hidden) pass. */
 	const [ctxChatId, setCtxChatId] = useState<string | null>(null);
+	// Desktop menu: "Move to folder…" swaps the menu to the folder list.
+	const [ctxMoving, setCtxMoving] = useState(false);
+	useEffect(() => { setCtxMoving(false); }, [ctxChatId]);
 	const ctxAnchorRef = useRef<HTMLElement | null>(null);
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState<ChatListItem | null>(null);
@@ -1423,6 +1426,33 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						    hairline — the block is info + a stateful affordance, the
 						    actions above it. Fetched on menu open (the block mounts WITH
 						    the menu); 409 = benign. Renders nothing on a failed read. */}
+						{ctxMoving && organization ? (() => {
+							const current = ctxChatId ? placementOf(organization, ctxChatId)?.folderId ?? null : null;
+							const pick = (parentId: string | null) => {
+								const id = ctxChatId;
+								setCtxChatId(null);
+								if (id && parentId !== current) void changeFolders({ action: "move", kind: "source", id, parentId }).catch(() => {});
+							};
+							const row = "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent";
+							return (
+								<div data-testid="ctx-move-list" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+									<button type="button" data-testid="ctx-move-back" onClick={() => setCtxMoving(false)} className={cn(row, "text-muted-foreground")}>
+										<ChevronLeftIcon className="size-3.5" />Move to folder
+									</button>
+									<button type="button" data-testid="ctx-move-root" onClick={() => pick(null)} className={row}>
+										<span className="min-w-0 flex-1 truncate">No folder</span>{current === null && <CheckIcon className="size-3.5 text-[var(--lh-accent-ink)]" />}
+									</button>
+									{orderedFolders(organization.folders).map(({ folder, depth }) => (
+										<button key={folder.id} type="button" data-testid={`ctx-move-${folder.id}`} onClick={() => pick(folder.id)}
+											className={row} style={{ paddingLeft: 10 + depth * 14 }}>
+											<FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+											<span className="min-w-0 flex-1 truncate">{folder.name}</span>
+											{current === folder.id && <CheckIcon className="size-3.5 text-[var(--lh-accent-ink)]" />}
+										</button>
+									))}
+								</div>
+							);
+						})() : (<>
 						<button
 							type="button"
 							data-testid="ctx-rename"
@@ -1434,6 +1464,16 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						>
 							Rename
 						</button>
+						{organization && organization.folders.length > 0 && (
+							<button
+								type="button"
+								data-testid="ctx-move"
+								onClick={() => setCtxMoving(true)}
+								className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
+							>
+								Move to folder…<ChevronRightIcon className="size-3.5 text-muted-foreground" />
+							</button>
+						)}
 						{/* Export as Markdown (owner, release polish 2026-10-06): the
 					    session-markdown engine's user-facing debut — same-origin
 						    anchor download; the route's Content-Disposition names the
@@ -1474,6 +1514,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 								<CoverageMenuBlock chatId={ctxChatId} />
 							</>
 						)}
+						</>)}
 					</MenuShell>
 				)}
 

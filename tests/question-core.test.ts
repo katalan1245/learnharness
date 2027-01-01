@@ -827,7 +827,7 @@ describe("full-width punctuation debris on copied values", () => {
 		for (const raw of ["a】【：", "a】【。", "「a」", "　：a，"]) {
 			assert.equal(resolveCorrect(raw, normalizeOptions(values))?.indices?.[0], 1, raw);
 		}
-		assert.deepEqual(quizInputProblems({ question: "Q?", options: values, explanation: "E.", correctAnswer: "a】【：" }), []);
+		assert.deepEqual(quizInputProblems({ options: values, correctAnswer: "a】【：" }), []);
 	});
 	it("leaves full-width punctuation inside a value alone", () => {
 		const options = normalizeOptions([{ label: "a：b", value: "a：b" }, { label: "c", value: "c" }]);

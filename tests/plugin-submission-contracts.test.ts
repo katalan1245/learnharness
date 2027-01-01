@@ -126,7 +126,7 @@ describe("large submission images", () => {
 	});
 	it("still rejects empty, misaligned and misplaced-padding data", () => {
 		for (const data of ["", "abc", "a=bc", "ab=c"]) {
-			assert.throws(() => preparePluginSubmissionImage({ type: "image", mimeType: "image/png", data }), undefined, data);
+			assert.throws(() => preparePluginSubmissionImage({ type: "image", mimeType: "image/png", data }), Error, data);
 		}
 	});
 });

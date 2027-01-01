@@ -3,6 +3,7 @@ import { it } from "node:test";
 import { createNotesImportQueue } from "../components/notes-import-queue.ts";
 import { MAX_IMPORT_BYTES } from "../lib/notes-import-limits.ts";
 import type { NotesImportResult } from "../components/notes-import.tsx";
+const withoutItems = ({ items: _items, ...rest }: ReturnType<ReturnType<typeof createNotesImportQueue>["getSnapshot"]>) => rest;
 const tick = () => new Promise<void>((done) => setImmediate(done));
 const file = (name: string, path?: string) => { const f = new File(["notes"], name); if (path) Object.defineProperty(f, "webkitRelativePath", { value: path }); return f; };
 const success = (name: string): NotesImportResult => ({ requestIndex: 0, filePath: name, ok: true, outcome: "completed", stats: { nodes: 0 } });
@@ -92,7 +93,7 @@ it("the queue uploads every accepted extension, including the expanded text type
 	queue.append(names.map((name) => file(name)));
 	await tick();
 	assert.deepEqual(sent, names);
-	assert.deepEqual(queue.getSnapshot(), { importing: false, errors: [], notices: [], completion: 1 });
+	assert.deepEqual(withoutItems(queue.getSnapshot()), { importing: false, errors: [], notices: [], completion: 1 });
 });
 
 it("the file type check comes before the size check", () => {
@@ -187,14 +188,14 @@ it("an all-skipped selection publishes completion without validation errors or u
 	Object.defineProperty(oversized, "size", { value: Number.MAX_SAFE_INTEGER });
 	queue.append([file("config", "Vault/.git/config"), file(".draft.md", "Vault/.draft.md"), oversized]);
 	assert.equal(publications, 1);
-	assert.deepEqual(queue.getSnapshot(), { importing: false, errors: [], notices: [], completion: 1 });
+	assert.deepEqual(withoutItems(queue.getSnapshot()), { importing: false, errors: [], notices: [], completion: 1 });
 	await tick();
 	assert.deepEqual(paths, []);
 	assert.equal(publications, 1, "no asynchronous settlement for skipped files");
 	queue.append([file("notes.md")]);
 	await tick();
 	assert.deepEqual(paths, ["notes.md"]);
-	assert.deepEqual(queue.getSnapshot(), { importing: false, errors: [], notices: [], completion: 2 });
+	assert.deepEqual(withoutItems(queue.getSnapshot()), { importing: false, errors: [], notices: [], completion: 2 });
 	unsubscribe();
 });
 
@@ -205,11 +206,11 @@ it("an all-skipped append does not complete or disturb an active import", async 
 	queue.append([file("notes.md")]);
 	queue.append([file("config", "Vault/.git/config"), file(".draft.md", "Vault/.draft.md")]);
 	assert.equal(calls, 1);
-	assert.deepEqual(queue.getSnapshot(), { importing: true, errors: [], notices: [], completion: 0 });
+	assert.deepEqual(withoutItems(queue.getSnapshot()), { importing: true, errors: [], notices: [], completion: 0 });
 	resolve([success("notes.md")]);
 	await tick();
 	assert.equal(calls, 1);
-	assert.deepEqual(queue.getSnapshot(), { importing: false, errors: [], notices: [], completion: 1 });
+	assert.deepEqual(withoutItems(queue.getSnapshot()), { importing: false, errors: [], notices: [], completion: 1 });
 });
 
 it("synchronous transport failures settle one wave once without reentrant pump recursion", async () => {
@@ -219,4 +220,38 @@ it("synchronous transport failures settle one wave once without reentrant pump r
 	await tick();
 	assert.equal(calls, 4); assert.equal(queue.getSnapshot().completion, 1); assert.equal(queue.getSnapshot().importing, false);
 	assert.equal(queue.getSnapshot().errors.length, 4);
+});
+
+it("lists every file with its status, and cancels only waiting files", async () => {
+	const calls: { file: File; resolve: (rows: NotesImportResult[]) => void }[] = [];
+	const queue = createNotesImportQueue(async (files) => new Promise((resolve) => calls.push({ file: files[0]!, resolve })));
+	queue.append([file("a.md"), file("b.md"), file("c.md"), file("d.md"), file("e.md")]);
+	const status = () => queue.getSnapshot().items.map((i) => `${i.path}:${i.status}`);
+	assert.deepEqual(status(), ["a.md:extracting", "b.md:extracting", "c.md:extracting", "d.md:waiting", "e.md:waiting"]);
+	const d = queue.getSnapshot().items[3]!.id;
+	queue.cancel(d);
+	assert.deepEqual(status().slice(3), ["d.md:cancelled", "e.md:waiting"]);
+	queue.cancel(queue.getSnapshot().items[0]!.id);
+	assert.equal(status()[0], "a.md:extracting", "an extracting file cannot be cancelled");
+	calls[0]!.resolve([success("a.md")]); await tick();
+	assert.equal(calls.length, 4, "e takes a's place; d was never sent");
+	assert.equal(calls[3]!.file.name, "e.md");
+	queue.cancel();
+	for (const c of calls.slice(1)) c.resolve([success(c.file.name)]);
+	await tick();
+	assert.deepEqual(status(), ["a.md:done", "b.md:done", "c.md:done", "d.md:cancelled", "e.md:done"]);
+	assert.equal(queue.getSnapshot().importing, false);
+});
+
+it("cancelling every waiting file ends the run once the sent ones finish", async () => {
+	const calls: ((rows: NotesImportResult[]) => void)[] = [];
+	const queue = createNotesImportQueue(async () => new Promise((resolve) => calls.push(resolve)));
+	queue.append([file("a.md"), file("b.md"), file("c.md"), file("d.md")]);
+	queue.cancel();
+	assert.equal(queue.getSnapshot().importing, true);
+	for (const r of calls) r([success("x")]);
+	await tick();
+	assert.equal(queue.getSnapshot().importing, false);
+	assert.equal(queue.getSnapshot().completion, 1);
+	assert.equal(calls.length, 3);
 });
