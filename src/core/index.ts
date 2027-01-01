@@ -118,3 +118,5 @@ export type * from "./plugin-ui.ts";
 export type * from "./plugin-tree.ts";
 export * from "./plugin-agents.ts";
 export { ANIMATION_RUNTIME, buildAnimationDocument, scriptSafe, type AnimationMode, type AnimationStep, type AnimationDocumentOptions } from "./animation-runtime.ts";
+// study-time.ts (night plan, group C): active study time, streaks and the Progress payload. Pure, browser-safe.
+export * from "./study-time.ts";

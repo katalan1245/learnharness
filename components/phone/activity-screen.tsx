@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { ActivityIcon, ChevronLeftIcon } from "lucide-react";
 import { ActivitySection, toBlobs, useActivity } from "@/components/activity-dock";
+import { ProgressSection } from "@/components/progress/progress-section";
 
-/** The phone's Activity tab: background agents (research, figures, demos,
- *  extractions, plugin workers) as a full-screen list. */
+/** The phone's Activity tab: your Progress on top (night plan, group C),
+ *  then background agents (research, figures, demos, extractions, plugin
+ *  workers) as a list. */
 export function PhoneActivityScreen() {
 	const router = useRouter();
 	const { feed } = useActivity();
@@ -20,14 +22,20 @@ export function PhoneActivityScreen() {
 				</button>
 				<h1 className="font-title text-[32px] leading-tight tracking-tight">Activity</h1>
 			</div>
-			<ActivitySection phone />
-			{empty && (
-				<div className="flex flex-1 flex-col items-center justify-center gap-3 px-10 pb-16 text-center text-muted-foreground">
-					<ActivityIcon className="size-9 opacity-50" />
-					<p className="font-sans text-[17px]">No background agents running.</p>
-					<p className="font-sans text-[14px] text-muted-foreground/70">Research, figure and demo agents show up here while they work.</p>
-				</div>
-			)}
+			<div className="min-h-0 flex-1 overflow-y-auto pb-[calc(70px+env(safe-area-inset-bottom))] phone-land:pb-4">
+				<section data-testid="phone-progress" aria-labelledby="phone-progress-title" className="px-4 pb-5">
+					<h2 id="phone-progress-title" className="mb-2.5 px-1 font-sans text-[20px] font-semibold tracking-[-0.01em]">Progress</h2>
+					<ProgressSection phone />
+				</section>
+				<ActivitySection phone />
+				{empty && (
+					<div className="flex flex-col items-center justify-center gap-3 px-10 py-10 text-center text-muted-foreground">
+						<ActivityIcon className="size-9 opacity-50" />
+						<p className="font-sans text-[17px]">No background agents running.</p>
+						<p className="font-sans text-[14px] text-muted-foreground/70">Research, figure and demo agents show up here while they work.</p>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }
