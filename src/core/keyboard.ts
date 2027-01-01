@@ -10,8 +10,9 @@
  *   does nothing; Shift+Tab alone cycles the thinking level.
  * - Esc is a layered dismiss: topmost popover (each popover stopPropagation's
  *   its own Esc) → dictation stop → abort in-flight turn.
- * - The key map persists overrides in localStorage (`lh:keymap`, overrides
- *   only) merged over DEFAULT_BINDINGS — the settings wave adds the editor.
+ * - The key map persists overrides (`lh:keymap`, overrides only; localStorage,
+ *   and on the desktop also the profile file so they survive restarts)
+ *   merged over DEFAULT_BINDINGS — Settings → Keyboard is the editor.
  *
  * Binding strings are normalized, cross-platform:
  *   "mod+d"    — mod = ⌘ on macOS, Ctrl elsewhere (both are accepted live)
@@ -105,25 +106,58 @@ export type KeymapOverrides = Partial<Record<KeymapAction, string>>;
 export const KEYMAP_CHANGED_EVENT = "lh:keymap-changed";
 const STORAGE_KEY = "lh:keymap";
 
-/** localStorage overrides ({actionId: binding}) — read once per module
- *  instance; the settings editor will write this key. Guarded: SSR and a
- *  corrupt/absent store both fall back to defaults. */
-export function loadOverrides(): KeymapOverrides {
-	if (typeof window === "undefined") return {};
+interface DesktopShortcutStore {
+	read(key: string): string | null;
+	write(key: string, raw: string): Promise<void>;
+}
+
+/** The desktop app's profile store (window.lh.uiPreferences), when present.
+ *  The desktop renderer's origin can change between launches, which empties
+ *  localStorage, so the desktop keeps changed shortcuts in its profile file. */
+function desktopStore(): DesktopShortcutStore | undefined {
+	return (window as unknown as { lh?: { uiPreferences?: DesktopShortcutStore } }).lh?.uiPreferences;
+}
+
+/** The desktop profile's copy, read once per document (a synchronous IPC)
+ *  and kept in step by saveOverrides. undefined = not read yet; null = the
+ *  profile has none or can't be read (localStorage is used then). */
+let desktopCache: KeymapOverrides | null | undefined;
+
+function parseOverrides(raw: string | null | undefined): KeymapOverrides | null {
+	if (!raw) return null;
 	try {
-		const raw = window.localStorage.getItem(STORAGE_KEY);
-		if (!raw) return {};
 		const parsed = JSON.parse(raw) as KeymapOverrides;
-		if (parsed && typeof parsed === "object") return parsed;
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
 	} catch {
 		/* corrupt store = defaults */
 	}
-	return {};
+	return null;
+}
+
+/** Overrides ({actionId: binding}) merged over the defaults. The desktop app
+ *  reads its profile first and falls back to localStorage (older saves).
+ *  Guarded: SSR and a corrupt/absent store both fall back to defaults. */
+export function loadOverrides(): KeymapOverrides {
+	if (typeof window === "undefined") return {};
+	const desktop = desktopStore();
+	if (desktop) {
+		if (desktopCache === undefined) {
+			try { desktopCache = parseOverrides(desktop.read(STORAGE_KEY)); }
+			catch { desktopCache = null; }
+		}
+		if (desktopCache) return desktopCache;
+	}
+	try {
+		return parseOverrides(window.localStorage.getItem(STORAGE_KEY)) ?? {};
+	} catch {
+		return {};
+	}
 }
 
 /** Write the full overrides map ({actionId: binding}) — the settings
  *  editor's rebind/reset persistence. Guarded: SSR no-ops. An empty
- *  map clears the store entirely (all-defaults). */
+ *  map clears the store entirely (all-defaults). On the desktop it is also
+ *  saved to the profile file, so it survives restarts. */
 export function saveOverrides(overrides: KeymapOverrides): void {
 	if (typeof window === "undefined") return;
 	try {
@@ -132,7 +166,19 @@ export function saveOverrides(overrides: KeymapOverrides): void {
 	} catch {
 		/* storage unavailable = overrides don't persist, defaults keep working */
 	}
+	const desktop = desktopStore();
+	if (desktop) {
+		desktopCache = { ...overrides };
+		desktop.write(STORAGE_KEY, JSON.stringify(overrides)).catch(() => {
+			/* profile unwritable: this launch keeps the change; localStorage may too */
+		});
+	}
 	window.dispatchEvent?.(new window.Event(KEYMAP_CHANGED_EVENT));
+}
+
+/** Tests only: forget the desktop profile snapshot. */
+export function resetDesktopKeymapCacheForTests(): void {
+	desktopCache = undefined;
 }
 
 /** The live key map: defaults with user overrides applied. */

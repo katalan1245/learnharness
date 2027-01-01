@@ -102,7 +102,7 @@ test("IPC checks trusted window, frame, exact origin, key allowlist and shared p
 		assert.throws(() => read(sender, key), /Untrusted/);
 		assert.throws(() => write(sender, key, raw), /Untrusted/);
 	}
-	for (const name of ["lh:keymap", "__proto__", "../auth.json", null, { key }]) {
+	for (const name of ["lh:theme", "__proto__", "../auth.json", null, { key }]) {
 		assert.throws(() => read(event, name), /Unknown UI preference/);
 		assert.throws(() => write(event, name, raw), /Unknown UI preference/);
 	}

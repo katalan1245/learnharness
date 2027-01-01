@@ -116,6 +116,9 @@ it("an active Settings recorder consumes Escape without dismissing Settings and 
 	assert.equal(escape.defaultPrevented, true); assert.equal(isArmed(), false); assert.equal(closes, 0);
 	assert.deepEqual(loadOverrides(), {});
 	await arm(); const tab = await f.key("Tab", true);
-	assert.equal(tab.defaultPrevented, true); assert.deepEqual(loadOverrides(), { find: "shift+tab" });
-	assert.equal(isArmed(), false); assert.equal(closes, 0);
+	// Recorded, not run — and refused, since Shift+Tab already cycles the
+	// thinking level (two app actions can't share a key).
+	assert.equal(tab.defaultPrevented, true); assert.deepEqual(loadOverrides(), {});
+	assert.match(document.body.textContent ?? "", /already used by Cycle thinking level/);
+	assert.equal(closes, 0);
 });

@@ -29,7 +29,7 @@ import {
 	type KeymapAction,
 	type KeymapOverrides,
 	type KeyScope,
-	isPluginShortcutBinding,
+	isUserPluginShortcutBinding,
 	resolvePluginShortcuts,
 } from "@/src/core";
 import { SettingsRow } from "./controls.tsx";
@@ -53,6 +53,17 @@ export function nextOverrides(
 	if (binding === null) delete next[id];
 	else next[id] = binding;
 	return next;
+}
+
+/** Why an app action can't take this key, or null when it can (pure —
+ *  exported for tests). One-key shortcuts such as "/" are fine; two app
+ *  actions can't share a key (the later one would silently never fire). */
+export function appRebindProblem(id: KeyAction, binding: string, overrides: KeymapOverrides): string | null {
+	const def = KEYBOARD_ACTIONS.find((a) => a.id === id);
+	if (!def) return "This action is no longer available.";
+	if (binding === def.binding) return null;
+	const taken = KEYBOARD_ACTIONS.find((other) => other.id !== id && !other.displayOnly && (overrides[other.id] ?? other.binding) === binding);
+	return taken ? `${formatBinding(binding)} is already used by ${taken.label}.` : null;
 }
 
 export function KeyboardSection() {
@@ -91,8 +102,11 @@ export function KeyboardSection() {
 			const binding = eventBinding(e);
 			if (!binding) return;
 			const next = nextOverrides(loadOverrides(), rebinding, binding);
-			if (rebinding.startsWith("plugin:")) {
-				if (!isPluginShortcutBinding(binding)) { setRebindError("Use a Mod/Alt chord or function key. Escape, Tab and Enter are reserved."); return; }
+			if (!rebinding.startsWith("plugin:")) {
+				const problem = appRebindProblem(rebinding as KeyAction, binding, loadOverrides());
+				if (problem) { setRebindError(problem); return; }
+			} else {
+				if (!isUserPluginShortcutBinding(binding)) { setRebindError("Use a single key, a Mod/Alt chord or a function key. Escape, Tab and Enter are reserved."); return; }
 				const row = resolvePluginShortcuts(candidates, next, coreShortcutBindings(next)).find(row => row.id === rebinding);
 				if (!row || row.status !== "active") { setRebindError(row?.reason ?? "This plugin action is no longer available."); return; }
 			}

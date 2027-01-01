@@ -4,6 +4,7 @@ const path = require("node:path");
 const { trustedSender } = require("./chatgpt-ipc.cjs");
 const { replaceWithOwnedTemp } = require("./owned-temp-file.cjs");
 const { RIGHT_PANEL_LAYOUT_KEY, readViews, writeViews } = require("./right-panel-layout-codec.cjs");
+const { SHORTCUTS_KEY, writeShortcuts } = require("./shortcuts-codec.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const codecs = new Map([
@@ -12,6 +13,7 @@ const codecs = new Map([
 		if (!views) throw new Error("Invalid UI preference value.");
 		return writeViews(views);
 	}],
+	[SHORTCUTS_KEY, raw => writeShortcuts(raw)],
 ]);
 function codecFor(key) {
 	const codec = codecs.get(key);
