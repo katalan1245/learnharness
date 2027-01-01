@@ -6,21 +6,38 @@
   </picture>
 </p>
 
-<p align="center"><strong>An agent harness for learning.</strong></p>
+<p align="center"><strong>An agent harness for learning. A personal fork.</strong></p>
 
 <p align="center">
-  <a href="https://learnharness.ai">Download</a> ·
+  <a href="#whats-in-this-fork">What's in this fork</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#get-it">Get it</a> ·
   <a href="docs/README.md">Documentation</a> ·
-  <a href="https://github.com/amosblomqvist/learnharness/issues">Issues</a> ·
-  <a href="https://discord.gg/5tCHHQEB2e">Discord</a>
+  <a href="https://github.com/katalan1245/learnharness/issues">Issues</a>
 </p>
+
+This is a personal fork of [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist, used as one learning environment across an iPhone and a computer. It keeps the original teaching method and adds a new look, a cloud server, courses, papers, videos and study tracking. The original project, its website and its community are upstream; please don't report this fork's problems there.
 
 LearnHarness uses AI agents to plan and teach lessons from your current understanding to your goal. It builds a detailed picture of what you understand and how you reason. That picture is updated as you learn.
 
 Instead of just giving you an explanation, it uses your answers and thinking to decide what you need next. Teaching builds understanding one reasoning step at a time. Practice makes it usable. A persistent knowledge graph carries it across sessions.
 
 ![LearnHarness teaching session](docs/assets/teaching-session.png)
+
+## What's in this fork
+
+- **Six looks.** Sleek Dark (default), Sleek Light, Editorial Paper, Editorial Ink, Friendly and Friendly Night, each a color palette and a font set. The older color themes are still there.
+- **One server for every device.** Run LearnHarness on a server (Railway is the easiest) and open it from the iPhone Home Screen app, a browser, or the desktop app. Everything lives in one place, so there is nothing to sync. See [Cloud server](docs/cloud-deploy.md).
+- **An iPhone app.** The Home Screen app has its own layouts, upright and sideways, with model menus as bottom sheets and a Focus mode that hides everything but the lesson.
+- **Courses.** A planner interviews you, checks what you know, researches the field and builds modules and lessons. Each lesson opens as a teaching session that knows the course.
+- **Papers.** Read PDFs in the app with highlights, notes and Ask about a passage. Turn a highlight into a flashcard with **Make card**, and search the full text, highlights and notes of every paper.
+- **Flashcards** with spaced review, made from lessons or papers.
+- **Videos in lessons**, with **video notes**: pause, note the moment, and jump back to it later.
+- **Animations** and interactive demos that the teacher builds for a step.
+- **Side-by-side panels.** A paper, a demo, the Drawing Pad and the **Session Structure** timeline can sit next to each other beside the lesson.
+- **Progress.** Study time across devices, streaks, a 12-week calendar, cards reviewed, lessons finished and the topics that grew most.
+- **Daily reminders on the iPhone.** One push a day with the cards due and the next lesson, which backs off when you're busy and skips days you've already studied.
+- **Shortcuts you can change**, with one-key bindings and moving between panels by keyboard.
 
 ## How it works
 
@@ -43,13 +60,11 @@ Future teaching sessions can read the graph instead of starting from scratch. Pr
 
 ![LearnHarness knowledge graph](docs/assets/knowledge-graph.png)
 
-## Download and get started
+## Get it
 
-**[Download from learnharness.ai](https://learnharness.ai)** · [GitHub Releases](https://github.com/amosblomqvist/learnharness/releases)
+**On a server (recommended).** Deploy the fork to Railway or your own server, then open it from any device and add it to the iPhone Home Screen. The [cloud server guide](docs/cloud-deploy.md) walks through every step.
 
-- **macOS (Apple Silicon):** signed and notarized DMG. Drag the app to Applications.
-- **Windows (x64):** run the installer. It is currently unsigned; Windows may show an “unknown publisher” or SmartScreen warning.
-- **Linux (x64):** make the AppImage executable and open it, or install the Debian/Ubuntu `.deb`.
+**Desktop app.** Installers for macOS, Windows and Linux are on this fork's [releases page](https://github.com/katalan1245/learnharness/releases). The Windows installer is unsigned, so Windows may show an "unknown publisher" warning, and the Mac build is unsigned too. The desktop app can run on its own or connect to your server.
 
 Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Dictation supports cloud services, a custom transcription server, and on-device Parakeet with an explicitly downloaded speech model.
 
@@ -57,12 +72,10 @@ For optional web search, add a key under Settings → Providers → Search for T
 
 See [Getting started](docs/getting-started.md) for model setup, dictation, files, and notes imports, and [context, caching, and costs](docs/compaction-accounting.md) for advanced cache preferences.
 
-All three platforms support in-app updates.
-
 ## Your keys, your data
 
 - **Your keys and models.** No LearnHarness subscription or markup. Billing depends on your provider, CLI configuration, subscription, or local setup. The live cost meter estimates known API costs, not subscription, CLI, or custom-endpoint charges.
-- **Local storage.** Your chats, graph, settings, and API keys live on your machine. Learning records are plain files you can inspect.
+- **Your storage.** Your chats, graph, settings, and API keys live on your machine, or on your own server in cloud mode. Learning records are plain files you can inspect.
 - **External services.** Models run through your configured providers. Model requests send the context needed for the task; web research and dictation also contact external services. Local storage does not mean offline processing.
 - **Inspectable behavior.** System prompts are visible and editable. The app is open source under the AGPL-3.0 license.
 
@@ -79,7 +92,7 @@ See the [documentation index](docs/README.md) for all guides, [development](docs
 
 For trusted local plugins, start with the [authoring guide and capability map](docs/plugin-authoring.md), or open **Settings → Community plugins → Download authoring skill** for the guide, examples and SDK in one ZIP. To publish a release ZIP for automatic Community catalog discovery, see [Get your plugin discovered](docs/plugin-authoring.md#get-your-plugin-discovered). Use [`examples/plugins/`](examples/plugins/) for small runnable templates, [`plugins/`](plugins/) for feature source projects, and the [host architecture](docs/plugin-architecture.md) for internals.
 
-Questions, bug reports, and feature requests: [GitHub Issues](https://github.com/amosblomqvist/learnharness/issues).
+Questions and bug reports for this fork: [GitHub Issues](https://github.com/katalan1245/learnharness/issues).
 
 Security vulnerabilities: report privately as described in [SECURITY.md](SECURITY.md), not in public issues.
 
@@ -87,4 +100,4 @@ Security vulnerabilities: report privately as described in [SECURITY.md](SECURIT
 
 [AGPL-3.0](LICENSE)
 
-The app is free and open forever. If we ever charge for anything, it will be for convenience — managed keys, hosting — never for features you can run locally.
+This fork is under the same license as the original. Based on [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist.
