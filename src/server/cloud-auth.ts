@@ -251,8 +251,9 @@ export function loginRateLimiter(): LoginRateLimiter {
 // ─── Public (unauthenticated) paths in cloud mode ───────────────────────────
 
 /** Exact paths reachable without a session: the login page and its API, plus
- *  install metadata iOS fetches without cookies. Everything else is gated. */
-const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/api/auth/logout", "/manifest.webmanifest", "/icon.svg", "/apple-icon.png", "/favicon.ico"]);
+ *  install metadata iOS fetches without cookies, and the push-only service
+ *  worker (its update checks may come without a session). Everything else is gated. */
+const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/api/auth/logout", "/manifest.webmanifest", "/icon.svg", "/apple-icon.png", "/favicon.ico", "/sw.js"]);
 
 export function cloudPublicPath(pathname: string): boolean {
 	const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;

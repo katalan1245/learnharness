@@ -16,5 +16,8 @@ export async function register() {
 		const { initializePlugins } = await import("./src/server/plugins.ts");
 		try { await initializePlugins(); }
 		catch (error) { console.error("[plugins] Initialization failed; plugin management will report the error:", error); }
+		// Daily reminders (web push): a once-a-minute pass, idle without push keys.
+		const { startReminderScheduler } = await import("./src/server/reminders.ts");
+		startReminderScheduler();
 	}
 }

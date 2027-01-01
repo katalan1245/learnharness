@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { courseLessons, courseProgress, lessonLock, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
@@ -38,6 +38,19 @@ export function CoursePage({ id }: { id: string }) {
 		if (created) stashOpeningPrompt(chatId, lessonOpeningPrompt(lesson.title, lesson));
 		router.push(`/chat/${chatId}`);
 	});
+	// A reminder's tap (/courses/<id>?lesson=<lessonId>, night plan group B)
+	// opens that lesson, once, like tapping its Open lesson.
+	const search = useSearchParams();
+	const lessonParam = search?.get("lesson") ?? null;
+	const openedFromLink = useRef(false);
+	useEffect(() => {
+		if (!course || !lessonParam || openedFromLink.current) return;
+		openedFromLink.current = true;
+		const lesson = courseLessons(course.plan).find((l) => l.id === lessonParam);
+		if (lesson && lessonLock(course.plan, lesson) === null) void openLesson(lesson);
+		else router.replace(`/courses/${id}`);
+	// Runs once, when the course arrives (openLesson is recreated each render).
+	}, [course, lessonParam]);
 	const change = (c: Parameters<typeof changeCourse>[1]) => run(async () => { setCourse(await changeCourse(id, c)); });
 
 	if (error) return <Shell phone={phone} onBack={() => router.push(phone ? "/?tab=courses" : "/courses")}><p role="alert" className="p-6 font-sans text-sm text-destructive">{error}</p></Shell>;

@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 
-// Home-screen app (iPhone "Add to Home Screen"). No service worker: the
-// server is the single source of truth, so nothing is cached for offline use.
+// Home-screen app (iPhone "Add to Home Screen"). The service worker
+// (public/sw.js) is push-only, for the daily reminders: the server is the
+// single source of truth, so nothing is cached for offline use.
 export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "Learning Harness",
