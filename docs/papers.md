@@ -4,6 +4,9 @@ Read PDFs inside LearnHarness, highlight and annotate them, and turn what you re
 flashcards. Papers work on the [cloud server](cloud-deploy.md) (the iPhone app, a browser, or the
 desktop app connected to the server).
 
+![A lesson with its paper open in the side panel](assets/teaching-session.png)
+
+
 ## Opening a paper
 
 - Tap a PDF chip in a lesson, or open **Papers** in the sidebar (the **Papers** chip on the iPhone's

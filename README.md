@@ -22,7 +22,7 @@ LearnHarness uses AI agents to plan and teach lessons from your current understa
 
 Instead of just giving you an explanation, it uses your answers and thinking to decide what you need next. Teaching builds understanding one reasoning step at a time. Practice makes it usable. A persistent knowledge graph carries it across sessions.
 
-![LearnHarness teaching session](docs/assets/teaching-session.png)
+![A lesson with its paper open beside it](docs/assets/teaching-session.png)
 
 ## What's in this fork
 
@@ -37,6 +37,19 @@ Instead of just giving you an explanation, it uses your answers and thinking to 
 - **Progress.** Study time across devices, streaks, a 12-week calendar, cards reviewed, lessons finished and the topics that grew most. ([guide](docs/progress-and-reminders.md))
 - **Daily reminders on the iPhone.** One push a day with the cards due and the next lesson, which backs off when you're busy and skips days you've already studied. ([guide](docs/progress-and-reminders.md#daily-reminders-on-the-iphone))
 - **Shortcuts you can change**, with one-key bindings and moving between panels by keyboard. ([guide](docs/keyboard.md))
+
+<p align="center">
+  <img src="docs/assets/course-page.png" alt="A course page" width="49%">
+  <img src="docs/assets/progress.png" alt="The Progress dashboard" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/iphone.png" alt="The iPhone app: Sessions and a lesson" width="60%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/looks.png" alt="The six looks: Sleek Dark, Sleek Light, Editorial Paper, Editorial Ink, Friendly and Friendly Night" width="90%">
+</p>
 
 ## How it works
 

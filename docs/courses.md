@@ -4,6 +4,9 @@ A **course** is a long, structured way to learn a big subject ("Transformers", "
 more than one lesson can hold. A planner builds the course with you, then each lesson opens as a
 normal teaching session that already knows where you are in the course.
 
+![A course page](assets/course-page.png)
+
+
 Open **Courses** in the sidebar (or the Courses tab on the iPhone).
 
 ## Plan a course

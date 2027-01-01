@@ -5,6 +5,9 @@
 Open **Progress** in the sidebar, under Knowledge graph, Courses and Papers. On the iPhone it sits at the
 top of the Activity screen.
 
+![The Progress dashboard](assets/progress.png)
+
+
 - **Study time** counts active time only: time in a lesson, practice, flashcard review, a paper or a
   video, while the window is in front and you've touched it in the last two minutes. Every device adds to
   the same total.

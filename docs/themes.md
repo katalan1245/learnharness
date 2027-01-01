@@ -15,6 +15,9 @@ colors and fonts, never the layout.
 Below the six looks are the older color presets, which use Sleek's fonts: Classic (the
 original dark palette), Catppuccin Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé
 Pine Dawn, Gruvbox Dark, Ivory, Pastel, and NvChad Onedark, plus any themes you import.
+
+![The six looks](assets/looks.png)
+
 Each theme declares whether it is dark or light. The native window background
 follows the effective background, including your override; native control symbols
 choose a contrasting ink. Mermaid diagrams follow the theme's light/dark mode.

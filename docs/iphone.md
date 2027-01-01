@@ -3,6 +3,9 @@
 LearnHarness runs on the iPhone as a Home Screen app that opens your [cloud server](cloud-deploy.md).
 There is nothing to install from the App Store.
 
+![The iPhone app: Sessions and a lesson](assets/iphone.png)
+
+
 ## Add it to the Home Screen
 
 1. Open your server's address in **Safari** and sign in.
