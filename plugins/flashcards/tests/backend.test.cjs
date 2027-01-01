@@ -89,11 +89,12 @@ function harness(t, initialGraph = graph('p1')) {
     h.dispose(); handlers = new Map(); controller = new AbortController();
     activate({ dataDirectory: directory, signal: controller.signal,
       workers: workers.service, learning: { graph: () => structuredClone(h.graph) },
-      inference: { catalog: async () => { h.catalogReads++; return h.resolveCatalog ? h.resolveCatalog() : structuredClone(h.catalog); } },
+      inference: { catalog: async () => { h.catalogReads++; return h.resolveCatalog ? h.resolveCatalog() : structuredClone(h.catalog); }, complete: async request => h.completeWith(request) },
       events: { emit() {} }, handle: (name, handler) => handlers.set(name, handler),
       cleanup: fn => { assert.equal(typeof fn, 'function'); cleanups.push(fn); },
     });
   };
+  h.completeWith = async () => assert.fail('unexpected model call');
   h.call = async (name, input = {}) => { assert.ok(handlers.has(name), name); return handlers.get(name)(input); };
   h.state = () => handlers.get('get-state')({});
   h.disk = () => JSON.parse(fs.readFileSync(path.join(directory, 'flashcards.json'), 'utf8'));
@@ -1212,4 +1213,28 @@ test('settings validate atomically and model resolution fails explicitly without
   await assert.rejects(h.call('preflight', { propositionIds: ['p1'] }), /Configure the cheap model slot/);
   assert.equal(h.workers.starts, 0);
   assert.deepEqual(h.state().propositions, []);
+});
+
+test('draft-card writes one card from a passage with the Flashcards model and saves nothing', async t => {
+  const h = harness(t);
+  const requests = [];
+  const reply = text => ({ role: 'assistant', content: [{ type: 'text', text }], stopReason: 'stop', usage: {} });
+  h.completeWith = async request => { requests.push(request); return reply('```json\n{"question": "What does softmax saturation do to gradients?", "answer": "They vanish."}\n```'); };
+  const revision = h.state().revision;
+  const card = await h.call('draft-card', { passage: '  Softmax saturates, so gradients vanish.  ', source: 'attention', page: 3 });
+  assert.deepEqual(card, { question: 'What does softmax saturation do to gradients?', answer: 'They vanish.' });
+  assert.equal(h.state().revision, revision, 'a draft is not saved');
+  const [request] = requests;
+  assert.deepEqual(request.model, { provider: 'mock', id: 'cheap', thinkingLevel: 'off' });
+  assert.equal(request.purpose, 'user');
+  assert.match(request.context.systemPrompt, /ONE fact-recall flashcard/);
+  assert.deepEqual(JSON.parse(request.context.messages[0].content.split('\n').slice(1).join('\n')), { paper: 'attention', page: 3, passage: 'Softmax saturates, so gradients vanish.' });
+
+  await h.call('save-settings', { modelOverride: { provider: 'mock', id: 'cheap' } });
+  h.completeWith = async () => reply('Sure! Here is a card.');
+  await assert.rejects(h.call('draft-card', { passage: 'x' }), /did not write a card/);
+  h.completeWith = async () => ({ ...reply(''), stopReason: 'error', errorMessage: 'rate limited' });
+  await assert.rejects(h.call('draft-card', { passage: 'x' }), /rate limited/);
+  await assert.rejects(h.call('draft-card', { passage: '   ' }), /Passage must not be blank/);
+  await assert.rejects(h.call('draft-card', { passage: 'x', page: 0 }), /Page must be/);
 });

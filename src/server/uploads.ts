@@ -18,6 +18,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { cloudMode } from "./cloud-auth.ts";
 import { apiRequestRefusal } from "./desktop-access.ts";
+import { queuePaperText } from "./paper-text.ts";
 
 /** Owner decision: 50 MB per file. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -99,5 +100,7 @@ export async function handleUpload(request: Request, options: UploadOptions = {}
 		if (status === 400) return json({ error: "Empty upload." }, 400);
 		return json({ error: "The upload did not finish. Try again." }, 500);
 	}
+	// A PDF is a paper: pull its text out now, for search across papers.
+	if (/\.pdf$/i.test(name) && !options.root) queuePaperText([final]);
 	return json({ path: final, name, bytes: written }, 201);
 }

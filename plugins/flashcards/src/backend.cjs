@@ -6,7 +6,7 @@ const scheduler = require('./scheduler.cjs');
 const { statistics } = require('./statistics.cjs');
 const fileGeneration = require('./file-generation.cjs');
 
-const { graphInstructions: instructions, graphPromptFor: promptFor } = require('./generation-prompts.cjs');
+const { graphInstructions: instructions, graphPromptFor: promptFor, passageInstructions, passagePromptFor } = require('./generation-prompts.cjs');
 const resultSchema = {
   type: 'object', additionalProperties: false, required: ['propositions'], properties: {
     propositions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['propositionId', 'cards'], properties: {
@@ -22,6 +22,15 @@ const isLocal = p => p.origin === 'file' || p.origin === 'manual';
 const reviewConfiguration = s => fingerprint({ retention: s.retention, learningSteps: s.learningSteps, relearningSteps: s.relearningSteps, dayStart: s.dayStart, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 const fail = (message) => { throw new Error(message); };
 function requiredText(value, label) { if (typeof value !== 'string' || !value.trim()) fail(`${label} must not be blank.`); return value; }
+/** The drafted card from a plain model reply: one JSON object, maybe fenced. */
+function parsePassageCard(reply) {
+  const text = String(reply ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  let value;
+  try { value = JSON.parse(text.slice(start, end + 1)); } catch { fail('The model did not write a card. Try again.'); }
+  if (start < 0 || !value || typeof value !== 'object' || typeof value.question !== 'string' || typeof value.answer !== 'string' || !value.question.trim() || !value.answer.trim()) fail('The model did not write a card. Try again.');
+  return { question: value.question.trim(), answer: value.answer.trim() };
+}
 function validateSettings(patch, old) {
   const allowed = new Set(['retention', 'learningSteps', 'relearningSteps', 'dayStart', 'chunkBudget', 'modelOverride', 'thinkingOverride']);
   for (const key of Object.keys(patch)) if (!allowed.has(key)) fail(`Unsupported setting: ${key}`);
@@ -270,6 +279,23 @@ function activate(ctx) {
     return { state: view(), ...created };
   }
   register('create-card', input => createManualCard(input, true));
+  // The app's paper reader ("Make card"): one drafted card from a highlighted
+  // passage, with the Flashcards model. Nothing is saved; the learner edits
+  // or drops the draft, then saves it with create-card.
+  register('draft-card', async ({ passage, source, page }) => {
+    const text = requiredText(passage, 'Passage').trim();
+    if (text.length > 4000) fail('Passage must be at most 4000 characters.');
+    if (source !== undefined && typeof source !== 'string') fail('Source must be text.');
+    if (page !== undefined && (!Number.isSafeInteger(page) || page < 1)) fail('Page must be a whole number from 1.');
+    const { spec } = await resolveModel(store.get().settings); alive();
+    const message = await ctx.inference.complete({
+      model: spec, purpose: 'user', options: { timeoutMs: 90000, maxRetries: 1 },
+      context: { systemPrompt: passageInstructions, messages: [{ role: 'user', content: passagePromptFor({ passage: text, source, page }), timestamp: Date.now() }] },
+    });
+    alive();
+    if (message.stopReason === 'error' || message.stopReason === 'aborted') fail(message.errorMessage || 'The model did not answer. Try again.');
+    return parsePassageCard(message.content.filter(part => part.type === 'text').map(part => part.text).join(''));
+  });
   register('create-cue', input => createManualCard(input, false));
   register('save-deck', patch => {
     change(s => {
@@ -567,4 +593,4 @@ function activate(ctx) {
   const cleanup = () => { disposed = true; for (const stop of observers.values()) stop(); observers.clear(); preflights.clear(); tickets.clear(); };
   ctx.cleanup(cleanup);
 }
-module.exports = { activate, pack, validateResult, estimate, instructions, resultSchema, validateSettings };
+module.exports = { activate, pack, validateResult, estimate, instructions, resultSchema, validateSettings, parsePassageCard };

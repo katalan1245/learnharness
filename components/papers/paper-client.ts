@@ -117,3 +117,54 @@ export function rectsToPageFractions(rects: readonly DOMRectReadOnly[], page: DO
 	}));
 }
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+// ─── search across papers (GET /api/papers/search) ───────────────────────────
+
+export type PaperHitKind = "text" | "highlight" | "note";
+export interface PaperSearchHit {
+	path: string;
+	name: string;
+	page: number;
+	kind: PaperHitKind;
+	line: string;
+	match: { start: number; length: number };
+}
+export interface PaperSearchResult { path: string; name: string; chatId: string; hits: PaperSearchHit[]; total: number }
+export interface PaperSearchResponse { query: string; results: PaperSearchResult[]; pending: number }
+
+export const MIN_PAPER_QUERY = 2;
+
+export async function searchPapersText(query: string, signal?: AbortSignal): Promise<PaperSearchResponse> {
+	const res = await fetch(`/api/papers/search?q=${encodeURIComponent(query)}`, { cache: "no-store", signal });
+	if (!res.ok) throw new Error(`paper search ${res.status}`);
+	return (await res.json()) as PaperSearchResponse;
+}
+
+/** A hit's line in three pieces, the match in the middle (clamped, so a
+ *  bad offset never throws or drops text). */
+export function splitHitLine(hit: Pick<PaperSearchHit, "line" | "match">): [string, string, string] {
+	const start = Math.min(hit.line.length, Math.max(0, hit.match.start));
+	const end = Math.min(hit.line.length, start + Math.max(0, hit.match.length));
+	return [hit.line.slice(0, start), hit.line.slice(start, end), hit.line.slice(end)];
+}
+
+// ─── highlight → flashcard (POST /api/papers/card) ───────────────────────────
+
+export interface CardDraft { question: string; answer: string }
+
+async function cardRequest<T>(body: Record<string, unknown>): Promise<T> {
+	const res = await fetch("/api/papers/card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+	const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+	if (!res.ok) throw new Error(data.error || `card ${res.status}`);
+	return data;
+}
+
+/** The tutor writes a card from the passage (nothing is saved yet). */
+export function draftPaperCard(path: string, page: number, text: string): Promise<CardDraft> {
+	return cardRequest<CardDraft>({ action: "draft", path, page, text });
+}
+
+/** Save the (edited) card into the paper's Flashcards deck. */
+export function savePaperCard(path: string, page: number, card: CardDraft, requestId: string): Promise<{ deckId: string; deckName: string }> {
+	return cardRequest({ action: "save", path, page, question: card.question, answer: card.answer, requestId });
+}

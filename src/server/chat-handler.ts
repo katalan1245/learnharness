@@ -1,6 +1,7 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import { cloudMode } from "./cloud-auth.ts";
-import { paperNotesFor } from "./papers.ts";
+import { paperNotesFor, paperSearchSource } from "./papers.ts";
+import { lessonHasVideo, videoNotesFor } from "./video-notes.ts";
 import { checkpointContext, chooseCapstoneMode, courseLessonContext, lessonOfChat, proposePlanChange, recordCheckpointResult, writeCoursePlan } from "./courses.ts";
 import { readCourse } from "../store/courses.ts";
 import { findCourseLesson } from "../core/contracts/course.ts";
@@ -957,7 +958,8 @@ export async function handleChatInput(
 						// = no research tool in the teacher's registry.
 						searchAvailable,
 						videoAvailable: () => Boolean(keyValue("YOUTUBE_API_KEY")),
-						...(cloudMode() ? { paperNotes: paperNotesFor(chatId) } : {}),
+						...(cloudMode() ? { paperNotes: paperNotesFor(chatId), paperSearch: paperSearchSource() } : {}),
+						...(lessonHasVideo(chatId) ? { videoNotes: videoNotesFor(chatId) } : {}),
 						...(lessonOfChat(courseLink) ? {
 							courseLesson: true,
 							planProposer: { propose: (reason, ops) => proposePlanChange(courseLink!, chatId, "teacher", reason, ops) },
