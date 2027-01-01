@@ -281,7 +281,42 @@ export function MarkdownCode(props: ComponentProps<"code"> & ExtraProps & { pass
 		</div>
 	);
 	return displayOnly || passive ? fallback : <PluginCodeBlock language={language} source={source} meta={meta} incomplete={incomplete} fallback={fallback}
-		getMarkdown={getFence} corner={<CopyCorner getText={getFence} label="Copy source" />} />;
+		getMarkdown={getFence} corner={language === "tikz"
+			? <div className="flex items-start gap-0.5"><CopyCorner getText={getFence} label="Copy source" /><TikzExpand /></div>
+			: <CopyCorner getText={getFence} label="Copy source" />} />;
+}
+
+/** Full-screen for a rendered TikZ diagram: opens the drawn SVG in the
+ *  session's pan/zoom viewer (the figure overlay, on its white stage). The
+ *  plugin draws asynchronously, so the SVG is read at click time. */
+function TikzExpand() {
+	const overlay = useSessionMermaid();
+	if (!overlay) return null;
+	return (
+		<Hint label="Open full-screen" side="bottom">
+			<button
+				type="button"
+				aria-label="Expand diagram"
+				data-testid="md-tikz-expand"
+				className="flex size-6 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100 max-md:size-9 max-md:opacity-100"
+				onClick={(e) => {
+					blurAfterPointerClick(e);
+					const svg = tikzSvgNear(e.currentTarget);
+					if (svg) overlay.openFigure(svg, false);
+				}}
+			>
+				<MaximizeIcon className="size-3.5" />
+			</button>
+		</Hint>
+	);
+}
+
+/** The rendered TikZ SVG beside this corner button, or null while it is
+ *  still drawing (or failed and shows its source instead). */
+export function tikzSvgNear(button: Element): string | null {
+	const block = button.closest(".group\\/md");
+	const svg = block?.querySelector("[data-plugin-renderer] .rich-code-blocks--rendered svg");
+	return svg ? svg.outerHTML : null;
 }
 
 // ─── Key-idea callouts (the Streamdown `blockquote` override) ────────────────

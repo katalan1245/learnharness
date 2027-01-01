@@ -32,6 +32,11 @@ function toggleGlobalDictation() {
 		if (controller.primary) { controller.toggle(); return; }
 	}
 }
+/** Stop the running recording (keeping its words), wherever it was started.
+ *  The floating recording sign uses this when the bar's own Stop is hidden. */
+export function stopActiveDictation(): void {
+	if (recordingOwner) controllers.get(recordingOwner)?.toggle();
+}
 function cancelGlobalDictation() {
 	if (recordingOwner) controllers.get(recordingOwner)?.cancel();
 }
@@ -363,7 +368,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		return () => ro.disconnect();
 	}, [active]);
 	if (!active) {
-		return <Hint label={error ?? "Dictate"} action={error ? undefined : "toggle-dictation"} side="top">
+		const button = <Hint label={error ?? "Dictate"} action={error ? undefined : "toggle-dictation"} side="top">
 			<button type="button" onClick={() => {
 				if (row) { clearError(); openSettings("keys", row); } else toggle();
 			}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : "Start dictation"} data-testid="dictation-toggle"
@@ -371,6 +376,19 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 				<MicIcon className="size-3.5" /><span className="max-w-full truncate">{error ?? "Dictate"}</span>
 			</button>
 		</Hint>;
+		if (!error) return button;
+		// The button has room for a few words; the whole reason sits above it.
+		return <div className="relative w-full min-w-0">
+			<div role="alert" data-testid="dictation-error-notice"
+				className="absolute bottom-full left-1/2 z-20 mb-2 flex w-max max-w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-2 rounded-xl border border-[var(--lh-hairline)] bg-popover px-3 py-2 text-left text-[13px] leading-snug text-popover-foreground shadow-[var(--lh-shadow-md,0_8px_24px_-8px_rgb(0_0_0/0.35))]">
+				<span className="min-w-0 flex-1 break-words"><span className="font-medium text-destructive">Dictation failed.</span> {error}</span>
+				{row && <button type="button" data-testid="dictation-error-settings" onClick={() => { clearError(); openSettings("keys", row); }}
+					className="shrink-0 rounded-md px-1.5 text-[var(--lh-accent-ink)] hover:bg-[var(--lh-accent-soft)]">Settings</button>}
+				<button type="button" aria-label="Dismiss" data-testid="dictation-error-dismiss" onClick={clearError}
+					className="shrink-0 rounded-md px-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground">×</button>
+			</div>
+			{button}
+		</div>;
 	}
 	return <div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
 		<Hint label="Stop dictation (Esc)" side="top">

@@ -17,10 +17,18 @@
  * lockstep. Idempotent by construction.
  */
 
+/** Full-width (CJK) punctuation some models emit around a copied value
+ * (`a】【：`, `「a」`, `a。`): colon, full stop, comma, enumeration comma,
+ * quotes, corner and lenticular brackets, and full-width quote/backtick. */
+const FULL_WIDTH_DEBRIS = "：。，、“”‘’「」『』【】〖〗《》＂＇｀";
+
+const EDGE_LEAD = new RegExp(`^[\\s:."'\`${FULL_WIDTH_DEBRIS}]+`, "u");
+const EDGE_TAIL = new RegExp(`[\\s:."'\`${FULL_WIDTH_DEBRIS}]+$`, "u");
+
 /** Strip the copy-syntax debris a model glues onto a membership value:
- * any run of surrounding whitespace, colons, double/single quotes, and
- * backticks, in any interleaving (`":value"`, `: value`, `` `value` ``).
- * The interior is untouched. */
+ * any run of surrounding whitespace, colons, double/single quotes,
+ * backticks and their full-width forms, in any interleaving (`":value"`,
+ * `: value`, `` `value` ``, `a】【：`). The interior is untouched. */
 export function stripModelValueDebris(value: string): string {
-	return value.replace(/^[\s:."'`]+/, "").replace(/[\s:."'`]+$/, "");
+	return value.replace(EDGE_LEAD, "").replace(EDGE_TAIL, "");
 }

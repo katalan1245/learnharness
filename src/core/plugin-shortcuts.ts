@@ -37,6 +37,19 @@ export function isPluginShortcutBinding(binding: unknown): binding is string {
 		["arrowup", "arrowdown", "arrowleft", "arrowright", "backspace", "delete", "home", "end", "pageup", "pagedown", "insert", " "].includes(key);
 }
 
+/** A one-key shortcut the learner chose (e.g. "/" or "g"): one printable
+ *  character, no modifier. Allowed for the learner's own rebinds only; a
+ *  plugin's default must still be a chord or function key. It never fires
+ *  while typing (the dispatchers' typing-surface guard). */
+export function isOneKeyBinding(binding: unknown): binding is string {
+	return typeof binding === "string" && /^[!-~]$/.test(binding) && binding === binding.toLowerCase();
+}
+
+/** A binding the learner may save for a plugin action. */
+export function isUserPluginShortcutBinding(binding: unknown): binding is string {
+	return isPluginShortcutBinding(binding) || isOneKeyBinding(binding);
+}
+
 export function preparePluginShortcut(value: unknown): PluginActionShortcut {
 	const invalid = (): never => { throw new Error("Plugin shortcut requires an explicit app or nonempty session/view scope and a valid optional defaultBinding"); };
 	if (!value || typeof value !== "object" || Array.isArray(value)) return invalid();
@@ -70,12 +83,12 @@ export function resolvePluginShortcuts(candidates: readonly PluginShortcutCandid
 		const binding = user ? overrides[candidate.id] : candidate.shortcut.defaultBinding ?? "";
 		const base = { ...candidate, binding: typeof binding === "string" ? binding : "", source: user ? "user" as const : "default" as const };
 		if (binding === "") return { ...base, status: "unbound" };
-		if (!isPluginShortcutBinding(binding)) return { ...base, status: "invalid", reason: "Not an allowed plugin action shortcut" };
+		if (typeof binding !== "string" || !(user ? isUserPluginShortcutBinding(binding) : isPluginShortcutBinding(binding))) return { ...base, status: "invalid", reason: "Not an allowed plugin action shortcut" };
 		if (core.has(binding)) return { ...base, status: "conflict", reason: `Conflicts with core shortcut: ${core.get(binding)}` };
 		return { ...base, status: "active" };
 	});
 	for (const row of rows) {
-		if (!row.binding || !isPluginShortcutBinding(row.binding) || core.has(row.binding)) continue;
+		if (!row.binding || row.status === "invalid" || core.has(row.binding)) continue;
 		const other = rows.find(other => other !== row && other.binding === row.binding && pluginShortcutScopesOverlap(row, other) && (row.source === "default" || other.source === "user"));
 		if (other) { row.status = "conflict"; row.reason = `Conflicts with ${other.pluginName} · ${other.name}`; }
 	}

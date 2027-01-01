@@ -10,6 +10,11 @@
  * handler claims the event via its own keydown; this hook skips typing
  * surfaces entirely).
  *
+ * From the SIDE PANEL (round 2026-12): Enter in a paper, a demo or the
+ * Drawing Pad submits the page's answer too, unless that panel entry has a
+ * dock of its own (it takes its own Enter) or the press is in plugin
+ * content, which owns its keys (enterReachesScope).
+ *
  * What the window listener refuses to touch:
  * - typing surfaces (input/textarea/select/contenteditable) — the focused
  *   surface owns its Enter (the dock field, the composer, settings);
@@ -37,7 +42,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { useOptionalInteractionLayers } from "./interaction-layers";
-import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { insidePluginInputClaim, isInteractionScopeEligible } from "./plugin-input-focus";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
 import { isTypingSurface } from "@/src/core";
 import { rightPanelOrigin } from "./right-panel-state";
@@ -71,7 +76,8 @@ export function useEnterSubmits(submit: () => void, scopeRef?: RefObject<HTMLEle
 	submitRef.current = submit;
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter" || e.defaultPrevented || rightPanelOrigin(e.target) || pluginQuestionKeySuppressed(e) || composingQuestionKey(e)) return;
+			if (e.key !== "Enter" || e.defaultPrevented || pluginQuestionKeySuppressed(e) || composingQuestionKey(e)) return;
+			if (!enterReachesScope(e.target, scopeRef?.current ?? null)) return;
 			if (!isInteractionScopeEligible(scopeRef ? scopeRef.current : document.body, controller)) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			if (isTypingSurface(e) || isFocusedThinSelectKey(e, controller)) return;
@@ -80,7 +86,37 @@ export function useEnterSubmits(submit: () => void, scopeRef?: RefObject<HTMLEle
 			e.preventDefault();
 			submitRef.current();
 		};
+		const owner = scopeRef?.current;
+		owner?.setAttribute(ENTER_OWNER, "");
 		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			owner?.removeAttribute(ENTER_OWNER);
+		};
 	}, [controller, scopeRef]);
+}
+
+/** Marks a mounted Enter owner's scope (a dock), so a side-panel entry
+ *  with its own dock keeps its Enter. */
+const ENTER_OWNER = "data-lh-enter-owner";
+/** Side-panel content that owns its own keys: plugin surfaces and
+ *  embedded documents. */
+const PANEL_KEY_OWNERS = "[data-plugin-session-surface], [data-plugin-shortcut-owner], iframe";
+
+/** Pure decision, exported for pins: may an Enter from `target` reach the
+ *  Enter owner whose scope is `scope`? From the page: yes. From the side
+ *  panel (a paper, a demo, the Drawing Pad): a dock inside that panel takes
+ *  it (when the press is in its entry); otherwise the page's dock does, unless the panel entry has a dock of
+ *  its own or the press landed in plugin content, which owns its keys. */
+export function enterReachesScope(target: EventTarget | null, scope: Element | null): boolean {
+	const panel = rightPanelOrigin(target);
+	if (!panel) return true; // unchanged: page presses reach every owner's own checks
+	if (scope && panel.contains(scope)) {
+		const entry = scope.closest("[data-right-panel-entry]");
+		return !entry || entry.contains(target as Node);
+	}
+	const el = target as Element;
+	if (el.closest?.(PANEL_KEY_OWNERS) || insidePluginInputClaim(el)) return false;
+	const entry = el.closest?.("[data-right-panel-entry]") ?? panel;
+	return !entry.querySelector(`[${ENTER_OWNER}]`);
 }

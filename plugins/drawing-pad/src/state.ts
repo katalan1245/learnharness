@@ -1,4 +1,4 @@
-import { DEFAULT_DARK_INK_COLOR, DEFAULT_IMAGE_SCALE } from "./settings.ts";
+import { DEFAULT_DARK_INK_COLOR, DEFAULT_IMAGE_SCALE, DEFAULT_SHOW_QUESTION } from "./settings.ts";
 import type { Reference } from "./reference.ts";
 import { endsInClear, inkSignature, visibleStrokes, type Stroke, type Tool } from "./strokes.ts";
 
@@ -25,18 +25,22 @@ export interface SessionSheet {
   draft?: Draft;
   tool: Tool;
   pan: { x: number; y: number };
+  /** View scale, 0.5–2. Strokes are stored unscaled; export ignores zoom. */
+  zoom: number;
   readonly seenPoses: Set<string>;
   sentSignature: string;
   readTicket: number;
 }
 export type PublishReason = "sheet" | "ink" | "camera" | "tool";
-export interface Capture { session: SessionSheet; draft: Draft; signature: string; color: string; imageScale: number; sendImage: boolean }
+export interface Capture { session: SessionSheet; draft: Draft; signature: string; color: string; imageScale: number; sendImage: boolean; showQuestion: boolean }
 
 /** Window-owned only. No storage, navigation parsing, or host input reconstruction. */
 export class Sheets {
   readonly sessions = new Map<string, SessionSheet>();
   color = DEFAULT_DARK_INK_COLOR;
   imageScale = DEFAULT_IMAGE_SCALE;
+  /** The question shows on pads and goes with drawings only while this is on. */
+  showQuestion = DEFAULT_SHOW_QUESTION;
   private nextId = 0;
   private readonly listeners = new Set<(reason: PublishReason) => void>();
   private readonly signatures = new WeakMap<Draft, string>();
@@ -47,7 +51,7 @@ export class Sheets {
   session(id: string, kind: SessionSheet["kind"]): SessionSheet {
     let state = this.sessions.get(id);
     if (!state) {
-      state = { id, kind, tool: "pen", pan: { x: 0, y: 0 }, seenPoses: new Set(), sentSignature: "", readTicket: 0 };
+      state = { id, kind, tool: "pen", pan: { x: 0, y: 0 }, zoom: 1, seenPoses: new Set(), sentSignature: "", readTicket: 0 };
       this.sessions.set(id, state);
     }
     if (state.kind !== kind) throw new Error("Drawing session kind changed.");
@@ -89,10 +93,16 @@ export class Sheets {
   }
   /** Delivery resolution is not a drawing edit and does not trigger practice resends. */
   setImageScale(imageScale: number): void { this.imageScale = imageScale; }
+  /** Switching never moves or erases ink; an open pad follows at once. */
+  setShowQuestion(showQuestion: boolean): void {
+    if (this.showQuestion === showQuestion) return;
+    this.showQuestion = showQuestion;
+    this.publish("sheet");
+  }
   create(state: SessionSheet, sheet: Omit<Draft, "id" | "revision" | "strokes" | "hasInk" | "color">): Draft {
     const draft = { ...sheet, color: this.currentColor(), id: ++this.nextId, revision: 0, strokes: [], hasInk: false };
     state.draft = draft;
-    state.pan = { x: 0, y: 0 };
+    state.pan = { x: 0, y: 0 }; state.zoom = 1;
     this.publish("sheet");
     return draft;
   }
@@ -104,6 +114,8 @@ export class Sheets {
   setTool(state: SessionSheet, tool: Tool): void { state.tool = tool; this.publish("tool"); }
   /** Camera movement is not a content edit and cannot invalidate an acceptance. */
   setPan(state: SessionSheet, pan: SessionSheet["pan"]): void { state.pan = pan; this.publish("camera"); }
+  /** Zoom moves the camera too: the pan that keeps the zoom's anchor in place. */
+  setZoom(state: SessionSheet, zoom: number, pan: SessionSheet["pan"]): void { state.zoom = zoom; state.pan = pan; this.publish("camera"); }
   undo(state: SessionSheet): void { if (state.draft?.strokes.length) this.update(state, state.draft.strokes.slice(0, -1)); }
   /** Clear is an Undo-able history entry. Nothing to clear on an empty history or right after a Clear. */
   canClear(state: SessionSheet): boolean { return !!state.draft?.strokes.length && !endsInClear(state.draft.strokes); }
@@ -130,7 +142,7 @@ export class Sheets {
     const draft = state.draft;
     if (!draft) return undefined;
     const signature = this.signature(state);
-    return { session: state, draft, color: draft.color, imageScale: this.imageScale, signature,
+    return { session: state, draft, color: draft.color, imageScale: this.imageScale, signature, showQuestion: this.showQuestion,
       sendImage: !!signature && (state.kind === "teaching" || signature !== state.sentSignature) };
   }
   accepted(captured: Capture): void {
@@ -152,7 +164,7 @@ export class Sheets {
     state.draft = undefined;
     state.sentSignature = "";
     state.tool = "pen";
-    state.pan = { x: 0, y: 0 };
+    state.pan = { x: 0, y: 0 }; state.zoom = 1;
     this.newProblem(state);
     this.publish("sheet");
     return true;

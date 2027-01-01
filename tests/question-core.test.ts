@@ -819,3 +819,18 @@ describe("the quiz role field (predict | check)", () => {
 		assert.equal(cleaned.type, "check", "role survives the display parse (the dock gates collapse + labels on it)");
 	});
 });
+
+describe("full-width punctuation debris on copied values", () => {
+	const values = [{ label: "A", value: "a" }, { label: "B", value: "b" }];
+	// resolveCorrect reports 1-based option numbers.
+	it("strips full-width colons, stops and brackets around a correct answer", () => {
+		for (const raw of ["a】【：", "a】【。", "「a」", "　：a，"]) {
+			assert.equal(resolveCorrect(raw, normalizeOptions(values))?.indices?.[0], 1, raw);
+		}
+		assert.deepEqual(quizInputProblems({ options: values, correctAnswer: "a】【：" }), []);
+	});
+	it("leaves full-width punctuation inside a value alone", () => {
+		const options = normalizeOptions([{ label: "a：b", value: "a：b" }, { label: "c", value: "c" }]);
+		assert.equal(resolveCorrect("a：b", options)?.indices?.[0], 1);
+	});
+});

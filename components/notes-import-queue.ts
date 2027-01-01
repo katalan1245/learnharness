@@ -15,13 +15,22 @@ const unsupportedSummary = (extensions: readonly string[]): string =>
 	`Skipped ${extensions.length} ${extensions.length === 1 ? "file that isn't" : "files that aren't"} text, Markdown, or PDF (${[...new Set(extensions)].join(", ")}).`;
 const unsafeSummary = (count: number): string =>
 	`Skipped ${count} ${count === 1 ? "file with a name" : "files with names"} the import can't use (e.g. a ':' in the name).`;
+/** One file's place in the queue. Only a waiting file can be cancelled:
+ *  one already sent may have merged into the graph. */
+export interface ImportQueueItem {
+	id: number;
+	path: string;
+	status: "waiting" | "extracting" | "done" | "failed" | "cancelled";
+}
 export interface ImportQueueSnapshot {
+	/** Every file of the current run, in the order it was picked. */
+	items: readonly ImportQueueItem[];
 	importing: boolean;
 	errors: string[];
 	notices: string[];
 	completion: number;
 }
-export const EMPTY_IMPORT_QUEUE: ImportQueueSnapshot = { importing: false, errors: [], notices: [], completion: 0 };
+export const EMPTY_IMPORT_QUEUE: ImportQueueSnapshot = { items: [], importing: false, errors: [], notices: [], completion: 0 };
 
 /** PR198's refill-on-completion, one-request-per-file transport, extended to
  * accept later selections. One instance per page, NOT three workers per click.
@@ -31,11 +40,13 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 	const pending: { file: File; index: number }[] = [];
 	const failures = new Map<number, string>();
 	const notices = new Map<number, string>();
+	const items = new Map<number, ImportQueueItem>();
+	const mark = (id: number, status: ImportQueueItem["status"]) => { const item = items.get(id); if (item) items.set(id, { ...item, status }); };
 	let active = 0, sequence = 0;
 	let snapshot = EMPTY_IMPORT_QUEUE;
 	const ordered = (map: Map<number, string>) => [...map].sort(([a], [b]) => a - b).map(([, text]) => text);
 	const publish = (completed = false) => {
-		snapshot = { importing: active > 0 || pending.length > 0, errors: ordered(failures), notices: ordered(notices), completion: snapshot.completion + Number(completed) };
+		snapshot = { items: [...items.values()].sort((a, b) => a.id - b.id), importing: active > 0 || pending.length > 0, errors: ordered(failures), notices: ordered(notices), completion: snapshot.completion + Number(completed) };
 		for (const listener of [...listeners]) listener();
 	};
 	// Normalize a synchronously throwing transport to the same async settlement.
@@ -44,6 +55,7 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 		while (active < 3 && pending.length > 0) {
 			const { file, index } = pending.shift()!;
 			active++;
+			mark(index, "extracting");
 			void (async () => {
 				try {
 					const [r] = await send(file);
@@ -52,7 +64,9 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 						const details = [r.provider, r.missing?.join(", "), r.slots?.join(", ")].filter(Boolean);
 						failures.set(index, `${r.filePath}: ${r.error}${r.code ? `\n${[r.code, ...details].join(" — ")}` : ""}`);
 					} else if (r.notice) notices.set(index, `${r.filePath}: ${r.notice}`);
+					mark(index, r.ok ? "done" : "failed");
 				} catch (error) {
+					mark(index, "failed");
 					// Never retry an ambiguous response: the merge may have committed.
 					failures.set(index, `${notesPath(file)}: ${error instanceof Error ? error.message : String(error)}`);
 				} finally {
@@ -68,7 +82,7 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 		subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
 		append(files: readonly File[]) {
 			if (files.length === 0) return;
-			if (!snapshot.importing) { failures.clear(); notices.clear(); sequence = 0; }
+			if (!snapshot.importing) { failures.clear(); notices.clear(); items.clear(); sequence = 0; }
 			// Unsafe names and unsupported types are summed up per pick; each summary sits where its first file was.
 			const unsafe: number[] = [], unsupported: { index: number; extension: string }[] = [];
 			for (const file of files) {
@@ -78,13 +92,25 @@ export function createNotesImportQueue(post: (files: readonly File[]) => Promise
 				if (!validNotesPath(path, file.name)) unsafe.push(index);
 				else if (!IMPORT_EXTENSIONS.test(file.name)) unsupported.push({ index, extension: extensionLabel(file.name) });
 				else if (file.size > MAX_IMPORT_BYTES) failures.set(index, `${path}: Too big. Max 25 MB.`);
-				else pending.push({ file, index });
+				else { pending.push({ file, index }); items.set(index, { id: index, path, status: "waiting" }); }
 			}
 			if (unsafe.length > 0) failures.set(unsafe[0]!, unsafeSummary(unsafe.length));
 			if (unsupported.length > 0) failures.set(unsupported[0]!.index, unsupportedSummary(unsupported.map(({ extension }) => extension)));
 			const hadWork = active > 0 || pending.length > 0;
 			pump();
 			publish(!hadWork);
+		},
+		/** Drop a waiting file (or, with no id, every waiting file). Files
+		 *  already being extracted finish on their own. */
+		cancel(id?: number) {
+			let changed = false;
+			for (let i = pending.length - 1; i >= 0; i--) {
+				if (id !== undefined && pending[i]!.index !== id) continue;
+				mark(pending[i]!.index, "cancelled");
+				pending.splice(i, 1);
+				changed = true;
+			}
+			if (changed) publish(active === 0 && pending.length === 0);
 		},
 	};
 }

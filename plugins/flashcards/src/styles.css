@@ -23,6 +23,7 @@
 .fc-root .fc-markdown { overflow-wrap: anywhere; min-width: 0; }
 .fc-root .fc-markdown > :first-child { margin-top: 0; }
 .fc-root .fc-markdown > :last-child { margin-bottom: 0; }
+.fc-root .fc-markdown pre { text-align: left; }
 .fc-root .fc-selection-actions { justify-content: space-between; gap: 8px 16px; padding: 0 12px 8px; }
 .fc-root .fc-delete-selected { display: inline-flex; color: var(--muted-foreground, #888); }
 .fc-root .fc-selection-summary { display: flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }

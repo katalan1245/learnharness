@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it as test } from "node:test";
 import {
+	isDefaultRenderSettings,
 	ARROW_LENGTH_LADDER,
 	CHARGE_RANGE,
 	CLUSTER_LABEL_SIZE_LADDER,
@@ -357,5 +358,14 @@ describe("physics sliders (fine-grained log, unchanged 2026-09-17)", () => {
 		assert.equal(sanitizeRegionTuning({ enabled: "no" as unknown as boolean }).enabled, true);
 		// An explicit false survives even alongside garbage in other fields.
 		assert.equal(sanitizeRegionTuning({ enabled: false, blur: 99, bitmap: 99999 }).enabled, false);
+	});
+});
+
+describe("restore defaults", () => {
+	test("recognizes the defaults, and any changed knob as not default", () => {
+		assert.equal(isDefaultRenderSettings(DEFAULT_RENDER_SETTINGS), true);
+		assert.equal(isDefaultRenderSettings(sanitizeRenderSettings({})), true);
+		const changed = sanitizeRenderSettings({ ...DEFAULT_RENDER_SETTINGS, clusterLabels: !DEFAULT_RENDER_SETTINGS.clusterLabels });
+		assert.equal(isDefaultRenderSettings(changed), false);
 	});
 });

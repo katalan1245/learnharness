@@ -392,3 +392,9 @@ export function labelZoomDisplay(labelZoom: number): string {
 	const v = Math.round((labelZoom / 0.5) * 100) / 100;
 	return `${v}×`;
 }
+
+/** Are these the default settings (after the sanitizer's snapping)? Drives
+ *  the graph panel's "Restore defaults" button. */
+export function isDefaultRenderSettings(settings: GraphRenderSettings): boolean {
+	return JSON.stringify(sanitizeRenderSettings(settings)) === JSON.stringify(sanitizeRenderSettings(DEFAULT_RENDER_SETTINGS));
+}

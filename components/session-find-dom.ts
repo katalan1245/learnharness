@@ -70,7 +70,11 @@ function displayRuns(root: Element): DisplayRun[] {
 		const style = styleOf(element);
 		if (hidden(element, style)) return;
 		if (element.tagName === "BR") { flush(); return; }
-		const block = !!style && BLOCK_DISPLAYS.has(style.display);
+		// Safari's baseline fallback (app/globals.css) makes the inside of an
+		// inline formula or math group a block for layout only: it is still
+		// part of the sentence around it.
+		const block = !!style && BLOCK_DISPLAYS.has(style.display)
+			&& !element.matches(":not(.katex-display) > .katex > .katex-html, .lh-nobreak > .lh-nobreak-inner");
 		// Without a CSS OM (test DOMs), the HTML defaults stand: only pre-family
 		// tags keep literal whitespace.
 		const whiteSpace = style?.whiteSpace ?? (element.matches("pre, listing, plaintext") ? "pre" : "normal");

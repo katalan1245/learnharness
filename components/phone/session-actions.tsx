@@ -116,13 +116,9 @@ export function PhoneSessionSwipe({ children, onMove, onDelete }: { children: Re
 }
 
 /** Pick a folder to move a session into (touch has no drag-and-drop). */
-export function PhoneMoveSheet({ open, folders, current, onPick, onClose }: {
-	open: boolean;
-	folders: readonly SourceFolder[];
-	current: string | null;
-	onPick: (parentId: string | null) => void;
-	onClose: () => void;
-}) {
+/** Folders as an indented tree, each level sorted by name: the order both
+ *  "Move to folder" pickers (phone sheet, desktop menu) list them in. */
+export function orderedFolders(folders: readonly SourceFolder[]): { folder: SourceFolder; depth: number }[] {
 	const ordered: { folder: SourceFolder; depth: number }[] = [];
 	const walk = (parentId: string | null, depth: number) => {
 		for (const folder of folders.filter((f) => f.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -131,6 +127,17 @@ export function PhoneMoveSheet({ open, folders, current, onPick, onClose }: {
 		}
 	};
 	walk(null, 0);
+	return ordered;
+}
+
+export function PhoneMoveSheet({ open, folders, current, onPick, onClose }: {
+	open: boolean;
+	folders: readonly SourceFolder[];
+	current: string | null;
+	onPick: (parentId: string | null) => void;
+	onClose: () => void;
+}) {
+	const ordered = orderedFolders(folders);
 	return (
 		<PhoneSheet open={open} onClose={onClose} title="Move to folder" testid="phone-move-sheet">
 			<div className="max-h-[60dvh] overflow-y-auto pb-3">

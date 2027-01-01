@@ -98,6 +98,9 @@ test("committed-answer reveals keep the first paragraph inline without flattenin
 	const root = createRoot(host);
 	try {
 		await act(async () => root.render(<AnsweredCard answer={answer} input={input} />));
+		assert.equal(host.querySelectorAll("p").length, 1, "the committed answer starts tucked behind Answer");
+		const reveal = [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Answer")!;
+		await act(async () => reveal.click());
 		const paragraphs = host.querySelectorAll("p");
 		assert.equal(paragraphs.length, 3, "question plus two committed-answer paragraphs");
 		assert.ok(paragraphs[1]!.parentElement!.classList.contains("[&>p:first-child]:inline"));

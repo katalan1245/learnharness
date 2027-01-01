@@ -16,7 +16,7 @@ import { RightPanelRegion, RightPanelRevealButton } from "./right-panel";
 import { NATIVE_SIDE_PANEL, NATIVE_SIDE_PANEL_IDENTITY, rightPanelOrigin } from "./right-panel-state";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, nativeSubmissionDraftKey, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
-import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
+import { validatePluginBuiltinSubmissionAnswer, QUESTION_TOOLS, type LhViewPart } from "@/src/core";
 import type { ChatCourseLink } from "@/src/core";
 import { CourseChatBar, CourseLinkContext } from "@/components/courses/course-chat-bar";
 import { visibleQueuedSteers } from "@/components/session-core";
@@ -90,7 +90,13 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, LibraryIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, DumbbellIcon, LibraryIcon, ListTreeIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
+import { createPortal } from "react-dom";
+import { SessionStructurePanel } from "@/components/session-structure-panel";
+import { structureKey, type StructureTarget } from "@/components/session-structure-model";
+import { useRememberedRightPanelEntry, useRightPanelEntry } from "@/components/right-panel-host-entry";
+import { paperName } from "@/components/papers/paper-client";
+import { scrollSessionTarget } from "@/components/session-navigation";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDockContent } from "./plugin-question-dock";
@@ -200,6 +206,8 @@ export const ChatActionsContext = createContext<{
 	/** Opens the model setup dialog (BYOK, 2026-09-22): refused job cards
 	 *  deep-link into the same SetupDialog the send interception uses. */
 	openSetup: () => void;
+	/** The session page, for content that opens in its right panel (demos). */
+	surfaceTarget?: import("@/src/core").PluginSurfaceTarget;
 } | null>(null);
 
 /** The BYOK refusal envelope from the transport's error text: the
@@ -287,6 +295,14 @@ export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
  * never overlapping the transcript at rest, never covering the scrollbar —
  * and DockOverlay animates its height on variant changes.
  */
+const STRUCTURE_IDENTITY = ["session-structure"] as const;
+/** Session Structure jumps to questions and problems through these marks. */
+function structureAnchor(part: LhViewPart) {
+	const id = part.toolCallId || part.id;
+	const question = part.pluginQuestion || part.pluginProblem || (part.type.startsWith("tool-") && (QUESTION_TOOLS as readonly string[]).includes(part.type.slice(5)));
+	return id && question ? <span data-structure-key={structureKey.part(id)} /> : null;
+}
+
 export function Chat({
 	chatId,
 	title,
@@ -767,6 +783,21 @@ export function Chat({
 		if (here && phone && !phoneLandscape) lessonPaper.closePaper();
 		if (here) requestAnimationFrame(() => composerInputRef.current?.focus());
 	};
+	// On a computer the paper is a right-panel tab, so it can sit beside a
+	// demo or the Drawing Pad. The phone keeps its full-screen sheet.
+	const paperRoot = useRightPanelEntry(surfaceTarget, {
+		open: !!lessonPaper.paper && !phone, title: lessonPaper.paper ? paperName(lessonPaper.paper.path) : "Paper",
+		onClose: lessonPaper.closePaper, reveal: lessonPaper.paper && `${lessonPaper.paper.path}#${lessonPaper.paper.page ?? ""}`,
+	});
+	useLayoutEffect(() => {
+		if (!paperRoot) return;
+		// A paper needs room to read: widen a narrow panel to the reader's old width.
+		const panel = findSurfaceBoundary(surfaceTarget)?.rightPanel;
+		const total = panel?.region.parentElement?.clientWidth ?? 0;
+		const snapshot = panel?.getSnapshot();
+		const wanted = Math.min(46 * rootRem(document), total / 2);
+		if (panel && snapshot && snapshot.columns.length === 1 && total > 0 && (snapshot.preferredWidth ?? 22 * rootRem(document)) < wanted) panel.setPreferredWidth(wanted, false);
+	}, [paperRoot, surfaceTarget]);
 	const paperReader = lessonPaper.paper && (
 		<PaperReader key={`${lessonPaper.paper.path}#${lessonPaper.paper.page ?? ""}`} path={lessonPaper.paper.path}
 			initialPage={lessonPaper.paper.page} onAsk={(text) => void paperAsk(text)} onClose={lessonPaper.closePaper} />
@@ -1448,6 +1479,24 @@ export function Chat({
 	// The live plan popup (wave 4): opened by any transcript plan block, the
 	// top-bar plan chip, and the dock band's marginalia.
 	const [planOpen, setPlanOpen] = useState(false);
+	// Session Structure: a right-panel tab the session's layout remembers.
+	const structure = useRememberedRightPanelEntry(surfaceTarget, STRUCTURE_IDENTITY, "Structure");
+	const jumpToStructure = useCallback((target: StructureTarget) => {
+		const context = scrollContextRef.current, main = context?.scrollRef.current;
+		if (!context || !main) return;
+		// The phone's panel covers the lesson: go back to it to show the place.
+		if (phone) findSurfaceBoundary(surfaceTarget)?.rightPanel?.hide();
+		if (target.key === "top") { context.stopScroll(); main.scrollTo({ top: 0, behavior: "instant" }); return; }
+		let element = main.querySelector<HTMLElement>(`[data-structure-key="${target.key.replace(/["\\]/g, "\\$&")}"]`);
+		if (element && target.heading !== undefined) element = element.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")[target.heading] ?? element;
+		if (!element) return;
+		scrollSessionTarget(element, main, context);
+		// Empty anchors mark the card that follows them.
+		const flash = element.childElementCount || element.textContent ? element : element.nextElementSibling as HTMLElement | null;
+		if (!flash) return;
+		flash.classList.add("lh-source-highlight");
+		window.setTimeout(() => flash.classList.remove("lh-source-highlight"), 2_000);
+	}, [phone, surfaceTarget]);
 	// Real plan presence — gates the marginalia's clickable flank. A JSX
 	// element is always truthy; gating on the node alone mounted a phantom
 	// (invisible, clickable) button in the bottom-right whenever a question
@@ -1900,10 +1949,11 @@ export function Chat({
 		const teach = mi > 0 && phases[mi] === "teach" && phases[mi - 1] !== "teach" ? teachStepIndex(m.parts) : -1;
 		const rendered = (node: ReactNode, display: TranscriptPartDisplay = "visible") => ({ node, display });
 		const parts = m.parts.map((part, pi) => {
-			if (part.pluginProblem) return rendered(<ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />);
+			const anchor = structureAnchor(part);
+			if (part.pluginProblem) return rendered(<Fragment key={pi}>{anchor}<ProblemCard part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} /></Fragment>);
 			if (part.pluginQuestion) {
 				const shownInDock = part.pluginQuestion.status === "posed" && part.pluginQuestion.snapshot.questionId === pendingPlugin?.questionId;
-				return rendered(<PluginQuestionPart key={pi} part={part} chatId={chatId} shownInDock={shownInDock} />,
+				return rendered(<Fragment key={pi}>{anchor}<PluginQuestionPart part={part} chatId={chatId} shownInDock={shownInDock} /></Fragment>,
 					pluginQuestionTranscript(part, shownInDock).kind === "hidden" ? "plain-tool" : "visible");
 			}
 			const streamingMarkdown = part.id !== undefined && part.id === activeMarkdownPartId;
@@ -1916,7 +1966,7 @@ export function Chat({
 					const sourceId = textPartMessageId(part.id);
 					const jumpId = sourceTextJumpId(part, sourceTextParts);
 					return rendered(
-						<div key={part.id || pi} id={jumpId ? messageAnchorId(jumpId) : undefined} data-source-message-id={sourceId ?? undefined} className="lh-source-passage">
+						<div key={part.id || pi} id={jumpId ? messageAnchorId(jumpId) : undefined} data-source-message-id={sourceId ?? undefined} data-structure-key={part.id ? structureKey.part(part.id) : undefined} className="lh-source-passage">
 							<MessageResponse streaming={streamingMarkdown}>{part.text}</MessageResponse>
 						</div>, part.text?.trim() ? "visible" : "plain-tool",
 					);
@@ -1950,9 +2000,9 @@ export function Chat({
 					// Pending/streaming questions live in the dock; answered ones
 					// appear inline as graded records.
 					if (part.state === "output-available") {
-						return rendered(<AnsweredCard key={pi} answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} />);
+						return rendered(<Fragment key={pi}>{anchor}<AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} /></Fragment>);
 					}
-					return rendered(null, "plain-tool");
+					return rendered(anchor && <Fragment key={pi}>{anchor}</Fragment>, "plain-tool");
 				}
 				default:
 					if (part.type.startsWith("tool-")) return rendered(<ToolPartRenderer key={pi} part={part} />, transcriptToolDisplay(part, pluginSnapshot.toolRenderers, jobs));
@@ -1967,7 +2017,7 @@ export function Chat({
 			return <Fragment key={`step-${pi}`}>
 				{part.sourceMessageId && !sourceTextParts.has(part.sourceMessageId) && <span id={messageAnchorId(part.sourceMessageId)} />}
 				{renderSideEntry(entries?.get(pi))}
-				{teach === pi ? <PhaseDivider phase="teach" /> : dividers.has(pi) ? <Separator className="my-3" /> : null}
+				{teach === pi ? <><span data-structure-key={structureKey.phase("teach")} /><PhaseDivider phase="teach" /></> : dividers.has(pi) ? <Separator className="my-3" /> : null}
 			</Fragment>;
 		});
 	};
@@ -1979,6 +2029,7 @@ export function Chat({
 				syncFromServer,
 				sendText: (t: string) => { void prepareText(t); },
 				openSetup: () => setSetupOpen(true),
+				surfaceTarget,
 			}}
 		>
 		<SessionMermaidContext.Provider
@@ -2124,6 +2175,20 @@ export function Chat({
 							</button>
 						</Hint>
 					)}
+					{messages.length > 0 && !(course && !course.lessonId) && (
+						<Hint label="Session structure" side="bottom">
+							<button
+								type="button"
+								data-testid="structure-chip"
+								aria-label="Session structure"
+								onClick={(e) => { blurAfterPointerClick(e); structure.toggle(); }}
+								className="lh-no-drag flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground max-md:size-9 max-md:justify-center max-md:border-0 max-md:px-0"
+							>
+								<ListTreeIcon className="size-3.5 text-primary max-md:size-[18px]" aria-hidden />
+								<span className="max-md:sr-only">Structure</span>
+							</button>
+						</Hint>
+					)}
 					{/* The extraction ring (owner-locked redesign, 2026-09-24): fills
 					    with uncovered vs the chunk threshold, pulses while a run is in
 					    flight, vanishes when the graph is off. Click → the exact
@@ -2192,7 +2257,7 @@ export function Chat({
 									// and centered like the teacher's artifacts (contracts.ts "THE ASYNC
 									// PROTOCOL" §4). Key fallback: legacy transcripts (pre id-hygiene)
 									// can still hold empty ids — the index keeps keys unique for them.
-									<SubagentSteerCard key={m.id || `m-${mi}`} message={m} />
+									<Fragment key={m.id || `m-${mi}`}><span data-structure-key={structureKey.message(m.id)} /><SubagentSteerCard message={m} /></Fragment>
 								) : m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff") ? (
 								// The probe→teach handoff wake (custom-message scheme): the
 								// PLANNING DIVIDER IS the seam (owner ruling 2026-09-26 — it
@@ -2202,7 +2267,7 @@ export function Chat({
 								// Wave D grouping merged the whole probe into one giant
 								// assistant group — is gone). Never a user bubble: the wake is
 								// scaffolding; the model-facing instruction lives in the adapter.
-								<PhaseDivider key={m.id || `m-${mi}`} phase="plan" />
+								<Fragment key={m.id || `m-${mi}`}><span data-structure-key={structureKey.phase("plan")} /><PhaseDivider phase="plan" /></Fragment>
 							) : m.role === "user" && m.parts.length > 0 && m.parts.every((p) => p.type.startsWith("data-")) ? (
 								// Marker cards (custom messages, 2026-10-04): user-side
 								// scaffolding — the graph-context pick, the practice
@@ -2269,7 +2334,7 @@ export function Chat({
 									phases[mi] === "teach" &&
 									phases[mi - 1] !== "teach" &&
 									teachStepIndex(m.parts) === -1 ? (
-										<PhaseDivider key={`teach-${m.id || `m-${mi}`}`} phase="teach" />
+										<Fragment key={`teach-${m.id || `m-${mi}`}`}><span data-structure-key={structureKey.phase("teach")} /><PhaseDivider phase="teach" /></Fragment>
 									) : null}
 									{m.role === "user" ? (
 										/* THE DOCUMENT ROW (owner round, 2026-10-05): no right-aligned
@@ -2282,7 +2347,7 @@ export function Chat({
 										    applied to learner-authored text ($ stays $, no surprises).
 										    Rendered WITHOUT the Message wrapper — that is the bubble. */
 											<div
-										data-testid="user-message" data-learner-passage="" data-transcript-row=""
+										data-testid="user-message" data-learner-passage="" data-transcript-row="" data-structure-key={structureKey.message(m.id)}
 										data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
 										/* THE DOCUMENT, ALL-IN (owner rounds two+three, 2026-10-07):
 										    no chat side — the user message is a full-width card-color
@@ -2547,9 +2612,7 @@ export function Chat({
 				<AbortTurnDialog mode={abortAsk} onClose={closeAbortAsk} onConfirm={confirmAbort} busy={busy} />
 				</div>
 			</div>
-			{paperReader && !phone && (
-				<aside data-testid="paper-panel" aria-label="Paper" className="flex h-full w-[min(46rem,50%)] shrink-0 flex-col border-l border-border">{paperReader}</aside>
-			)}
+			{paperReader && paperRoot && createPortal(<div data-testid="paper-panel" aria-label="Paper" role="region" className="flex min-h-0 min-w-0 flex-1 flex-col">{paperReader}</div>, paperRoot)}
 			{phone && !phoneLandscape && (
 				<PhoneSheet open={!!paperReader} full focusFields={false} testid="paper-sheet" onClose={lessonPaper.closePaper}>
 					<div className="flex min-h-0 flex-1 flex-col">{paperReader}</div>
@@ -2576,6 +2639,7 @@ export function Chat({
 					/>
 				</SideThreadPanel>
 			)} />
+			{structure.root && createPortal(<SessionStructurePanel sessionId={chatId} messages={messages} phases={phases} practice={kind === "practice"} onJump={jumpToStructure} />, structure.root)}
 		</div>
 		</PaperOpenContext.Provider>
 		</CourseLinkContext.Provider>

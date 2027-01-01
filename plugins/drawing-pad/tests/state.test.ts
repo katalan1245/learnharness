@@ -232,3 +232,21 @@ it("pending and signatures keep their meaning: undo to the sent drawing, missed 
   assert.equal(sheets.signature(state), signature, "an eraser that misses everything changes nothing"); assert.equal(sheets.pending(state), false);
   sheets.setColor("#ff0000"); assert.notEqual(sheets.signature(state), signature); assert.equal(sheets.pending(state), true);
 });
+it("zoom is kept with the session sheet and resets with a new sheet or problem", () => {
+  const { sheets, state } = fixture("practice");
+  sheets.setZoom(state, 1.5, { x: 12, y: -8 });
+  assert.equal(state.zoom, 1.5); assert.deepEqual(state.pan, { x: 12, y: -8 });
+  sheets.update(state, [stroke()]); assert.equal(state.zoom, 1.5, "drawing never changes the camera");
+  sheets.observePoses(state, ["p1"], true); sheets.observePoses(state, ["p1", "p2"]);
+  assert.equal(state.zoom, 1); assert.deepEqual(state.pan, { x: 0, y: 0 });
+  sheets.create(state, blank); sheets.setZoom(state, 2, { x: 0, y: 0 }); sheets.create(state, blank); assert.equal(state.zoom, 1);
+});
+it("Show question switches every pad at once without touching ink, and each capture remembers it", () => {
+  const { sheets, state, changes } = fixture(); sheets.update(state, [stroke()]);
+  assert.equal(sheets.showQuestion, true); assert.equal(sheets.capture(state)!.showQuestion, true);
+  const before = changes(), draft = state.draft;
+  sheets.setShowQuestion(false);
+  assert.equal(changes(), before + 1); assert.equal(state.draft, draft, "the sheet and its ink are unchanged");
+  assert.equal(sheets.capture(state)!.showQuestion, false);
+  sheets.setShowQuestion(false); assert.equal(changes(), before + 1, "no change, no update");
+});
