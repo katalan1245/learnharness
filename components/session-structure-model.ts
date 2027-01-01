@@ -2,7 +2,7 @@
 // order. It is derived from the same view messages the transcript renders and
 // never stored; each item names the transcript element it jumps to.
 import {
-	QUESTION_TOOLS, citationsToReadableText, parseQuestionInput, type LhViewMessage, type LhViewPart, type Phase3,
+	QUESTION_TOOLS, citationsToReadableText, parseFilePaths, parseQuestionInput, type LhViewMessage, type LhViewPart, type Phase3,
 	type QuestionAnswerData, type SubagentArtifactData,
 } from "@/src/core";
 import { isSubagentSteer } from "./transcript-rows";
@@ -37,8 +37,11 @@ export const structureKey = {
 
 const PREVIEW = 140;
 /** One line of plain text from Markdown: no marks, links, math or citations. */
+/** A quoted file path reads as its file name, as the transcript's chips do. */
+const fileNames = (text: string) => parseFilePaths(text).map(part => part.kind === "path" ? part.path.split(/[\\/]/).at(-1) ?? part.path : part.text).join("");
+
 export function plainText(markdown: string): string {
-	const text = citationsToReadableText(markdown)
+	const text = citationsToReadableText(fileNames(markdown))
 		.replace(/```[\s\S]*?```/g, " ")
 		.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
 		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")

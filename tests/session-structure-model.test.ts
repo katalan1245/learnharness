@@ -56,3 +56,7 @@ it("filters keep the phases and only the chosen kinds", () => {
 	const filtered = filterStructure(outline, new Set(["heading"]));
 	assert.deepEqual(filtered.map(phase => [phase.phase, phase.items.map(item => item.kind)]), [["probe", []], ["teach", ["heading"]]]);
 });
+
+it("a quoted file path reads as its file name", () => {
+	assert.equal(plainText("Read `/data/uploads/2027/attention.pdf` and `C:\\notes\\x.pdf` please"), "Read attention.pdf and x.pdf please");
+});
