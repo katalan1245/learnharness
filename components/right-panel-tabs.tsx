@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { EllipsisIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MenuShell } from "./menu-shell";
@@ -8,6 +8,8 @@ import { useInteractionLayers } from "./interaction-layers";
 import { rootRem } from "./question-layout";
 import { fitRightPanelTabs, NATIVE_SIDE_PANEL, type RightPanelEntry, type RightPanelState } from "./right-panel-state";
 
+/** The region's tab dragging, for moving a tab into another panel. */
+export const TabDragContext = createContext<{ begin(event: ReactPointerEvent, id: string): void; suppressClick(): boolean } | null>(null);
 const labelForClose = (entry: RightPanelEntry) => entry.id === NATIVE_SIDE_PANEL ? "Close side conversation" : `Close ${entry.title}`;
 interface Layout { available: number; rem: number; natural: number[] }
 const initialLayout: Layout = { available: Infinity, rem: 16, natural: [] };
@@ -16,6 +18,7 @@ const initialLayout: Layout = { available: Infinity, rem: 16, natural: [] };
  * and mounted content; the More menu is just another way to select one. */
 export function RightPanelTabs({ state, entries, active }: { state: RightPanelState; entries: readonly RightPanelEntry[]; active: string | null }) {
 	const interaction = useInteractionLayers();
+	const tabDrag = useContext(TabDragContext);
 	const strip = useRef<HTMLDivElement>(null);
 	const probes = useRef<HTMLDivElement>(null);
 	const more = useRef<HTMLButtonElement>(null);
@@ -89,7 +92,8 @@ export function RightPanelTabs({ state, entries, active }: { state: RightPanelSt
 					<button id={`${state.region.id}-tab-${entry.id}`} role="tab" aria-selected={selected} aria-controls={entry.root.id}
 						data-right-panel-tab={entry.id} tabIndex={selected ? 0 : -1} type="button" title={entry.title}
 						className={`absolute inset-0 flex min-w-0 items-center rounded-md px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 ${reserve ? "pr-8" : "group-hover:pr-8 group-focus-within:pr-8"}`}
-						onClick={() => state.select(entry.id)} onKeyDown={event => {
+						onPointerDown={event => tabDrag?.begin(event, entry.id)}
+						onClick={() => { if (!tabDrag?.suppressClick()) state.select(entry.id); }} onKeyDown={event => {
 							const count = entries.length;
 							const next = event.key === "ArrowLeft" ? (index + count - 1) % count : event.key === "ArrowRight" ? (index + 1) % count : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : -1;
 							if (next < 0) return;

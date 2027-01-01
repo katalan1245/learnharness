@@ -2,7 +2,7 @@
 // not plugin/learner data. Only identities, ordering and geometry belong here.
 import {
 	emptyLayout, isWidth, MAX_BYTES, MAX_INTENTS, MAX_VIEWS, panelIdentityKey, parseLayout,
-	parseViewKey, PREFIX, readViews, RIGHT_PANEL_LAYOUT_KEY, savedView, SUFFIX, totalBytes, writeViews,
+	parseViewKey, PREFIX, readViews, RIGHT_PANEL_LAYOUT_KEY, savedView, SUFFIX, tidyLayout, totalBytes, writeViews,
 } from "../electron/right-panel-layout-codec.cjs";
 import type { PanelIdentity, PanelLayout, PanelViewKey, SavedView, Views } from "../electron/right-panel-layout-codec.cjs";
 import { uiPreference } from "./ui-preferences";
@@ -29,7 +29,7 @@ function filterLayout(layout: PanelLayout, keep: (id: PanelIdentity) => boolean)
 	const entries = layout.entries.filter(entry => keep(entry.id));
 	if (entries.length === layout.entries.length) return layout;
 	const recent = Object.freeze(layout.recent.filter(keep));
-	return Object.freeze({ ...layout, entries: Object.freeze(entries), recent, active: recent.at(-1) ?? null, visible: entries.length > 0 && layout.visible });
+	return tidyLayout({ ...layout, entries: Object.freeze(entries), recent, active: recent.at(-1) ?? null, visible: entries.length > 0 && layout.visible });
 }
 function keepRecent(layout: PanelLayout, count: number): PanelLayout {
 	const keep = new Set(layout.recent.slice(layout.recent.length - count).map(panelIdentityKey));
