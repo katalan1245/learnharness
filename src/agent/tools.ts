@@ -23,6 +23,7 @@ import { readTool } from "./tools/read.ts";
 import { CAPSTONE_CHOICE_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, PROPOSE_PLAN_CHANGE_TOOL, createCapstoneChoiceTool, createCoursePlanTool, createLessonDoneTool, createProposePlanChangeTool, type CapstoneChooser, type CoursePlanWriter, type PlanChangeProposer } from "./tools/course.ts";
 import { createPaperNotesTool, PAPER_NOTES_TOOL, type PaperNotesSource } from "./tools/paper-notes.ts";
 import { createPaperSearchTool, PAPER_SEARCH_TOOL, type PaperSearchSource } from "./tools/paper-search.ts";
+import { createVideoNotesTool, VIDEO_NOTES_TOOL, type VideoNotesSource } from "./tools/video-notes.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
@@ -411,6 +412,9 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** Search across papers (cloud mode, night plan D3): when set, the
 	 *  `paper_search` tool searches every paper's text, highlights and notes. */
 	paperSearch?: PaperSearchSource;
+	/** Video notes (night plan D2): set once the lesson has a video; the
+	 *  `video_notes` tool reads the learner's notes at moments of it. */
+	videoNotes?: VideoNotesSource;
 	/** Course lessons (docs/courses-plan.md): set when this chat is a lesson
 	 *  of a course; adds `lesson_done`. */
 	courseLesson?: boolean;
@@ -482,6 +486,7 @@ export function createTeacherTools(
 			// highlights and notes on this lesson's PDFs, read on request.
 			...(ctx.paperNotes ? { [PAPER_NOTES_TOOL]: createPaperNotesTool(ctx.paperNotes) } : {}),
 			...(ctx.paperSearch ? { [PAPER_SEARCH_TOOL]: createPaperSearchTool(ctx.paperSearch) } : {}),
+			...(ctx.videoNotes ? { [VIDEO_NOTES_TOOL]: createVideoNotesTool(ctx.videoNotes) } : {}),
 			...(ctx.courseLesson ? { [LESSON_DONE_TOOL]: createLessonDoneTool() } : {}),
 			...(ctx.planProposer ? { [PROPOSE_PLAN_CHANGE_TOOL]: createProposePlanChangeTool(ctx.planProposer) } : {}),
 			...(ctx.capstoneChooser ? { [CAPSTONE_CHOICE_TOOL]: createCapstoneChoiceTool(ctx.capstoneChooser) } : {}),
