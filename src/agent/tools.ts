@@ -22,6 +22,7 @@ import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
 import { CAPSTONE_CHOICE_TOOL, COURSE_PLAN_TOOL, LESSON_DONE_TOOL, PROPOSE_PLAN_CHANGE_TOOL, createCapstoneChoiceTool, createCoursePlanTool, createLessonDoneTool, createProposePlanChangeTool, type CapstoneChooser, type CoursePlanWriter, type PlanChangeProposer } from "./tools/course.ts";
 import { createPaperNotesTool, PAPER_NOTES_TOOL, type PaperNotesSource } from "./tools/paper-notes.ts";
+import { createPaperSearchTool, PAPER_SEARCH_TOOL, type PaperSearchSource } from "./tools/paper-search.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
@@ -407,6 +408,9 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** The paper reader (cloud mode, owner 2026-12-18): when set, the
 	 *  `paper_notes` tool reads the learner's highlights and notes. */
 	paperNotes?: PaperNotesSource;
+	/** Search across papers (cloud mode, night plan D3): when set, the
+	 *  `paper_search` tool searches every paper's text, highlights and notes. */
+	paperSearch?: PaperSearchSource;
 	/** Course lessons (docs/courses-plan.md): set when this chat is a lesson
 	 *  of a course; adds `lesson_done`. */
 	courseLesson?: boolean;
@@ -477,6 +481,7 @@ export function createTeacherTools(
 			// The paper reader (cloud mode, owner 2026-12-18): the learner's
 			// highlights and notes on this lesson's PDFs, read on request.
 			...(ctx.paperNotes ? { [PAPER_NOTES_TOOL]: createPaperNotesTool(ctx.paperNotes) } : {}),
+			...(ctx.paperSearch ? { [PAPER_SEARCH_TOOL]: createPaperSearchTool(ctx.paperSearch) } : {}),
 			...(ctx.courseLesson ? { [LESSON_DONE_TOOL]: createLessonDoneTool() } : {}),
 			...(ctx.planProposer ? { [PROPOSE_PLAN_CHANGE_TOOL]: createProposePlanChangeTool(ctx.planProposer) } : {}),
 			...(ctx.capstoneChooser ? { [CAPSTONE_CHOICE_TOOL]: createCapstoneChoiceTool(ctx.capstoneChooser) } : {}),

@@ -208,3 +208,156 @@ export function learnerTextsOf(messages: readonly unknown[]): string[] {
 	}
 	return out;
 }
+
+// ─── full text, for search across papers ─────────────────────────────────────
+
+/** A paper's text, pulled out of the PDF once and kept next to its state
+ *  (<data>/papers/<id>.text.json). Tied to the file's size and mtime, so a
+ *  replaced file is read again. */
+export interface PaperText {
+	version: 1;
+	path: string;
+	size: number;
+	mtimeMs: number;
+	/** One entry per page (1-based page = index + 1); "" for a page with no text. */
+	pages: string[];
+	extractedAt: string;
+}
+
+const paperTextFile = (pdfPath: string, dataRoot?: string) =>
+	path.join(/* turbopackIgnore: true */ papersDir(dataRoot), `${paperIdOf(pdfPath)}.text.json`);
+
+function fileStamp(pdfPath: string): { size: number; mtimeMs: number } | null {
+	try {
+		const stat = fs.statSync(pdfPath);
+		return { size: stat.size, mtimeMs: Math.floor(stat.mtimeMs) };
+	} catch {
+		return null;
+	}
+}
+
+/** The kept text, or null when it was never pulled out (or the file changed). */
+export function readPaperText(pdfPath: string, dataRoot?: string): PaperText | null {
+	const stamp = fileStamp(pdfPath);
+	if (!stamp) return null;
+	try {
+		const parsed = JSON.parse(fs.readFileSync(paperTextFile(pdfPath, dataRoot), "utf8")) as Partial<PaperText>;
+		if (parsed?.version !== 1 || parsed.path !== pdfPath || !Array.isArray(parsed.pages)) return null;
+		if (parsed.size !== stamp.size || parsed.mtimeMs !== stamp.mtimeMs) return null;
+		return { ...parsed, pages: parsed.pages.map((p) => (typeof p === "string" ? p : "")) } as PaperText;
+	} catch {
+		return null;
+	}
+}
+
+export function writePaperText(pdfPath: string, pages: readonly string[], dataRoot?: string): PaperText | null {
+	const stamp = fileStamp(pdfPath);
+	if (!stamp) return null;
+	const dir = papersDir(dataRoot);
+	fs.mkdirSync(dir, { recursive: true });
+	const text: PaperText = { version: 1, path: pdfPath, ...stamp, pages: [...pages], extractedAt: new Date().toISOString() };
+	writeFileAtomicSync(paperTextFile(pdfPath, dataRoot), JSON.stringify(text));
+	return text;
+}
+
+/** Where a search hit was found: the paper's text, a highlight, or a note. */
+export type PaperHitKind = "text" | "highlight" | "note";
+
+export interface PaperSearchHit {
+	path: string;
+	name: string;
+	page: number;
+	kind: PaperHitKind;
+	/** The matching line, trimmed around the match. */
+	line: string;
+	/** Where the match sits inside `line` (for bold-facing it). */
+	match: { start: number; length: number };
+}
+
+export interface PaperSearchResult {
+	path: string;
+	name: string;
+	hits: PaperSearchHit[];
+	/** Every hit in this paper, including those past the per-paper cap. */
+	total: number;
+}
+
+export const MIN_SEARCH_QUERY = 2;
+const SNIPPET_BEFORE = 60;
+const SNIPPET_LENGTH = 180;
+
+/** One line around a match: whole when short, else cut at word edges with "…". */
+export function snippetAround(line: string, start: number, length: number): { line: string; match: { start: number; length: number } } {
+	// Collapsing whitespace shifts offsets: find the match again in the flat line.
+	const flat = line.replace(/\s+/g, " ").trim();
+	const needle = line.slice(start, start + length).replace(/\s+/g, " ");
+	const at = Math.max(0, flat.toLowerCase().indexOf(needle.toLowerCase()));
+	if (flat.length <= SNIPPET_LENGTH) return { line: flat, match: { start: at, length: needle.length } };
+	let from = Math.max(0, at - SNIPPET_BEFORE);
+	if (from > 0) { const space = flat.indexOf(" ", from); if (space >= 0 && space < at) from = space + 1; }
+	let to = Math.max(Math.min(flat.length, from + SNIPPET_LENGTH), Math.min(flat.length, at + needle.length));
+	if (to < flat.length) { const space = flat.lastIndexOf(" ", to); if (space >= at + needle.length) to = space; }
+	const head = from > 0 ? "…" : "", tail = to < flat.length ? "…" : "";
+	return { line: `${head}${flat.slice(from, to)}${tail}`, match: { start: head.length + at - from, length: needle.length } };
+}
+
+function hitsInText(text: string, needle: string): { line: string; index: number }[] {
+	const out: { line: string; index: number }[] = [];
+	for (const raw of text.split(/\r?\n/)) {
+		const line = raw.replace(/\s+/g, " ").trim();
+		const index = line.toLowerCase().indexOf(needle);
+		if (index >= 0) out.push({ line, index });
+	}
+	return out;
+}
+
+/**
+ * Search the text of every given paper, plus its highlights and notes
+ * (case-insensitive, the query taken literally). Papers whose text was not
+ * pulled out yet are searched by their highlights and notes only. Results
+ * keep the order of `papers`; a paper lists its highlights and notes first,
+ * then its text hits in page order.
+ */
+export function searchPapers(
+	query: string,
+	papers: readonly { path: string; name: string }[],
+	options: { dataRoot?: string; perPaper?: number; maxPapers?: number } = {},
+): PaperSearchResult[] {
+	const needle = query.trim().replace(/\s+/g, " ").toLowerCase();
+	if (needle.length < MIN_SEARCH_QUERY) return [];
+	const perPaper = options.perPaper ?? 5;
+	const maxPapers = options.maxPapers ?? 30;
+	const results: PaperSearchResult[] = [];
+	for (const paper of papers) {
+		const hits: PaperSearchHit[] = [];
+		const add = (page: number, kind: PaperHitKind, line: string, index: number) => {
+			const snippet = snippetAround(line, index, needle.length);
+			hits.push({ path: paper.path, name: paper.name, page, kind, ...snippet });
+		};
+		const state = readPaperState(paper.path, options.dataRoot);
+		for (const h of [...state.highlights].sort((a, b) => a.page - b.page || a.createdAt.localeCompare(b.createdAt))) {
+			for (const m of hitsInText(h.text, needle)) add(h.page, "highlight", m.line, m.index);
+			if (h.note) for (const m of hitsInText(h.note, needle)) add(h.page, "note", m.line, m.index);
+		}
+		const text = readPaperText(paper.path, options.dataRoot);
+		text?.pages.forEach((pageText, i) => {
+			for (const m of hitsInText(pageText, needle)) add(i + 1, "text", m.line, m.index);
+		});
+		if (hits.length === 0) continue;
+		results.push({ path: paper.path, name: paper.name, hits: hits.slice(0, perPaper), total: hits.length });
+		if (results.length >= maxPapers) break;
+	}
+	return results;
+}
+
+/** The search as the teacher reads it (the paper_search tool). */
+export function formatPaperSearch(query: string, results: readonly PaperSearchResult[], pending = 0): string {
+	const waiting = pending > 0 ? `\n(${pending} paper${pending === 1 ? " is" : "s are"} still being read and not searched yet.)` : "";
+	if (results.length === 0) return `No paper mentions "${query.trim()}".${waiting}`;
+	const label: Record<PaperHitKind, string> = { text: "", highlight: " (highlight)", note: " (learner's note)" };
+	const blocks = results.map((r) => {
+		const more = r.total > r.hits.length ? `\n  …and ${r.total - r.hits.length} more` : "";
+		return `${r.path}\n${r.hits.map((h) => `  - p. ${h.page}${label[h.kind]}: ${h.line}`).join("\n")}${more}`;
+	});
+	return `${blocks.join("\n\n")}${waiting}`;
+}
