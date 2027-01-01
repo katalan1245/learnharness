@@ -147,3 +147,24 @@ export function splitHitLine(hit: Pick<PaperSearchHit, "line" | "match">): [stri
 	const end = Math.min(hit.line.length, start + Math.max(0, hit.match.length));
 	return [hit.line.slice(0, start), hit.line.slice(start, end), hit.line.slice(end)];
 }
+
+// ─── highlight → flashcard (POST /api/papers/card) ───────────────────────────
+
+export interface CardDraft { question: string; answer: string }
+
+async function cardRequest<T>(body: Record<string, unknown>): Promise<T> {
+	const res = await fetch("/api/papers/card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+	const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+	if (!res.ok) throw new Error(data.error || `card ${res.status}`);
+	return data;
+}
+
+/** The tutor writes a card from the passage (nothing is saved yet). */
+export function draftPaperCard(path: string, page: number, text: string): Promise<CardDraft> {
+	return cardRequest<CardDraft>({ action: "draft", path, page, text });
+}
+
+/** Save the (edited) card into the paper's Flashcards deck. */
+export function savePaperCard(path: string, page: number, card: CardDraft, requestId: string): Promise<{ deckId: string; deckName: string }> {
+	return cardRequest({ action: "save", path, page, question: card.question, answer: card.answer, requestId });
+}

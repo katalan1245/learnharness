@@ -37,6 +37,8 @@ export interface PaperState {
 	/** 1-based; absent until the paper was opened. */
 	lastPage?: number;
 	highlights: PaperHighlight[];
+	/** The Flashcards deck this paper's cards go into ("Make card"). */
+	flashcardDeckId?: string;
 	updatedAt: string;
 }
 
@@ -82,6 +84,7 @@ export function readPaperState(pdfPath: string, dataRoot?: string): PaperState {
 			path: pdfPath,
 			lastPage: typeof parsed.lastPage === "number" ? parsed.lastPage : undefined,
 			highlights: parsed.highlights.filter(isHighlight),
+			...(typeof parsed.flashcardDeckId === "string" ? { flashcardDeckId: parsed.flashcardDeckId } : {}),
 			updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date(0).toISOString(),
 		};
 	} catch {
@@ -166,6 +169,12 @@ export function applyPaperChange(pdfPath: string, change: unknown, dataRoot?: st
 		default:
 			return { error: "action must be page, add, note or delete" };
 	}
+}
+
+/** Remember the Flashcards deck the paper's cards go into (server-side
+ *  only; not one of the reader's changes). */
+export function setPaperDeck(pdfPath: string, deckId: string, dataRoot?: string): PaperState {
+	return writePaperState({ ...readPaperState(pdfPath, dataRoot), flashcardDeckId: deckId }, dataRoot);
 }
 
 /** The uploaded PDFs a set of message texts refers to, in order, deduplicated. */

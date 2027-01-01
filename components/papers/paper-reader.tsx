@@ -1,20 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { HighlighterIcon, MessageCircleQuestionIcon, MinusIcon, PlusIcon, StickyNoteIcon, Trash2Icon, WandSparklesIcon, XIcon } from "lucide-react";
+import { HighlighterIcon, LayersIcon, LoaderCircleIcon, MessageCircleQuestionIcon, MinusIcon, PlusIcon, StickyNoteIcon, Trash2Icon, WandSparklesIcon, XIcon } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { cn } from "@/lib/utils";
 import {
-	changePaper, fetchPaperState, paperAskText, paperFileUrl, paperName, rectsToPageFractions,
-	type PaperChange, type PaperHighlight, type PaperRect, type PaperState,
+	changePaper, draftPaperCard, fetchPaperState, paperAskText, paperFileUrl, paperName, rectsToPageFractions, savePaperCard,
+	type CardDraft, type PaperChange, type PaperHighlight, type PaperRect, type PaperState,
 } from "@/components/papers/paper-client";
 
 /**
  * THE PAPER READER (docs/paper-reader-plan.md, owner 2026-12-18): a PDF
  * rendered with pdf.js — canvas pages plus a text layer, so text can be
  * selected — with zoom (buttons, pinch), a page jump, highlights with
- * optional notes, "Ask" / "Explain simpler" into the lesson, and the last
- * page saved on the server for the other device.
+ * optional notes, "Ask" / "Explain simpler" into the lesson, "Make card"
+ * (the tutor drafts a flashcard from the passage; you edit or drop it, then
+ * save it into the paper's Flashcards deck), and the last page saved on
+ * the server for the other device.
  */
 
 const MIN_ZOOM = 0.75;
@@ -36,6 +38,19 @@ function loadPdfJs(): Promise<PdfJs> {
 }
 
 interface Selected { page: number; text: string; rects: PaperRect[] }
+
+/** "Make card": drafting → editing → saving → saved. */
+export interface CardFlow {
+	page: number;
+	text: string;
+	requestId: string;
+	phase: "drafting" | "editing" | "saving" | "saved";
+	draft: CardDraft;
+	error?: string;
+	deckName?: string;
+}
+
+const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `card-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export interface PaperReaderProps {
 	path: string;
@@ -61,6 +76,8 @@ export function PaperReader({ path, initialPage, onAsk, onClose, className }: Pa
 	const [openHighlight, setOpenHighlight] = useState<PaperHighlight | null>(null);
 	const [noteDraft, setNoteDraft] = useState<{ text: string; target: Selected | PaperHighlight } | null>(null);
 	const [jumping, setJumping] = useState(false);
+	const [card, setCard] = useState<CardFlow | null>(null);
+	const cardToken = useRef(0);
 	const [saveError, setSaveError] = useState(false);
 
 	// Load the document and every page's size (scale 1).
@@ -225,6 +242,27 @@ export function PaperReader({ path, initialPage, onAsk, onClose, className }: Pa
 	const clearSelection = () => { document.getSelection()?.removeAllRanges(); setSelected(null); };
 	const ask = (kind: "ask" | "simpler", page: number, text: string) => { onAsk(paperAskText(path, page, text, kind)); clearSelection(); setOpenHighlight(null); };
 
+	// "Make card": the tutor drafts; a later draft or "Drop" wins over a slow one.
+	const draftCard = (page: number, text: string, requestId = newRequestId()) => {
+		const token = ++cardToken.current;
+		setCard({ page, text, requestId, phase: "drafting", draft: { question: "", answer: "" } });
+		draftPaperCard(path, page, text).then(
+			(draft) => { if (cardToken.current === token) setCard((c) => c && { ...c, phase: "editing", draft }); },
+			(e: unknown) => { if (cardToken.current === token) setCard((c) => c && { ...c, phase: "editing", error: e instanceof Error ? e.message : String(e) }); },
+		);
+	};
+	const makeCard = (page: number, text: string) => { clearSelection(); setOpenHighlight(null); draftCard(page, text); };
+	const dropCard = () => { cardToken.current++; setCard(null); };
+	const saveCard = (draft: CardDraft) => {
+		if (!card) return;
+		const token = ++cardToken.current;
+		setCard({ ...card, draft, phase: "saving", error: undefined });
+		savePaperCard(path, card.page, draft, card.requestId).then(
+			({ deckName }) => { if (cardToken.current === token) setCard((c) => c && { ...c, phase: "saved", deckName }); },
+			(e: unknown) => { if (cardToken.current === token) setCard((c) => c && { ...c, phase: "editing", error: e instanceof Error ? e.message : String(e) }); },
+		);
+	};
+
 	// A tap on a highlight (when not selecting) opens it.
 	const onPageTap = (page: number, e: React.MouseEvent<HTMLDivElement>) => {
 		if (document.getSelection()?.isCollapsed === false) return;
@@ -311,10 +349,13 @@ export function PaperReader({ path, initialPage, onAsk, onClose, className }: Pa
 						}
 					}}
 				/>
+			) : card ? (
+				<CardPanel flow={card} onSave={saveCard} onDrop={dropCard} onRetry={() => draftCard(card.page, card.text, card.requestId)} />
 			) : selected ? (
 				<ActionBar testid="paper-selection-bar">
 					<BarButton icon={<MessageCircleQuestionIcon className="size-4" />} label="Ask" testid="paper-ask" onClick={() => ask("ask", selected.page, selected.text)} />
 					<BarButton icon={<WandSparklesIcon className="size-4" />} label="Explain simpler" testid="paper-simpler" onClick={() => ask("simpler", selected.page, selected.text)} />
+					<BarButton icon={<LayersIcon className="size-4" />} label="Make card" testid="paper-make-card" onClick={() => makeCard(selected.page, selected.text)} />
 					<BarButton icon={<HighlighterIcon className="size-4" />} label="Highlight" testid="paper-highlight" onClick={() => {
 						void apply({ action: "add", page: selected.page, text: selected.text, rects: selected.rects });
 						clearSelection();
@@ -327,6 +368,7 @@ export function PaperReader({ path, initialPage, onAsk, onClose, className }: Pa
 					{openHighlight.note && <p data-testid="paper-highlight-note" className="whitespace-pre-wrap text-sm">{openHighlight.note}</p>}
 					<div className="flex flex-wrap gap-1.5">
 						<BarButton icon={<MessageCircleQuestionIcon className="size-4" />} label="Ask" testid="paper-highlight-ask" onClick={() => ask("ask", openHighlight.page, openHighlight.text)} />
+						<BarButton icon={<LayersIcon className="size-4" />} label="Make card" testid="paper-highlight-card" onClick={() => makeCard(openHighlight.page, openHighlight.text)} />
 						<BarButton icon={<StickyNoteIcon className="size-4" />} label={openHighlight.note ? "Edit note" : "Add note"} testid="paper-highlight-edit" onClick={() => setNoteDraft({ text: openHighlight.note ?? "", target: openHighlight })} />
 						<BarButton icon={<Trash2Icon className="size-4" />} label="Delete" testid="paper-highlight-delete" onClick={() => { void apply({ action: "delete", id: openHighlight.id }); setOpenHighlight(null); }} />
 						<span className="flex-1" />
@@ -370,6 +412,68 @@ function NoteEditor({ initial, excerpt, onSave, onCancel }: { initial: string; e
 			<div className="flex justify-end gap-1.5">
 				<button type="button" onClick={onCancel} className="h-9 rounded-full px-3.5 text-sm text-muted-foreground hover:bg-accent">Cancel</button>
 				<button type="submit" data-testid="paper-note-save" className="h-9 rounded-full bg-primary px-3.5 text-sm text-primary-foreground">Save</button>
+			</div>
+		</form>
+	);
+}
+
+/** "Make card": the tutor's draft to edit, then Save to the paper's deck, or Drop. */
+export function CardPanel({ flow, onSave, onDrop, onRetry }: { flow: CardFlow; onSave: (draft: CardDraft) => void; onDrop: () => void; onRetry: () => void }) {
+	const question = useRef<HTMLTextAreaElement | null>(null);
+	const answer = useRef<HTMLTextAreaElement | null>(null);
+	const [missing, setMissing] = useState(false);
+	const shell = "shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(env(safe-area-inset-bottom),10px)] font-sans";
+	if (flow.phase === "saved") {
+		return (
+			<div data-testid="paper-card-saved" role="status" className={cn(shell, "flex items-center gap-2 space-y-0")}>
+				<LayersIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--lh-accent-ink)]" />
+				<p className="min-w-0 flex-1 text-sm">Saved to the deck “{flow.deckName}”.</p>
+				<button type="button" data-testid="paper-card-done" onClick={onDrop} className="h-9 shrink-0 rounded-full px-3.5 text-sm text-muted-foreground hover:bg-accent">Done</button>
+			</div>
+		);
+	}
+	const busy = flow.phase !== "editing";
+	return (
+		<form data-testid="paper-card-editor" className={shell} onSubmit={(e) => {
+			e.preventDefault();
+			const draft = { question: question.current?.value.trim() ?? "", answer: answer.current?.value.trim() ?? "" };
+			if (!draft.question || !draft.answer) { setMissing(true); return; }
+			setMissing(false);
+			onSave(draft);
+		}}>
+			<p className="line-clamp-2 border-l-2 border-yellow-400 pl-2 text-sm text-muted-foreground">{flow.text}</p>
+			{flow.phase === "drafting" ? (
+				<p data-testid="paper-card-drafting" role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+					<LoaderCircleIcon aria-hidden="true" className="size-4 animate-spin" />Writing a card…
+				</p>
+			) : (
+				<div key={flow.draft.question + flow.draft.answer} className="space-y-1.5">
+					<label className="block space-y-1">
+						<span className="text-xs font-medium text-muted-foreground">Question</span>
+						<textarea ref={question} defaultValue={flow.draft.question} rows={2} maxLength={8000} data-testid="paper-card-question" disabled={busy}
+							className="w-full resize-none rounded-lg border border-border bg-card px-2.5 py-2 text-base outline-none focus-visible:border-[var(--lh-accent-line)] md:text-sm" />
+					</label>
+					<label className="block space-y-1">
+						<span className="text-xs font-medium text-muted-foreground">Answer</span>
+						<textarea ref={answer} defaultValue={flow.draft.answer} rows={2} maxLength={8000} data-testid="paper-card-answer" disabled={busy}
+							className="w-full resize-none rounded-lg border border-border bg-card px-2.5 py-2 text-base outline-none focus-visible:border-[var(--lh-accent-line)] md:text-sm" />
+					</label>
+				</div>
+			)}
+			{(flow.error || missing) && (
+				<p role="alert" data-testid="paper-card-error" className="text-xs text-destructive">
+					{missing ? "Write a question and an answer." : flow.error}
+				</p>
+			)}
+			<div className="flex items-center justify-end gap-1.5">
+				{flow.error && !flow.draft.question && flow.phase === "editing" && (
+					<button type="button" data-testid="paper-card-retry" onClick={onRetry} className="mr-auto h-9 rounded-full px-3.5 text-sm text-muted-foreground hover:bg-accent">Try again</button>
+				)}
+				<button type="button" data-testid="paper-card-drop" onClick={onDrop} className="h-9 rounded-full px-3.5 text-sm text-muted-foreground hover:bg-accent">Drop</button>
+				<button type="submit" data-testid="paper-card-save" disabled={busy}
+					className="h-9 rounded-full bg-primary px-3.5 text-sm text-primary-foreground disabled:opacity-50">
+					{flow.phase === "saving" ? "Saving…" : "Save card"}
+				</button>
 			</div>
 		</form>
 	);

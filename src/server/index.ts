@@ -18,6 +18,7 @@ export * from "./commit-positions.ts";
 export * from "./jobs.ts";
 export { handlePaperList, handlePaperFile, handlePaperSearch, handlePaperState } from "./papers.ts";
 export { handleVideoNotes } from "./video-notes.ts";
+export { handlePaperCard } from "./paper-cards.ts";
 export { handleCourseChange, handleCourseCreate, handleCourseGet, handleCourseList, handleLessonOpen, handlePaperImport } from "./courses.ts";
 export { prepareSubmissionImages, prepareSubmissionImageChannels } from "./submission-images.ts";
 export * from "./stores.ts";
