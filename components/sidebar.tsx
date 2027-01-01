@@ -7,7 +7,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import { clearOpeningPrompt } from "@/components/opening-prompt";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { ActivityIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DumbbellIcon, FileTextIcon, FolderIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DumbbellIcon, FileTextIcon, FolderIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, TrendingUpIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
 import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
@@ -21,6 +21,7 @@ import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
+import { StudyClock } from "@/components/study-clock";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import { PapersList, usePapersAvailable } from "@/components/papers/papers-list";
 import { Hint } from "@/components/ui/hint";
@@ -516,7 +517,7 @@ export function KbdHint({ action, className }: { action: KeyAction; className?: 
 	return <span className={cn("flex items-center", className)} aria-hidden="true"><kbd className="lh-kbd tracking-[0.12em]">{text}</kbd></span>;
 }
 
-/** A sidebar place (Graph, Courses, Papers): icon + label, a lit
+/** A sidebar place (Graph, Courses, Papers, Progress): icon + label, a lit
  *  accent tick on the active one, the shortcut on hover. */
 function SidebarNavItem({ icon: Icon, label, active, onClick, action, testid }: {
 	icon: React.ComponentType<{ className?: string }>;
@@ -632,11 +633,11 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const pathname = usePathname();
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
-	// Going to a place (Graph or Courses) closes the papers list, so only
+	// Going to a place (Graph, Courses or Progress) closes the papers list, so only
 	// that place reads as selected. The clicks close it too, for a click
 	// on the page you are already on.
 	useEffect(() => {
-		if (pathname === "/" || pathname.startsWith("/courses")) setPapersView(false);
+		if (pathname === "/" || pathname.startsWith("/courses") || pathname.startsWith("/progress")) setPapersView(false);
 	}, [pathname]);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
@@ -1174,6 +1175,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 					{papersAvailable && (
 						<SidebarNavItem testid="kind-filter-papers" icon={FileTextIcon} label="Papers" active={papersView} onClick={() => setPapersView((v) => !v)} />
 					)}
+					<SidebarNavItem testid="sidebar-progress" icon={TrendingUpIcon} label="Progress" active={pathname.startsWith("/progress") && !papersView} onClick={() => { setPapersView(false); router.push("/progress"); }} />
 					</>}
 				</PluginSidebarActions>
 
@@ -1614,6 +1616,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				    after the content in the tree, but it's window-level so order only
 				    matters for the events it dispatches, never for DOM priority. */}
 				<KeyboardShortcuts />
+				<StudyClock />
 				<PluginWidgets />
 				<StartupMessage />
 			</SettingsDialogProvider></InteractionLayersProvider>

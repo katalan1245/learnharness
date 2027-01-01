@@ -1,12 +1,13 @@
 "use client";
 
-import { useContext, useState } from "react";
-import { CheckIcon, ExternalLinkIcon } from "lucide-react";
+import { useContext, useRef, useState } from "react";
+import { CheckIcon, ExternalLinkIcon, StickyNoteIcon } from "lucide-react";
 import type { ArtifactPartProps, VideoResult } from "@/src/core";
 import { videoClipLabel, videoWatchedMessage } from "@/src/core";
 import { ChatActionsContext } from "@/components/chat";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { useLessonDock } from "@/components/phone/lesson-media-dock";
+import { useVideoNotes, useYouTubePlayer, VideoNotesPanel } from "@/components/artifacts/video-notes";
 
 /**
  * Videos in lessons (owner plan, 2026-12-14). The `video` tool part is the
@@ -14,15 +15,17 @@ import { useLessonDock } from "@/components/phone/lesson-media-dock";
  * the steer message and renders as VideoOutputCard: a privacy-enhanced
  * YouTube player cued to the clip, its title/channel/length, the clip
  * label, one line on why, "Open on YouTube" and "Watched it" (which sends
- * a message as the learner and is remembered on the record).
+ * a message as the learner and is remembered on the record). "Note"
+ * pauses it and keeps the moment with your text (video-notes.tsx).
  */
 export function VideoCard({ part }: ArtifactPartProps) {
 	return <DispatchCard toolCallId={part.toolCallId} kind="video" />;
 }
 
-/** The player URL (exported for tests): youtube-nocookie, cued, inline on iPhone. */
+/** The player URL (exported for tests): youtube-nocookie, cued, inline on
+ *  iPhone, and open to the IFrame API (video notes read and set its time). */
 export function videoEmbedUrl(result: Pick<VideoResult, "videoId" | "start" | "end">): string {
-	const params = new URLSearchParams({ start: String(Math.floor(result.start)), playsinline: "1", rel: "0", modestbranding: "1" });
+	const params = new URLSearchParams({ start: String(Math.floor(result.start)), playsinline: "1", rel: "0", modestbranding: "1", enablejsapi: "1" });
 	if (result.end !== undefined) params.set("end", String(Math.floor(result.end)));
 	return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(result.videoId)}?${params.toString()}`;
 }
@@ -50,6 +53,10 @@ export function VideoOutputCard({ output, messageId, initialWatched = false, com
 	const actions = useContext(ChatActionsContext);
 	const [watched, setWatched] = useState(initialWatched);
 	const dock = useLessonDock();
+	const iframeRef = useRef<HTMLIFrameElement | null>(null);
+	const playable = Boolean(result && typeof result.videoId === "string" && result.videoId);
+	const player = useYouTubePlayer(iframeRef, playable);
+	const notes = useVideoNotes(actions?.chatId, messageId, player);
 	if (!result || typeof result.videoId !== "string") {
 		return <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">The video could not be displayed.</div>;
 	}
@@ -76,6 +83,7 @@ export function VideoOutputCard({ output, messageId, initialWatched = false, com
 		<div data-testid="video-card" className="w-full max-w-2xl overflow-hidden rounded-xl border bg-card text-card-foreground">
 			<div className="relative aspect-video w-full bg-black">
 				<iframe
+					ref={iframeRef}
 					data-testid="video-player"
 					src={videoEmbedUrl(result)}
 					title={result.title}
@@ -91,6 +99,17 @@ export function VideoOutputCard({ output, messageId, initialWatched = false, com
 						<div className="truncate text-sm font-medium leading-snug" data-testid="video-title">{result.title}</div>
 						<div data-testid="video-clip" className="truncate text-xs tabular-nums text-muted-foreground">{videoClipLabel(result)}</div>
 					</div>
+					{notes.available && (
+						<button
+							type="button"
+							data-testid="video-note-button"
+							aria-label="Note at this moment"
+							onClick={notes.start}
+							className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border active:bg-accent"
+						>
+							<StickyNoteIcon className="size-4" />
+						</button>
+					)}
 					<a
 						href={videoWatchUrl(result)}
 						target="_blank"
@@ -139,6 +158,18 @@ export function VideoOutputCard({ output, messageId, initialWatched = false, com
 						<ExternalLinkIcon className="size-3.5" />
 						Open on YouTube
 					</a>
+					{notes.available && (
+						<button
+							type="button"
+							data-testid="video-note-button"
+							onClick={notes.start}
+							title="Pause and write a note at this moment"
+							className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-accent max-md:h-10 max-md:px-3.5"
+						>
+							<StickyNoteIcon className="size-3.5" />
+							Note
+						</button>
+					)}
 					<button
 						type="button"
 						data-testid="video-watched"
@@ -152,6 +183,7 @@ export function VideoOutputCard({ output, messageId, initialWatched = false, com
 				</div>
 			</div>
 			)}
+			<VideoNotesPanel state={notes} onJump={player.jump} compact={compact} />
 		</div>
 	);
 }

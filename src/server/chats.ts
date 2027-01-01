@@ -17,6 +17,7 @@ import { discardChatDeliveries } from "./jobs.ts";
 import { sideChats } from "./side-chat.ts";
 import { closeLiveAcpSession } from "../agent/antigravity/acp-agent.ts";
 import { projectNativePoseMessages } from "./antigravity-pose.ts";
+import { deleteVideoNotes } from "../store/video-notes.ts";
 
 /**
  * Server-side chat entries for the transport layer (app/api/chats*,
@@ -191,6 +192,7 @@ function finishChatRecordDeletion(chatId: string): number {
 		clearTurnFailure(chatId);
 		clearExtractionError(chatId);
 		sideChats.stopAll(chatId); // a running side answer has nowhere left to land
+		deleteVideoNotes(chatId);
 	}
 	return jobsRemoved;
 }

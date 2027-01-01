@@ -14,6 +14,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { safeFetch } from "../agent/tools/safe-fetch.ts";
 import { cloudMode } from "./cloud-auth.ts";
+import { queuePaperText } from "./paper-text.ts";
 import { MAX_UPLOAD_BYTES, sanitizeUploadName } from "./uploads.ts";
 
 const TIMEOUT_MS = 60_000;
@@ -85,5 +86,7 @@ export async function importPaperFromUrl(rawUrl: string, options: { title?: stri
 	const partial = path.join(/* turbopackIgnore: true */ dir, `.${name}.part`);
 	await fs.promises.writeFile(/* turbopackIgnore: true */ partial, bytes, { mode: 0o600, flag: "wx" });
 	await fs.promises.rename(/* turbopackIgnore: true */ partial, final);
+	// Pull its text out now, for search across papers.
+	if (!options.root) queuePaperText([final]);
 	return { ok: true, path: final, name, bytes: bytes.length };
 }
