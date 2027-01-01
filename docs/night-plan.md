@@ -1,6 +1,6 @@
 # Night build: four groups
 
-Status: **draft, awaiting the owner's approval** (2027-01-01). Nothing is built yet.
+Status: **approved by the owner (2027-01-01)**, including the four night branches. Building.
 
 All four are built overnight. Each gets tests, a browser check in the six looks (desktop and
 iPhone sizes), a Docker build, and a deploy to Railway. Nothing here changes the desktop
