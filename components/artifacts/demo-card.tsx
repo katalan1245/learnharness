@@ -1,7 +1,10 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon, MaximizeIcon } from "lucide-react";
+import { DownloadIcon, MaximizeIcon, PanelRightOpenIcon, Undo2Icon } from "lucide-react";
+import { createPortal } from "react-dom";
+import { usePhone } from "@/components/phone/use-phone";
+import { useRightPanelEntry } from "@/components/right-panel-host-entry";
 import { Toggle } from "@/components/settings/controls";
 import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { ChatActionsContext } from "@/components/chat";
@@ -162,6 +165,12 @@ function DemoFrame({
 	// Phone (Phase 6): the expand button opens the demo full-screen in a
 	// sheet — a second live copy at the full screen width (landscape too).
 	const [expanded, setExpanded] = useState(false);
+	// On a computer the demo can move into the right panel, beside a paper or
+	// the Drawing Pad. The phone keeps it here, with its full-screen view.
+	const phone = usePhone();
+	const [pinned, setPinned] = useState(false);
+	const panelRoot = useRightPanelEntry(actions?.surfaceTarget, { open: pinned && !phone, title, onClose: () => setPinned(false) });
+	const inPanel = !!panelRoot;
 
 	return (
 		<div className="rounded-2xl lh-surface p-4 text-card-foreground shadow-[var(--lh-shadow-md)]" data-testid="demo-card">
@@ -185,6 +194,17 @@ function DemoFrame({
 					>
 						<MaximizeIcon className="size-4" />
 					</button>
+					{actions?.surfaceTarget && <button
+						type="button"
+						aria-label={inPanel ? "Bring the demo back here" : "Open the demo in the side panel"}
+						title={inPanel ? "Bring back" : "Open in the side panel"}
+						aria-pressed={inPanel}
+						onClick={() => setPinned(!inPanel)}
+						data-testid="demo-pin"
+						className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:hidden"
+					>
+						{inPanel ? <Undo2Icon className="size-3.5" /> : <PanelRightOpenIcon className="size-3.5" />}
+					</button>}
 					<Toggle
 						checked={inverted}
 						onChange={toggleInverted}
@@ -211,7 +231,9 @@ function DemoFrame({
 					onSend={actions ? () => actions.sendText(`The demo "${title}" threw an error: ${state.error}`) : undefined}
 				/>
 			)}
-			<iframe
+			{inPanel ? <p className="mt-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground" data-testid="demo-in-panel">
+				Showing in the side panel.
+			</p> : <iframe
 				ref={iframeRef}
 				title={title}
 				// allow-scripts ONLY — no allow-same-origin: the demo can run code
@@ -234,7 +256,10 @@ function DemoFrame({
 					filter: inverted ? "invert(1) hue-rotate(180deg)" : undefined,
 				}}
 				data-testid="demo-iframe"
-			/>
+			/>}
+			{panelRoot && createPortal(<div className="flex min-h-0 flex-1 flex-col pt-2" data-testid="demo-panel">
+				<DemoFullView title={title} srcDoc={srcDoc} inverted={inverted} testid="demo-panel-iframe" />
+			</div>, panelRoot)}
 			<PhoneSheet open={expanded} onClose={() => setExpanded(false)} title={title} full testid="demo-fullscreen"
 				// A phone turned sideways is wider than the phone breakpoint: keep
 				// the viewer full-screen there too, clear of the notch.
@@ -264,7 +289,7 @@ function useDemoBridge(
 
 /** The phone full-screen copy: full sheet width, its own bridge-sized
  *  height, scrolled by the sheet body when taller than the screen. */
-function DemoFullView({ title, srcDoc, inverted }: { title: string; srcDoc: string; inverted: boolean }) {
+function DemoFullView({ title, srcDoc, inverted, testid = "demo-fullscreen-iframe" }: { title: string; srcDoc: string; inverted: boolean; testid?: string }) {
 	const iframeRef = useRef<HTMLIFrameElement | null>(null);
 	const [state, setState] = useState<DemoBridgeState>(INITIAL_DEMO_BRIDGE_STATE);
 	useDemoBridge(iframeRef, setState);
@@ -282,7 +307,7 @@ function DemoFullView({ title, srcDoc, inverted }: { title: string; srcDoc: stri
 					boxSizing: "content-box",
 					filter: inverted ? "invert(1) hue-rotate(180deg)" : undefined,
 				}}
-				data-testid="demo-fullscreen-iframe"
+				data-testid={testid}
 			/>
 		</div>
 	);
