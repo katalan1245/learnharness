@@ -587,12 +587,12 @@ describe("AnsweredCard: the explain variant", () => {
 		createdAt: new Date().toISOString(),
 	});
 
-	it("reveals the single committed answer (reasoning inside it) with NO verdict chips", () => {
+	it("tucks the single committed answer (reasoning inside it) behind Answer, with NO verdict chips", () => {
 		const html = renderToStaticMarkup(<AnsweredCard answer={buildAnswer(explainQD(), { text: "Something about relativity?" })} />);
 		assert.match(html, /Explain/, "labeled as the explain kind");
-		assert.match(html, /The answer:/);
-		assert.match(html, /luminiferous aether/);
-		assert.match(html, /fringe shift/);
+		assert.match(html, /data-testid="tucked-answer"/);
+		assert.match(html, />Answer<\/button>/);
+		assert.ok(!html.includes("luminiferous aether"), "the committed answer starts folded away");
 		assert.ok(!html.includes("Why:"), "no separate explanation field — one committed answer (owner 2026-09-27)");
 		assert.ok(!html.includes("incorrect") && !html.includes("correct</"), "no client grading");
 		assert.ok(!html.includes('data-mark="x"') && !html.includes('data-mark="check"'));

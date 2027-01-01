@@ -37,8 +37,8 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
  * explanation. Ask answers are NOT graded — a plain record of what was said.
  * (The v1 bug this pins: ask answers must never get quiz grading UI.)
  * Explain answers are graded by the MODEL in its next reply, not by the
- * client — the card reveals his answer, the committed correct answer, and
- * the explanation, with NO verdict chips (owner ruling 2026-09-27).
+ * client — the card shows the learner's answer and tucks the committed
+ * answer (reasoning included) behind Answer, with NO verdict chips.
  */
 export function AnsweredCard({ answer: savedAnswer, input, toolCallId }: { answer: QuestionAnswerData; input?: unknown; toolCallId?: string }) {
 	const answer = answerForPresentation(savedAnswer, input);
@@ -268,41 +268,44 @@ export function AnsweredCard({ answer: savedAnswer, input, toolCallId }: { answe
 			{/* px-3→removed: card p-4 + box px-3 double-inset sat the "Why" label deeper
 			    than the option box edges (owner, round 3). Sides flush with everything
 			    else; py-2 stays for vertical air. */}
+			{/* The TUCKED explanation — ALL questions (owner, 2026-10-07): the
+			    verdict shows, the explanation sits behind the Why toggle —
+			    viewable, never center stage, unless Appearance → Start
+			    expanded opens it. Recall and explain answers (no verdict; the
+			    model's next reply grades them) tuck the committed answer the
+			    same way, behind Answer, so the learner's own words lead. */}
 			{isQuiz && answer.explanation && (
-				/* The TUCKED explanation — ALL questions (owner, 2026-10-07): the
-				   verdict shows, the explanation sits behind the Why toggle —
-				   viewable, never center stage, unless Appearance → Start
-				   expanded opens it. Identical to the prediction pattern it
-				   generalizes (owner, 2026-10-03). */
-				<div className="mt-2" data-testid="tucked-explanation">
-					<button
-						type="button"
-						onClick={() => setWhyOpen((v) => !v)}
-						className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-					>
-						{whyOpen ? "Hide why" : "Why"}
-					</button>
-					{whyOpen && (
-						<div className="mt-1.5 rounded-lg bg-muted py-2 text-sm text-foreground/50">
-							<span className="font-medium text-muted-foreground">Why: </span>
-							{/* Keep the first paragraph beside the label, not every paragraph:
-							   later paragraphs must retain their recovered document structure. */}
-							<ToolContentResponse className="inline [&>p:first-child]:inline [&>p:first-child]:m-0">{answer.explanation}</ToolContentResponse>
-						</div>
-					)}
-				</div>
+				<TuckedReveal label="Why" open={whyOpen} onToggle={() => setWhyOpen((v) => !v)} text={answer.explanation} testid="tucked-explanation" />
 			)}
-
-			{/* The explain reveal (owner ruling 2026-09-27): the committed answer
-			    — one field, reasoning included — shown on submit; no verdict,
-			    the model's next reply IS the grading. */}
-			{isExplain && answer.committed && (
-				<div className="mt-3 rounded-lg bg-muted py-2 text-sm text-muted-foreground">
-					<span className="font-medium text-foreground">The answer: </span>
-					<ToolContentResponse className="inline [&>p:first-child]:inline [&>p:first-child]:m-0">{answer.committed}</ToolContentResponse>
-				</div>
+			{isExplain && typeof answer.committed === "string" && answer.committed.trim() && (
+				<TuckedReveal label="Answer" open={whyOpen} onToggle={() => setWhyOpen((v) => !v)} text={answer.committed} testid="tucked-answer" />
 			)}
 		</div>
 		</>
+	);
+}
+
+/** A label that opens its text below it (Why for quizzes, Answer for recall
+ *  and explain). Both follow the same "why" disclosure setting. */
+function TuckedReveal({ label, open, onToggle, text, testid }: { label: "Why" | "Answer"; open: boolean; onToggle: () => void; text: string; testid: string }) {
+	return (
+		<div className="mt-2" data-testid={testid}>
+			<button
+				type="button"
+				aria-expanded={open}
+				onClick={onToggle}
+				className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+			>
+				{open ? `Hide ${label.toLowerCase()}` : label}
+			</button>
+			{open && (
+				<div className="mt-1.5 rounded-lg bg-muted py-2 text-sm text-foreground/50">
+					<span className="font-medium text-muted-foreground">{label}: </span>
+					{/* Keep the first paragraph beside the label, not every paragraph:
+					   later paragraphs must retain their recovered document structure. */}
+					<ToolContentResponse className="inline [&>p:first-child]:inline [&>p:first-child]:m-0">{text}</ToolContentResponse>
+				</div>
+			)}
+		</div>
 	);
 }
