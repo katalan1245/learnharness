@@ -201,16 +201,31 @@ function freePort() {
  *  effect on the next model call — no restart. Real environment variables
  *  still win over the file inside the child (its documented rule). */
 
+// A broken stdout pipe can also fail LATER, as an async "error" event.
+// Unhandled, that became an uncaughtException, which logged, which wrote
+// to the dead pipe again: a loop that filled main.log. Once stdout fails,
+// stop mirroring to it; the log file keeps everything.
+let stdoutBroken = false;
+process.stdout?.on?.("error", (err) => {
+	stdoutBroken = true;
+	if (err?.code !== "EPIPE") {
+		try { fs.appendFileSync(path.join(app.getPath("userData"), "logs", "main.log"), `[${new Date().toISOString()}] stdout failed: ${err?.stack ?? err}\n`); } catch { /* best effort */ }
+	}
+});
+
 function log(line) {
 	const stamp = new Date().toISOString();
 	// The stdout write is guarded (EPIPE hardening, 2026-10-10): a packaged
 	// app launched with a consumer-owned pipe (a launcher that exits, a
 	// piped run) must not die on its next log line when the pipe breaks.
 	// The file below stays the durable channel.
-	try {
-		console.log(`[lh ${stamp}] ${line}`);
-	} catch {
-		/* stdout gone — userData/logs/main.log still carries it */
+	if (!stdoutBroken) {
+		try {
+			console.log(`[lh ${stamp}] ${line}`);
+		} catch {
+			/* stdout gone — userData/logs/main.log still carries it */
+			stdoutBroken = true;
+		}
 	}
 	// Belt and braces: also append to userData/logs so a misbehaving child
 	// can be diagnosed after the window is gone. Best effort only.
@@ -463,7 +478,7 @@ function remoteFailurePage(host) {
 }
 
 /** Save a new server target and restart the app on it (Phase 7). The child
- *  server (local mode) dies through before-quit like any other quit. */
+ *  server (local mode) dies through will-quit like any other quit. */
 function switchServerTarget(target) {
 	try {
 		writeServerTarget(app.getPath("userData"), target);
@@ -520,7 +535,7 @@ const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
  * banner asks for an immediate restart via "lh:update-install"; we kill
  * the child server FIRST — deterministic ordering: the server lives
  * inside the .app bundle Squirrel is about to replace (extraResources),
- * and before-quit alone would race the swap. */
+ * and will-quit alone would race the swap. */
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let autoUpdater = null; // electron-updater's, packaged builds only
 // Observational only: this snapshot NEVER gates a check, download or install.
@@ -778,8 +793,10 @@ async function main() {
 		if (process.platform !== "darwin") app.quit();
 	});
 
-	// The child must not outlive us — cover every quit path.
-	app.on("before-quit", killServer);
+	// The child must not outlive us — cover every quit path. It stops on
+	// will-quit, not before-quit: until then a window can still cancel the
+	// quit (a page's beforeunload), and the app must keep its server.
+	app.on("will-quit", killServer);
 	process.on("exit", killServer);
 	process.on("SIGHUP", killServer);
 
