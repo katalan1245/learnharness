@@ -589,7 +589,7 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
  * keep the normal line spacing and let the padded box hug its content. */
 [data-session-surface] :is(
 	:not(.katex-display) > .katex:not(.lh-nobreak *):has(> .katex-html > .katex-base:only-child),
-	.lh-nobreak:has(> .katex:only-child > .katex-html > .katex-base:only-child, > :only-child .katex > .katex-html > .katex-base:only-child)
+	.lh-nobreak:has(> .lh-nobreak-inner > .katex:only-child > .katex-html > .katex-base:only-child, > .lh-nobreak-inner > :only-child .katex > .katex-html > .katex-base:only-child)
 ):not(:where([data-question-preview] *)) {
 	overflow-x: auto;
 	overflow-y: hidden;
@@ -602,6 +602,27 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 	 * or the closing punctuation can fall onto a separate line. */
 	&.lh-nobreak .katex {
 		white-space: nowrap;
+	}
+}
+/* Math groups carry one inner span (components/md-nobreak.ts). It makes
+ * no box of its own unless Safari's fallback below needs it. */
+.lh-nobreak-inner {
+	display: contents;
+}
+/* Safari has no baseline-source, so an inline-block that wraps onto several
+ * lines lines up its LAST line with the prose (and a scrolling one its
+ * bottom edge): the formula floats above the text. An inline flex box takes
+ * its baseline from its first item's first line instead, and still scrolls.
+ * Give it ONE block item (KaTeX's html, or the group's inner span) so math
+ * and its punctuation keep wrapping together inside it. */
+@supports not (baseline-source: first) {
+	[data-session-surface] :is(:not(.katex-display) > .katex:not(.lh-nobreak *), .lh-nobreak:has(> .lh-nobreak-inner)):not(:where([data-question-preview] *, [data-question-measure-unwrapped] *)) {
+		display: inline-flex;
+
+		& > :is(.katex-html, .lh-nobreak-inner) {
+			display: block;
+			min-inline-size: 0;
+		}
 	}
 }
 /* The adaptive question probe still prefers enough width to keep spans whole.

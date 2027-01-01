@@ -36,6 +36,24 @@ describe("punctuation glue", () => {
 		assert.ok(root.textContent!.includes(" the slope."), "the rest of the sentence stays outside");
 	});
 
+	it("wraps a math group in one inner span for Safari's baseline fallback", () => {
+		const { root } = groups("a slope $f'(x)$, and code `x`, too.");
+		const [math, code] = [...root.querySelectorAll(".lh-nobreak")];
+		const inner = [...math!.children].filter((c) => c.classList.contains("lh-nobreak-inner"));
+		assert.equal(math!.children.length, 1, "the math group has a single child");
+		assert.equal(inner.length, 1);
+		assert.ok(inner[0]!.querySelector(".katex") && inner[0]!.textContent!.endsWith(","));
+		assert.equal(code!.querySelector(".lh-nobreak-inner"), null, "code-only groups stay flat");
+	});
+
+	it("keeps the Safari fallback behind a baseline-source check", () => {
+		const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+		const block = css.slice(css.indexOf("@supports not (baseline-source: first)"));
+		assert.ok(block.startsWith("@supports not (baseline-source: first)"));
+		assert.match(block.slice(0, 600), /display: inline-flex/);
+		assert.match(css, /\.lh-nobreak-inner \{\s*display: contents;/);
+	});
+
 	it("glues leading and trailing punctuation to inline code", () => {
 		const { glued } = groups("call it (`foo()`). Next");
 		assert.deepEqual(glued, [{ text: "(foo())." , math: 0, code: 1 }]);

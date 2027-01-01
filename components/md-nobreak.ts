@@ -20,6 +20,7 @@ import type { Element, ElementContent, Root, RootContent, Text } from "hast";
  * Punctuation between two spans ("$a$,$b$") joins them into one group.
  */
 export const NOBREAK_CLASS = "lh-nobreak";
+export const NOBREAK_INNER_CLASS = "lh-nobreak-inner";
 
 const LEADING = /^\p{P}+/u;
 const TRAILING = /\p{P}+$/u;
@@ -32,6 +33,28 @@ function isInlineCode(node: RootContent | ElementContent | undefined): node is E
 	if (node?.type !== "element") return false;
 	if (node.tagName === "code") return true;
 	return WRAPPERS.has(node.tagName) && node.children.length === 1 && isInlineCode(node.children[0]);
+}
+
+/** The inline `code` a group member stands for (itself, or the span inside
+ *  a link or emphasis wrapper). */
+function codeOf(node: ElementContent): Element | undefined {
+	if (node.type !== "element") return undefined;
+	if (node.tagName === "code") return node;
+	return WRAPPERS.has(node.tagName) && node.children.length === 1 ? codeOf(node.children[0]!) : undefined;
+}
+
+function isMath(node: ElementContent): boolean {
+	const cls = codeOf(node)?.properties?.className;
+	return Array.isArray(cls) && cls.some(c => c === "math-inline" || c === "language-math");
+}
+
+/** A group holding math gets one inner span (`display: contents`, so no box
+ *  of its own). Safari's fallback (app/globals.css) turns the group into an
+ *  inline flex box to fix its baseline; the inner span is then its single
+ *  item, so math and punctuation still wrap together as one run of text. */
+function groupContents(group: ElementContent[]): ElementContent[] {
+	if (!group.some(isMath)) return group;
+	return [{ type: "element", tagName: "span", properties: { className: [NOBREAK_INNER_CLASS] }, children: group }];
 }
 
 function glueChildren(parent: Root | Element) {
@@ -73,7 +96,7 @@ function glueChildren(parent: Root | Element) {
 			break;
 		}
 		if (group.length === 1) out.push(node);
-		else out.push({ type: "element", tagName: "span", properties: { className: [NOBREAK_CLASS] }, children: group });
+		else out.push({ type: "element", tagName: "span", properties: { className: [NOBREAK_CLASS] }, children: groupContents(group) });
 	}
 	parent.children = out;
 }
