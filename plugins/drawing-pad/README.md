@@ -21,6 +21,16 @@ fence names. Do not install this build into a Community `plugins/drawing-pad/` f
   accessible name, and label in **More plugin actions** say **Draw (unsent)** when
   visible ink is eligible for the next learner content submission in that session.
   X/Escape closes without sending or discarding.
+- On a computer the pad can be pinned to the right panel with **Pin to the side panel**,
+  so it sits beside the session, a paper or a demo; **Unpin from the side panel** moves it
+  back to the main pane. Moving keeps the sheet, tool, pan and zoom. The pad reopens
+  where it was last pinned (remembered on this device). A page without a right panel,
+  and a phone, always use the main pane.
+- The question shows on the pad while **Show question** is on (the default). Off, the
+  pad is blank, and the question is neither shown nor included in the image you send:
+  a sheet exports only your ink. Switching never moves or erases ink, and an open pad
+  follows the setting at once. Turning it back on shows the question captured when the
+  sheet was opened.
 - A revealed, available built-in question shows question/context/options in the host's
   actual order. A native practice problem shows its statement. Public `mountMarkdown`
   preserves the host's Markdown/math rendering. Unrevealed questions, custom question
@@ -32,7 +42,7 @@ fence names. Do not install this build into a Community `plugins/drawing-pad/` f
   dock column minus outer padding, shell borders, and question padding. It does not
   use the window width, even when first opened in a narrow window. Height includes
   the complete content. The reference center defines the world origin; the camera
-  places it bottom-center with a 24px gap. Resizing retains that bottom-center anchor
+  places it bottom-center, 56px above the bottom edge so it clears the zoom buttons. Resizing retains that bottom-center anchor
   and the saved Hand-pan offset without scaling or rewrapping the reference or ink.
   Pen and Eraser work over the whole surface, including beyond the reference.
   Blank sheets retain their centered origin.
@@ -43,7 +53,16 @@ fence names. Do not install this build into a Community `plugins/drawing-pad/` f
   pans with any selected tool; release or cancellation ends that gesture without
   switching tools, drawing/erasing, or adding an Undo entry. Pointer capture keeps
   panning/release working outside the canvas. Stylus-eraser behavior is unchanged.
-  No zoom or Redo.
+  No Redo.
+- **Scrolling** over the sheet, or a trackpad pinch, zooms around the cursor from 50% to
+  200%; a mouse-wheel click is about 10%. Zoom catches on 100%: it stops there on the way
+  past, and a little more scrolling is needed to leave. **− 100% +** at the bottom right
+  steps through 50, 67, 75, 80, 90, 100, 110, 125, 150, 175 and 200% around the middle
+  of the view; the percentage resets to 100%. While the sheet has focus, **-** and **=**
+  step out and in and **0** returns to 100% (Cmd/Ctrl+0, + and - remain the app's own
+  zoom). Zooming is ignored during a stroke or pan. Strokes keep their width in drawing
+  coordinates, so they look thicker zoomed in; export ignores zoom. Zoom is kept with
+  the session sheet like the pan, and resets with a new sheet or problem.
 - Pen, whole-stroke Eraser, Undo, and Clear reuse the
   handwriting contribution's pressure-sensitive pen/mouse mechanics. Touch is ignored.
   Pen, Eraser, Hand, and Undo are icon-only controls with accessible names and tooltips;
@@ -122,6 +141,7 @@ Settings → Drawing Pad:
   is saved lowercase. Each preference is independent. Successful saves recolor held ink
   when that app theme mode is active, including retained practice sheets; switching
   app modes selects the corresponding saved ink color. Submitted images never change.
+- **Show question**: default **on**. See Behavior.
 - **Image scale**: default **50%**; a numeric percentage greater than 0 and at most 100.
   Scales the uncapped export raster (including its captured device-pixel density)
   **before** applying the fixed 2000 × 2000 cap. At 50%, a 1000 × 600 raster becomes
@@ -130,8 +150,9 @@ Settings → Drawing Pad:
   resends. Each submission attempt freezes its scale. Very small scales that produce
   no visible ink refuse export and retain the drawing rather than sending a blank PNG.
 
-The backend stores only `{revision, darkInkColor, lightInkColor, imageScale}` in its
-own `data/settings.json`. `set-ink-color` accepts exactly one `{darkInkColor}` or
+The backend stores only `{revision, darkInkColor, lightInkColor, imageScale}`, plus
+`showQuestion` only while it is off, in its own `data/settings.json`. `set-show-question`
+accepts exactly `{showQuestion: boolean}`. `set-ink-color` accepts exactly one `{darkInkColor}` or
 `{lightInkColor}` field per call; there is no legacy `inkColor` alias. Invalid/write-failed
 values are not published as saved settings.
 

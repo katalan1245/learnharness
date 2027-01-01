@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { exportBounds, exportRaster, inkBounds, referenceBounds, viewOrigin } from "../src/geometry.ts";
+import { clampZoom, exportBounds, exportRaster, inkBounds, referenceBounds, stepZoom, viewOrigin, wheelZoom, zoomPan, ZOOM_STEPS } from "../src/geometry.ts";
 import type { Stroke } from "../src/strokes.ts";
 const pen = (x: number, y: number, pressure = .5): Stroke => ({ tool: "pen", points: [{ x, y, pressure }] });
 it("resize changes translation, never world scale; widening reveals both sides", () => {
@@ -9,18 +9,18 @@ it("resize changes translation, never world scale; widening reveals both sides",
   assert.deepEqual(viewOrigin(1200, 600, { x: -1200, y: 2000 }), { x: -600, y: 2300 });
   assert.deepEqual(referenceBounds(600, 200), { x: -300, y: -100, width: 600, height: 200 });
 });
-it("reference bottom remains 24px above the viewport edge, independent of height and pan", () => {
+it("reference bottom remains 56px (clear of the zoom buttons) above the viewport edge, independent of height and pan", () => {
   for (const [width, height, referenceHeight] of [[800, 600, 200], [1200, 900, 200], [300, 200, 1000]]) {
     const origin = viewOrigin(width!, height!, { x: 0, y: 0 }, referenceHeight!);
-    assert.equal(origin.x, width! / 2); assert.equal(origin.y + referenceHeight! / 2, height! - 24);
+    assert.equal(origin.x, width! / 2); assert.equal(origin.y + referenceHeight! / 2, height! - 56);
     const panned = viewOrigin(width!, height!, { x: -400, y: 300 }, referenceHeight!);
     assert.equal(panned.x, origin.x - 400); assert.equal(panned.y, origin.y + 300);
   }
 });
 it("bottom anchoring changes only the camera, never reference/export world bounds", () => {
   const history = [pen(-100, 300)]; const before = exportBounds(670, 250, history);
-  assert.deepEqual(viewOrigin(1000, 700, { x: 90, y: -120 }, 250), { x: 590, y: 431 });
-  assert.deepEqual(viewOrigin(1400, 900, { x: 90, y: -120 }, 250), { x: 790, y: 631 });
+  assert.deepEqual(viewOrigin(1000, 700, { x: 90, y: -120 }, 250), { x: 590, y: 399 });
+  assert.deepEqual(viewOrigin(1400, 900, { x: 90, y: -120 }, 250), { x: 790, y: 599 });
   assert.deepEqual(exportBounds(670, 250, history), before);
 });
 it("ink bounds include dot pressure and negative/remote coordinates", () => {
@@ -59,4 +59,31 @@ it("erased distant strokes do not expand the crop and Undo restores their bounds
   assert.ok(exportBounds(0, 0, [far, near])!.width > 100000);
   assert.equal(exportBounds(600, 200, [far, erase]), undefined);
   assert.equal(inkBounds([]), undefined);
+});
+it("zoom scales the reference around its bottom anchor", () => {
+  const plain = viewOrigin(1000, 700, { x: 0, y: 0 }, 200), double = viewOrigin(1000, 700, { x: 0, y: 0 }, 200, 2);
+  assert.equal(plain.y + 100, 700 - 56); assert.equal(double.y + 200, 700 - 56, "the zoomed reference bottom stays put");
+});
+it("zoom steps through the fixed stops and stays between 50% and 200%", () => {
+  assert.deepEqual(ZOOM_STEPS, [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]);
+  assert.equal(stepZoom(1, 1), 1.1); assert.equal(stepZoom(1, -1), 0.9); assert.equal(stepZoom(1.05, 1), 1.1); assert.equal(stepZoom(1.05, -1), 1);
+  assert.equal(stepZoom(2, 1), 2); assert.equal(stepZoom(0.5, -1), 0.5);
+  assert.equal(clampZoom(5), 2); assert.equal(clampZoom(0.1), 0.5); assert.equal(clampZoom(Number.NaN), 1);
+});
+it("a mouse-wheel click zooms about 10%, a pinch more finely per pixel, and both clamp", () => {
+  assert.ok(Math.abs(wheelZoom(1, -100, 0, false) - 1.105) < 0.01);
+  assert.ok(wheelZoom(1, 100, 0, false) < 1);
+  assert.ok(Math.abs(wheelZoom(1, -3, 1, false) - wheelZoom(1, -48, 0, false)) < 1e-9, "line deltas count as 16px");
+  assert.ok(wheelZoom(1, -10, 0, true) > wheelZoom(1, -10, 0, false));
+  assert.equal(wheelZoom(1.9, -1000, 0, false), 2);
+});
+it("zooming keeps the world point under the anchor still", () => {
+  for (const [referenceHeight, pan, zoom, next, anchor] of [
+    [200, { x: 30, y: -40 }, 1, 1.5, { x: 100, y: 500 }], [0, { x: 0, y: 0 }, 2, 0.5, { x: 800, y: 20 }],
+  ] as const) {
+    const before = viewOrigin(1000, 700, pan, referenceHeight, zoom);
+    const world = { x: (anchor.x - before.x) / zoom, y: (anchor.y - before.y) / zoom };
+    const after = viewOrigin(1000, 700, zoomPan(1000, 700, pan, referenceHeight, zoom, next, anchor), referenceHeight, next);
+    assert.ok(Math.abs(after.x + world.x * next - anchor.x) < 1e-9); assert.ok(Math.abs(after.y + world.y * next - anchor.y) < 1e-9);
+  }
 });

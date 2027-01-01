@@ -1,9 +1,11 @@
 export const DEFAULT_DARK_INK_COLOR = "#ffffff";
 export const DEFAULT_LIGHT_INK_COLOR = "#000000";
 export const DEFAULT_IMAGE_SCALE = 50;
-export interface Settings { revision: number; darkInkColor: string; lightInkColor: string; imageScale: number }
+/** The question is shown on the pad and sent with the drawing unless turned off. */
+export const DEFAULT_SHOW_QUESTION = true;
+export interface Settings { revision: number; darkInkColor: string; lightInkColor: string; imageScale: number; showQuestion: boolean }
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({ revision: 0,
-  darkInkColor: DEFAULT_DARK_INK_COLOR, lightInkColor: DEFAULT_LIGHT_INK_COLOR, imageScale: DEFAULT_IMAGE_SCALE });
+  darkInkColor: DEFAULT_DARK_INK_COLOR, lightInkColor: DEFAULT_LIGHT_INK_COLOR, imageScale: DEFAULT_IMAGE_SCALE, showQuestion: DEFAULT_SHOW_QUESTION });
 
 export function imageScaleError(value: unknown): string | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 100
@@ -20,6 +22,12 @@ export function parseImageScaleChange(value: unknown): number {
   return parseImageScale((value as { imageScale: unknown }).imageScale);
 }
 
+export function parseShowQuestionChange(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 1 ||
+    typeof (value as { showQuestion?: unknown }).showQuestion !== "boolean") throw new Error("Expected a showQuestion setting.");
+  return (value as { showQuestion: boolean }).showQuestion;
+}
+
 export function colorError(value: unknown): string | undefined {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
     ? undefined : "Use a six-digit hex color, for example #facc15.";
@@ -32,10 +40,12 @@ export function parseColor(value: unknown): string {
 export function parseSettings(value: unknown): Settings {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Drawing Pad settings.");
   const input = value as Record<string, unknown>;
-  if (Object.keys(input).some(key => key !== "revision" && key !== "darkInkColor" && key !== "lightInkColor" && key !== "imageScale") ||
+  if (Object.keys(input).some(key => key !== "revision" && key !== "darkInkColor" && key !== "lightInkColor" && key !== "imageScale" && key !== "showQuestion") ||
     !Number.isSafeInteger(input.revision) || (input.revision as number) < 0) throw new Error("Invalid Drawing Pad settings revision.");
+  if (Object.hasOwn(input, "showQuestion") && typeof input.showQuestion !== "boolean") throw new Error("Invalid Drawing Pad showQuestion setting.");
   return { revision: input.revision as number, darkInkColor: parseColor(input.darkInkColor), lightInkColor: parseColor(input.lightInkColor),
-    imageScale: Object.hasOwn(input, "imageScale") ? parseImageScale(input.imageScale) : DEFAULT_IMAGE_SCALE };
+    imageScale: Object.hasOwn(input, "imageScale") ? parseImageScale(input.imageScale) : DEFAULT_IMAGE_SCALE,
+    showQuestion: Object.hasOwn(input, "showQuestion") ? input.showQuestion as boolean : DEFAULT_SHOW_QUESTION };
 }
 export type ColorChange = { darkInkColor: string; lightInkColor?: never } | { lightInkColor: string; darkInkColor?: never };
 export function parseColorChange(value: unknown): ColorChange {

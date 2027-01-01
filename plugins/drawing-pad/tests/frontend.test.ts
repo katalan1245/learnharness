@@ -11,7 +11,7 @@ import { appPalette } from "../src/theme.ts";
 function fixture() {
   const signal = new AbortController(), notifications = new Set<(event: PluginNotification) => void>(), events = new Set<(event: unknown) => void>(), resyncs = new Set<() => void>();
   const actions = new Map<string, PluginAction>(); let schema: PluginSettingsSchema | undefined, surface: PluginSurfaceProps | undefined;
-  let closes = 0, disposedSettings = 0;
+  let closes = 0, disposedSettings = 0, side: PluginSurfaceProps | undefined, sideFails = false;
   let saved = { revision: 0, darkInkColor: "#ffffff", lightInkColor: "#000000", imageScale: 50 };
   const calls: { name: string; value: unknown }[] = [];
   let read: () => unknown | Promise<unknown> = () => ({ ...saved });
@@ -33,10 +33,14 @@ function fixture() {
     onAppEvent(fn: (event: unknown) => void) { events.add(fn); return () => events.delete(fn); },
     onResync(fn: () => void) { resyncs.add(fn); return () => resyncs.delete(fn); },
     app: { pathname: () => "/opaque-path" },
-    ui: { openSurface(_target: unknown, props: PluginSurfaceProps) { surface = props; return { update() {}, dispose() { closes++; surface = undefined; } }; } },
+    ui: { openSurface(_target: unknown, props: PluginSurfaceProps) { surface = props; return { update() {}, dispose() { closes++; surface = undefined; } }; },
+      openSidePanel(_target: unknown, props: PluginSurfaceProps) {
+        if (sideFails) throw new Error("Right panel target is no longer active");
+        side = props; return { update() {}, dispose() { closes++; side = undefined; } };
+      } },
   } as unknown as PluginFrontendContext;
   return { ctx, actions, signal, notifications, events, resyncs, calls,
-    schema: () => schema, surface: () => surface, closes: () => closes, disposedSettings: () => disposedSettings,
+    schema: () => schema, surface: () => surface, side: () => side, failSide() { sideFails = true; }, closes: () => closes, disposedSettings: () => disposedSettings,
     setRead(fn: typeof read) { read = fn; },
     notify(value: unknown) { for (const fn of notifications) fn({ pluginId: "drawing-pad", topic: "settings-changed", data: value }); },
   };
@@ -44,9 +48,9 @@ function fixture() {
 it("frontend activates without browser globals and registers controlled color and scale settings", async () => {
   const f = fixture(), off = await activate(f.ctx);
   try {
-    assert.equal(f.actions.get("draw")!.name, "Draw"); assert.equal(f.schema()!.rows.length, 3);
+    assert.equal(f.actions.get("draw")!.name, "Draw"); assert.equal(f.schema()!.rows.length, 4);
     assert.deepEqual(f.schema()!.rows.map(row => [row.type, row.label, row.value]), [
-      ["text", "Dark mode ink color", "#ffffff"], ["text", "Light mode ink color", "#000000"], ["number", "Image scale", 50],
+      ["text", "Dark mode ink color", "#ffffff"], ["text", "Light mode ink color", "#000000"], ["number", "Image scale", 50], ["toggle", "Show question", true],
     ]);
     for (const [index, key, color] of [[0, "darkInkColor", "#123456"], [1, "lightInkColor", "#abcdef"]] as const) {
       const row = f.schema()!.rows[index]!;
@@ -66,10 +70,10 @@ it("older settings notifications/reads cannot replace a newer accepted value", a
   try {
     f.notify({ revision: 2, darkInkColor: "#123456", lightInkColor: "#abcdef", imageScale: 25 });
     f.notify({ revision: 1, darkInkColor: "#000000", lightInkColor: "#ffffff", imageScale: 100 });
-    assert.deepEqual(f.schema()!.rows.map(row => row.value), ["#123456", "#abcdef", 25]);
+    assert.deepEqual(f.schema()!.rows.map(row => row.value), ["#123456", "#abcdef", 25, true]);
     f.setRead(() => ({ revision: 0, darkInkColor: "#ffffff", lightInkColor: "#000000", imageScale: 50 }));
     for (const fn of f.resyncs) fn(); await new Promise<void>(resolve => queueMicrotask(resolve));
-    assert.deepEqual(f.schema()!.rows.map(row => row.value), ["#123456", "#abcdef", 25]);
+    assert.deepEqual(f.schema()!.rows.map(row => row.value), ["#123456", "#abcdef", 25, true]);
   } finally { off(); }
 });
 it("Draw declares the approved session shortcut and keyboard invocation toggles the same surface", async () => {
@@ -197,4 +201,22 @@ it("practice: a silently backfilled pose reaches the host with the next stroke",
     f.setPoses(["pose1", "pose2"]); await f.event("turn-settled"); assert.equal(f.state.seenPoses.size, 2); assert.equal(f.pairs(), 0, "backfill alone publishes nothing");
     f.draw(40); assert.equal(f.pairs(), 1, "the next stroke carries the new pose to the host");
   } finally { f.off(); }
+});
+it("the pad reopens where it was last pinned, and falls back to the main pane without a right panel", async () => {
+  const stored = new Map<string, string>();
+  const globals = globalThis as { localStorage?: unknown };
+  globals.localStorage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } };
+  const f = fixture(), off = await activate(f.ctx);
+  try {
+    const draw = f.actions.get("draw")!;
+    const context = { placement: "top-bar", surface: "session", sessionId: "a", kind: "teaching", surfaceTarget: {},
+      view: { messages: [], input: { type: "unavailable" } } } as unknown as PluginActionContext;
+    await draw.run(context); assert.equal(f.surface()?.title, "Drawing pad"); assert.equal(f.side(), undefined, "the main pane by default");
+    await draw.run(context);
+    stored.set("lh:drawing-pad:placement", "side");
+    await draw.run(context); assert.equal(f.side()?.title, "Drawing pad"); assert.equal(f.surface(), undefined);
+    await draw.run(context); assert.equal(f.side(), undefined, "Draw closes the pinned pad too");
+    f.failSide();
+    await draw.run(context); assert.equal(f.surface()?.title, "Drawing pad", "no right panel: the main pane");
+  } finally { off(); delete globals.localStorage; }
 });
