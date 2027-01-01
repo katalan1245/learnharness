@@ -119,7 +119,7 @@ export function PapersList({ phone = false, query = "" }: { phone?: boolean; que
 													<button type="button" data-testid="papers-search-hit" onClick={() => r.chatId && router.push(paperLessonHref(r.chatId, r.path, hit.page))}
 														className={cn("flex w-full min-w-0 items-baseline gap-2 text-left transition-colors hover:bg-accent/60 active:bg-accent",
 															phone ? "px-5 py-2.5 pl-11" : "px-3 py-1.5 pl-8")}>
-														<span className={cn("shrink-0 font-mono tabular-nums text-muted-foreground", phone ? "text-[12.5px]" : "text-[11px]")}>p. {hit.page}</span>
+														<span className={cn("shrink-0 whitespace-nowrap tabular-nums text-muted-foreground", phone ? "text-[13px]" : "text-[11.5px]")}>p. {hit.page}</span>
 														<span className={cn("min-w-0 flex-1 line-clamp-2", phone ? "text-[14px]" : "text-xs")}>
 															{label && <span className="mr-1 rounded-[4px] bg-[var(--lh-accent-soft)] px-1 py-px text-[0.85em] font-medium text-[var(--lh-accent-ink)]">{label}</span>}
 															{before}<mark data-testid="papers-search-match" className="rounded-[2px] bg-[var(--lh-accent-soft)] font-semibold text-foreground">{match}</mark>{after}
