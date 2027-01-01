@@ -632,6 +632,12 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const pathname = usePathname();
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
+	// Going to a place (Graph or Courses) closes the papers list, so only
+	// that place reads as selected. The clicks close it too, for a click
+	// on the page you are already on.
+	useEffect(() => {
+		if (pathname === "/" || pathname.startsWith("/courses")) setPapersView(false);
+	}, [pathname]);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
 	   sessionless draft view; the session is created only when the first
@@ -1111,6 +1117,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						<Link
 							href="/"
 							aria-label="Home"
+							onClick={() => setPapersView(false)}
 							className="lh-no-drag flex h-8 min-w-0 items-center gap-2 rounded-lg pr-2 pl-1 transition-colors hover:bg-foreground/[0.05]"
 						>
 							<span className="flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-[linear-gradient(135deg,var(--lh-accent),color-mix(in_oklab,var(--lh-accent)_55%,#38bdf8))] text-white shadow-[0_0_0_1px_rgb(0_0_0/0.2),0_4px_12px_-2px_color-mix(in_oklab,var(--lh-accent)_60%,transparent),inset_0_1px_0_rgb(255_255_255/0.3)]">
@@ -1158,8 +1165,8 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 							</button>
 						</Hint>
 					</div>
-					<SidebarNavItem icon={NetworkIcon} label="Knowledge graph" active={pathname === "/" && !papersView} onClick={() => router.push("/")} action="jump-graph" />
-					<SidebarNavItem testid="sidebar-courses" icon={LibraryIcon} label="Courses" active={pathname.startsWith("/courses")} onClick={() => router.push("/courses")} />
+					<SidebarNavItem icon={NetworkIcon} label="Knowledge graph" active={pathname === "/" && !papersView} onClick={() => { setPapersView(false); router.push("/"); }} action="jump-graph" />
+					<SidebarNavItem testid="sidebar-courses" icon={LibraryIcon} label="Courses" active={pathname.startsWith("/courses") && !papersView} onClick={() => { setPapersView(false); router.push("/courses"); }} />
 					{papersAvailable && (
 						<SidebarNavItem testid="kind-filter-papers" icon={FileTextIcon} label="Papers" active={papersView} onClick={() => setPapersView((v) => !v)} />
 					)}
