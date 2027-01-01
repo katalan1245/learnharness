@@ -32,12 +32,14 @@ import {
 	eventBinding,
 	formatBinding,
 	isTypingSurface,
+	IS_MAC,
 	kbdEventForAction,
 	KEYBOARD_ACTIONS,
 } from "@/src/core";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
 import { closeFocusedRightPanel, cycleRightPanelTabs, rightPanelOrigin } from "./right-panel-state";
 import { findCurrentSurfaceBoundary } from "./plugin-surface-targets";
+import { fieldKeepsPanelKey, movePanelFocus, rememberPanelFocus } from "./panel-focus";
 import { isDictationActive } from "@/components/dictation";
 import { dispatchFocusedPluginShortcut, hasLegacyInteractionForeground, isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
@@ -204,6 +206,16 @@ export function KeyboardShortcuts() {
 					state.closeActive();
 					break;
 				}
+				case "focus-panel-left":
+				case "focus-panel-right":
+					// Not over a dialog or menu; a macOS text field with text
+					// keeps ⌥←/→ (word jump). Claimed even at an end so a
+					// browser's Alt+← never goes Back instead.
+					if (!isInteractionScopeEligible(document.body, controller)) break;
+					if (isTypingSurface(e) && fieldKeepsPanelKey(e.target, IS_MAC)) break;
+					e.preventDefault();
+					if (!e.repeat) movePanelFocus(document, action === "focus-panel-left" ? -1 : 1);
+					break;
 				case "toggle-why":
 					if (panel) break;
 					if (!window.dispatchEvent(new CustomEvent(kbdEventForAction(action), { cancelable: true }))) e.preventDefault();
@@ -230,7 +242,11 @@ export function KeyboardShortcuts() {
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		const forgetPanels = rememberPanelFocus(document);
+		return () => {
+			window.removeEventListener("keydown", onKeyDown);
+			forgetPanels();
+		};
 	}, [controller, manager]);
 
 	return <CheatSheet open={cheatOpen} onClose={() => setCheatOpen(false)} />;

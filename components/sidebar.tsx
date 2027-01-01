@@ -1087,6 +1087,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 			style={!phone && open ? { width: sidebarWidth.width } : undefined}
 			aria-hidden={!open}
 			data-testid={phone ? "phone-sessions" : undefined}
+			data-sidebar-panel={phone ? undefined : ""}
 		>
 			<div className={cn("relative flex h-full flex-col", phone ? "w-full bg-background" : "bg-transparent")} style={phone ? undefined : { width: sidebarWidth.width }}>
 				{!phone && open && (

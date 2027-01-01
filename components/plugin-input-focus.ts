@@ -76,6 +76,15 @@ export function claimPluginInputFocus(root: HTMLElement, handlers: PluginInputFo
 	};
 }
 
+/** Whether plugin content that claimed input focus contains `target` (it
+ *  owns its keys, Enter included). */
+export function insidePluginInputClaim(target: EventTarget | null): boolean {
+	for (let node = target as Element | null; node; node = node.parentElement) {
+		if (claims.has(node as HTMLElement)) return true;
+	}
+	return false;
+}
+
 export function dispatchFocusedPluginShortcut(action: string, controller?: InteractionLayersController | null): boolean {
 	const keys: Partial<Record<string, keyof PluginInputFocusHandlers>> = {
 		"toggle-dictation": "toggleDictation",

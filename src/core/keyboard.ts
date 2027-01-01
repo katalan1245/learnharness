@@ -28,6 +28,8 @@ export type KeyAction =
 	| "toggle-right-panel"
 	| "close-right-panel-tab"
 	| "sessions-search"
+	| "focus-panel-left"
+	| "focus-panel-right"
 	| "jump-graph"
 	| "new-session"
 	| "rename-session"
@@ -71,6 +73,9 @@ export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
 	{ id: "toggle-right-panel", label: "Toggle right panel", scope: "global", binding: "mod+shift+b" },
 	{ id: "close-right-panel-tab", label: "Close right panel tab", scope: "right-panel", binding: "mod+w" },
 	{ id: "sessions-search", label: "Search sessions", scope: "global", binding: "mod+shift+f" },
+	// Sidebar ↔ page ↔ side panel (components/panel-focus.ts).
+	{ id: "focus-panel-left", label: "Focus the panel to the left", scope: "global", binding: "alt+arrowleft" },
+	{ id: "focus-panel-right", label: "Focus the panel to the right", scope: "global", binding: "alt+arrowright" },
 	// (The Alt+↑/↓/↵ session cycle was RETIRED, owner 2026-10-10: barely
 	// used, felt laggy. Session navigation lives IN the search now — ↑/↓
 	// walk the filtered list, Enter opens (first match when nothing
