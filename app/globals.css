@@ -5,7 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The phone layout (Phase 6, sideways: docs/landscape-iphone-plan.md): a
+/* The phone layout (Phase 6, sideways: docs/archive/landscape-iphone-plan.md): a
    narrow screen, OR a short touch screen (a phone turned sideways is wider
    than 48rem but under 32rem tall). These replace Tailwind's md / max-md so
    a sideways phone gets only the phone styles. Same condition as usePhone()
@@ -1283,7 +1283,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 @media (prefers-reduced-motion: reduce) {
 	[data-lh-focus] .lh-focus-header { transition: none; }
 }
-/* ── Phone layout, sideways (docs/landscape-iphone-plan.md) ────────────────
+/* ── Phone layout, sideways (docs/archive/landscape-iphone-plan.md) ────────────────
    Same condition as the phone-land: variant. The bottom tab bar is a rail
    on the left edge (components/phone/tab-bar.tsx); sheets float centered. */
 @media (height < 32rem) and (pointer: coarse) and (orientation: landscape) {

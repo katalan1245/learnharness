@@ -1,4 +1,4 @@
-/** Settings → Reminders (docs/night-plan.md, group B): the support probe,
+/** Settings → Reminders (docs/archive/night-plan.md, group B): the support probe,
  *  the key decoding, and each face of the section. */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;

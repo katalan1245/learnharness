@@ -1,5 +1,5 @@
 /**
- * Courses on the server (docs/courses-plan.md): creating a course with its
+ * Courses on the server (docs/archive/courses-plan.md): creating a course with its
  * planning chat, opening lesson chats, the course context the lesson
  * agents get, the planner's plan writer, and the HTTP handlers behind
  * /api/courses. Works in local and cloud mode; paper import is cloud-only.

@@ -1,4 +1,4 @@
-/** Courses (docs/courses-plan.md): plan checks, progress, the store, lesson
+/** Courses (docs/archive/courses-plan.md): plan checks, progress, the store, lesson
  *  chats, the lesson context, paper links and the planner's tools. */
 import assert from "node:assert/strict";
 import fs from "node:fs";

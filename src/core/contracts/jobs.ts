@@ -242,7 +242,7 @@ export interface DemoResult {
 	notes?: string;
 }
 
-/** Teacher animations (docs/animations-plan.md): a short step-by-step
+/** Teacher animations (docs/archive/animations-plan.md): a short step-by-step
  *  animated explanation, usually 2D, 3D when the shape is the point. */
 export interface AnimationToolInput {
 	title: string;

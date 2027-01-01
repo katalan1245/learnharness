@@ -10,7 +10,7 @@ import {
 } from "@/components/papers/paper-client";
 
 /**
- * THE PAPER READER (docs/paper-reader-plan.md, owner 2026-12-18): a PDF
+ * THE PAPER READER (docs/archive/paper-reader-plan.md, owner 2026-12-18): a PDF
  * rendered with pdf.js — canvas pages plus a text layer, so text can be
  * selected — with zoom (buttons, pinch), a page jump, highlights with
  * optional notes, "Ask" / "Explain simpler" into the lesson, "Make card"

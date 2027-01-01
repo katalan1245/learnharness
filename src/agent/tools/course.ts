@@ -4,7 +4,7 @@ import { invalidInputResult, serverExecute, toToolResult } from "../tool-execute
 import type { CheckpointResultInput, CoursePlanInput, PlanOp } from "../../core/contracts/course.ts";
 
 /**
- * COURSE TOOLS (docs/courses-plan.md):
+ * COURSE TOOLS (docs/archive/courses-plan.md):
  *  - course_plan: the planner writes or revises the whole course plan.
  *    The server validates it (ids, prerequisites, bounds) and saves it; a
  *    refusal comes back as an error listing what to fix.

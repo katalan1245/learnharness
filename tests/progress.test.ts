@@ -1,4 +1,4 @@
-/** The Progress dashboard (docs/night-plan.md, group C): the study-time
+/** The Progress dashboard (docs/archive/night-plan.md, group C): the study-time
  *  rules, the store, the Flashcards mirror, and the assembled payload. */
 import assert from "node:assert/strict";
 import fs from "node:fs";

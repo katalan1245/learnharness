@@ -14,7 +14,7 @@ import {
 } from "@/src/core";
 
 /**
- * The Progress dashboard (docs/night-plan.md, group C): streaks, study
+ * The Progress dashboard (docs/archive/night-plan.md, group C): streaks, study
  * time, the 12-week calendar, cards, courses, the topics that grew, and the
  * week's summary. Pure presentation over the /api/progress payload: the
  * PC's /progress page and the top of the phone's Activity tab both render it.

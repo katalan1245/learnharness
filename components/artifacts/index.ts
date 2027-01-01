@@ -35,7 +35,7 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	visual: VisualCard,
 	// Videos in lessons (owner plan, 2026-12-14): the live finder card.
 	video: VideoCard,
-	// Teacher animations (docs/animations-plan.md): the live maker card.
+	// Teacher animations (docs/archive/animations-plan.md): the live maker card.
 	animation: AnimationCard,
 	// A learner image shown as-is (issue #363): the picture itself, inline.
 	show_image: ImageCard,
@@ -61,7 +61,7 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	// discipline (their results are pre-formatted strings too).
 	list_sessions: ToolCallCard,
 	list_propositions: ToolCallCard,
-	// Courses (docs/courses-plan.md): the planner's plan, and the teacher's
+	// Courses (docs/archive/courses-plan.md): the planner's plan, and the teacher's
 	// "lesson done?" card the learner confirms.
 	course_plan: CoursePlanCard,
 	lesson_done: LessonDoneCard,

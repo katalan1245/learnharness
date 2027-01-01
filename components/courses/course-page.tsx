@@ -14,7 +14,7 @@ import { STATUS_LABEL } from "./courses-screen";
 import { CheckpointStatus, PaceLine, SuggestedChanges } from "./course-round2";
 
 /**
- * One course (docs/courses-plan.md): goal, progress, Continue, and the
+ * One course (docs/archive/courses-plan.md): goal, progress, Continue, and the
  * plan as modules of lessons. Tap a lesson for its goal, material and
  * Open lesson; a locked lesson asks first.
  */

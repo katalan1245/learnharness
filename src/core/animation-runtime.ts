@@ -1,5 +1,5 @@
 /**
- * TEACHER ANIMATIONS (docs/animations-plan.md): the player runtime that runs
+ * TEACHER ANIMATIONS (docs/archive/animations-plan.md): the player runtime that runs
  * inside the sandboxed frame, and the document builder shared by the lesson
  * card and the animation maker's frame check.
  *

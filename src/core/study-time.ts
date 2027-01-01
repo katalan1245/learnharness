@@ -1,5 +1,5 @@
 /**
- * Study time (docs/night-plan.md, group C): the pure rules behind the
+ * Study time (docs/archive/night-plan.md, group C): the pure rules behind the
  * Progress page and the reminders.
  *
  *  - ACTIVE TIME: time in a lesson, practice, flashcard review, paper or

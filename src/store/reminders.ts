@@ -1,5 +1,5 @@
 /**
- * The reminders store (docs/night-plan.md, group B): one record per device
+ * The reminders store (docs/archive/night-plan.md, group B): one record per device
  * that turned reminders on — its push subscription, its time and time zone,
  * and its back-off state — in <data>/reminders/devices.json, written
  * atomically so subscriptions and back-off survive restarts.

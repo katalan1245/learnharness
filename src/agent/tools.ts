@@ -415,7 +415,7 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** Video notes (night plan D2): set once the lesson has a video; the
 	 *  `video_notes` tool reads the learner's notes at moments of it. */
 	videoNotes?: VideoNotesSource;
-	/** Course lessons (docs/courses-plan.md): set when this chat is a lesson
+	/** Course lessons (docs/archive/courses-plan.md): set when this chat is a lesson
 	 *  of a course; adds `lesson_done`. */
 	courseLesson?: boolean;
 	/** Round 2: plan change proposals from a course lesson. */
@@ -498,7 +498,7 @@ export function createTeacherTools(
 	);
 }
 
-// ─── the course planner (docs/courses-plan.md) ───────────────────────────────
+// ─── the course planner (docs/archive/courses-plan.md) ───────────────────────────────
 
 export interface CoursePlannerToolContext {
 	chatId: string;

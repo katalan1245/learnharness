@@ -1,4 +1,4 @@
-/** Daily reminders (docs/night-plan.md, group B): back-off, timing, wording,
+/** Daily reminders (docs/archive/night-plan.md, group B): back-off, timing, wording,
  *  the device store, the scheduler pass and the HTTP handlers. */
 import assert from "node:assert/strict";
 import fs from "node:fs";

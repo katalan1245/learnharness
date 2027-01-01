@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { serverExecute } from "../tool-execute.ts";
 
-/** The paper reader's teacher tool (docs/paper-reader-plan.md, owner
+/** The paper reader's teacher tool (docs/archive/paper-reader-plan.md, owner
  *  2026-12-18: the teacher reads highlights and notes on request, not every
  *  turn). Scoped to the PDFs attached in this lesson. */
 export const PAPER_NOTES_TOOL = "paper_notes";

@@ -37,8 +37,11 @@ In an active chat, **Mod+Y** also toggles Why from the composer. **Mod+Shift+Z**
 redoes a composer edit. Rebinding Why frees **Mod+Y** for composer redo.
 
 **Settings → Keyboard** displays the registry and offers Rebind, per-action
-Reset, and Reset all controls. Overrides are stored on this device in
-localStorage (`lh:keymap`), not in the learning-data settings file. Contextual
+Reset, and Reset all controls. A rebind can be a chord or a **single key** such as
+`/`; one-key shortcuts never fire while you're typing. Two actions can't share a key:
+the rebind names the action already using it. Overrides are stored on this device in
+localStorage (`lh:keymap`), not in the learning-data settings file. The desktop app
+also keeps them in its profile, so they survive restarts. Contextual
 question keys are shown as **Fixed — part of this screen**, not rebindable.
 Tab and Esc also have dedicated handling outside ordinary registry dispatch.
 
@@ -53,6 +56,14 @@ side-question composer). A new press elsewhere leaves the existing window
 shortcut alone.
 Chrome reserves **Mod+W** for closing the browser tab; use the right-panel tab's
 X or rebind the action to an available chord in **Settings → Keyboard**.
+
+## Moving between panels
+
+**Alt+Left** and **Alt+Right** (Option on macOS) move focus between the sidebar, the
+page and the side panels, skipping closed ones. Arriving in a panel returns focus to
+where it last was there. **Enter** in a side panel (a paper, a demo, the Drawing Pad)
+submits the page's answer too, unless that panel has its own dock or the key is in
+plugin content. See [Side panels](panels.md).
 
 ## Keyboard layouts
 

@@ -164,7 +164,7 @@ export interface AgentBuildOptions {
 	 *  DeepSeek-id incident layer. Absent or env-off → no observer. */
 	chatId?: string;
 	/** Session-specific context appended to the system prompt (a course
-	 *  lesson's course context — docs/courses-plan.md). */
+	 *  lesson's course context — docs/archive/courses-plan.md). */
 	instructionsAppendix?: string;
 }
 
@@ -545,7 +545,7 @@ export function createPracticeAgent(ctx: PracticeToolContext, opts: AgentBuildOp
 }
 
 /**
- * The COURSE PLANNER (docs/courses-plan.md): the planning chat of a course.
+ * The COURSE PLANNER (docs/archive/courses-plan.md): the planning chat of a course.
  * Interviews, probes briefly, researches and writes the plan with
  * course_plan; never teaches. Composes the shared base, prompts/course/
  * and the shared appendix, like the prober.

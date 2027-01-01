@@ -1,5 +1,5 @@
 /**
- * The study-time store (docs/night-plan.md, group C): active study seconds
+ * The study-time store (docs/archive/night-plan.md, group C): active study seconds
  * per calendar day, added up from every device's heartbeats. One JSON file,
  * <data>/progress/study-time.json, written atomically. The learner's time
  * zone rides along (the last one a device reported) so the server knows

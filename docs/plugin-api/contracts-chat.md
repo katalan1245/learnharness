@@ -243,7 +243,7 @@ tree?: PlanTree;
 
 ### ChatRecord course
 
-The course this chat belongs to (docs/courses-plan.md): no lessonId =
+The course this chat belongs to (docs/archive/courses-plan.md): no lessonId =
 the course's planning chat. Course chats stay out of the Sessions lists.
 
 ```ts

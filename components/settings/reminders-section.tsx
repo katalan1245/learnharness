@@ -6,7 +6,7 @@ import { DEFAULT_REMINDER_TIME, isReminderTime } from "@/src/core";
 import { SettingsRow, Toggle } from "./controls.tsx";
 
 /**
- * Settings → Reminders (docs/night-plan.md, group B): turn daily reminders
+ * Settings → Reminders (docs/archive/night-plan.md, group B): turn daily reminders
  * on for THIS device (web push to the Home Screen app), set their time, and
  * send a test. iPhone asks for permission only after the tap, and only in
  * the Home Screen app, so a Safari tab explains how to get there.

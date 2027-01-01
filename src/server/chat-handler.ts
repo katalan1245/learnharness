@@ -803,7 +803,7 @@ export async function handleChatInput(
 		return agentMessages.slice(0, boundary).filter(message => (message as { role: string }).role !== "system").length;
 	};
 	const requiredBatch = nativeAcp ? nativeAnswerBatch(record.messages, input, appends) : undefined;
-	// COURSES (docs/courses-plan.md): a course's planning chat runs the
+	// COURSES (docs/archive/courses-plan.md): a course's planning chat runs the
 	// planner; a course lesson's prober and teacher get the course context.
 	const courseLink = record.course;
 	const coursePlanning = !!courseLink && !courseLink.lessonId;
@@ -1226,7 +1226,7 @@ export async function handleChatInput(
 	}
 }
 
-/** Course lesson rules, appended after the course context (docs/courses-plan.md). */
+/** Course lesson rules, appended after the course context (docs/archive/courses-plan.md). */
 const COURSE_PROBER_RULE = "This lesson is part of a course, so keep the probe short: the course already knows the learner's goal and the earlier lessons' recaps. Check only the prerequisites this lesson builds on (especially any gaps noted), with a few questions, then hand off with `probe_done`. Skip the goal interview; the lesson goal above is the goal.";
 const COURSE_TEACHER_RULE = "Teach toward this lesson's goal, building on the recaps above. Use the attached material where it fits; for a reading lesson, guide the learner through it. For a project lesson, set a concrete build task with clear acceptance points and review what the learner sends back. Add exercises where the planner's note or the learner's answers call for them. When the goal is reached, call `lesson_done` with a short recap and any gaps; the learner confirms on the card.";
 const COURSE_PROPOSAL_RULE = "Plan changes: if this lesson shows a real reason to change the rest of the course (the learner already knows a later lesson, a gap needs its own lesson, a lesson is too big), call `propose_plan_change` once with the change and a short reason. Don't propose for minor things; the learner decides.";
