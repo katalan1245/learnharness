@@ -146,7 +146,7 @@ describe("flashcards mirror", () => {
 
 	it("counts due like the deck view: live, not new, with a card", () => {
 		const now = Date.parse("2027-01-01T12:00:00");
-		const card = (id: string, origin: string, schedule: object, deleted = false) => ({ id, origin, cues: [{ deleted }], schedule });
+		const card = (id: string, origin: string, schedule: { state: number; due: number; dueDay?: string }, deleted = false) => ({ id, origin, cues: [{ deleted }], schedule });
 		const record = {
 			version: 1, settings: { dayStart: 4 }, reviews: [],
 			propositions: {
