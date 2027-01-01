@@ -117,6 +117,7 @@ import {
 	fromSliderPosition,
 	labelZoomDisplay,
 	sanitizeRenderSettings,
+	isDefaultRenderSettings,
 	toOffSliderPosition,
 	toSliderPosition,
 } from "@/src/core";
@@ -783,6 +784,16 @@ function GraphSettingsControl({
 							/>
 						</div>
 					</div>
+					{/* Outside the scroll column, so it is always in reach. */}
+					<button
+						type="button"
+						data-testid="graph-settings-reset"
+						disabled={isDefaultRenderSettings(settings)}
+						onClick={() => changeSettings(() => sanitizeRenderSettings(DEFAULT_RENDER_SETTINGS))}
+						className="mt-2 h-8 shrink-0 rounded-lg border border-[var(--lh-hairline)] text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+					>
+						Restore defaults
+					</button>
 				</div>
 			)}
 		</div>
