@@ -5,6 +5,7 @@ const { openStore } = require('./store.cjs');
 const scheduler = require('./scheduler.cjs');
 const { statistics } = require('./statistics.cjs');
 const fileGeneration = require('./file-generation.cjs');
+const offline = require('./offline.cjs');
 
 const { graphInstructions: instructions, graphPromptFor: promptFor, passageInstructions, passagePromptFor } = require('./generation-prompts.cjs');
 const resultSchema = {
@@ -245,6 +246,15 @@ function activate(ctx) {
   }
   function register(name, handler) { ctx.handle(name, (input = {}) => { alive(); if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Invalid operation input.'); return handler(input); }); }
   register('get-state', view);
+  // Offline review (src/offline.cjs): the device's copy of due cards, and its ratings coming back.
+  const offlineKey = offline.accountKey(ctx.dataDirectory);
+  register('offline-pack', () => { alive(); const s = store.get(); return offline.offlinePack(s, liveIds(s), Date.now(), offlineKey); });
+  register('offline-sync', ({ account, reviews }) => {
+    if (account !== offlineKey) fail('These reviews belong to another account.');
+    const results = reviews?.length ? change(s => offline.applyOfflineReviews(s, reviews, Date.now())) : [];
+    const s = store.get();
+    return { results, pack: offline.offlinePack(s, liveIds(s), Date.now(), offlineKey) };
+  });
   register('get-catalog', () => ctx.inference.catalog());
   register('save-settings', patch => { change(s => { s.settings = validateSettings(patch, s.settings); }); return view(); });
   register('create-deck', ({ name }) => { change(s => s.decks.push({ id: randomUUID(), name: requiredText(name, 'Deck name').trim(), newLimit: 20, propositionIds: [] })); return view(); });

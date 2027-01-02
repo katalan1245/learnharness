@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-lh-offline-review>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="color-scheme" content="light dark">
+<title>Offline review · LearnHarness</title>
+<link rel="icon" href="/icon.svg">
+<script>try { const t = localStorage.getItem("lh-offline-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="stylesheet" href="/offline/katex/katex.min.css">
+<link rel="stylesheet" href="/offline/review.css">
+</head>
+<body>
+<header>
+	<div>
+		<h1>Review cards</h1>
+		<p id="who"></p>
+	</div>
+	<button id="open-app" type="button" hidden>Open LearnHarness</button>
+</header>
+<select id="deck" aria-label="Deck" hidden></select>
+<main id="stage" aria-live="polite"><p class="empty">Loading your cards…</p></main>
+<footer><p id="status" role="status"></p></footer>
+<script type="module" src="/offline/review.js"></script>
+</body>
+</html>

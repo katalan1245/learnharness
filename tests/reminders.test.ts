@@ -238,8 +238,8 @@ describe("push setup and HTTP", () => {
 	it("the service worker is public in cloud mode (its update checks may lack a session)", () => {
 		assert.ok(cloudPublicPath("/sw.js"));
 		const sw = fs.readFileSync(path.join(import.meta.dirname, "..", "public", "sw.js"), "utf8");
-		assert.ok(!/addEventListener\(\s*["']fetch["']/.test(sw), "push only: no fetch handler, nothing cached");
-		assert.ok(!/caches\./.test(sw));
+		// Its fetch handler only reads the offline review page the app saved (docs/offline-review.md).
+		assert.ok(!/cache\.(put|add|addAll)\(|caches\.delete/.test(sw), "the service worker saves nothing itself");
 	});
 });
 
