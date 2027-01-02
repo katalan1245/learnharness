@@ -35,6 +35,11 @@ export function PhoneActivityScreen() {
 						<p className="font-sans text-[14px] text-muted-foreground/70">Research, figure and demo agents show up here while they work.</p>
 					</div>
 				)}
+				{/* The Home Screen app has no address bar: the way in to the
+				    screen check (public/viewport-check.html). */}
+				<div className="flex justify-center px-4 pt-2 pb-4">
+					<a href="/viewport-check.html" data-testid="phone-screen-check" className="font-sans text-[13px] text-muted-foreground underline-offset-2 active:underline">Check the screen</a>
+				</div>
 			</div>
 		</div>
 	);
