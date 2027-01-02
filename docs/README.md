@@ -6,6 +6,7 @@
 - [Cloud server](cloud-deploy.md) — run one always-on server that your phone and PC share, and connect the desktop app to it.
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
+- [Sharing](sharing.md) — send a friend a course or card deck to copy into their own account.
 - [Papers](papers.md) — read PDFs with highlights, notes, Make card and search inside papers.
 - [Videos, animations and demos](videos-and-animations.md) — media in lessons, and video notes.
 - [Side panels and Session Structure](panels.md) — panels side by side, the session timeline, and the Drawing Pad.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon, Share2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { courseLessons, courseProgress, lessonLock, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
@@ -114,6 +114,12 @@ export function CoursePage({ id }: { id: string }) {
 								className="lh-btn-quiet flex h-10 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium">
 								<MessagesSquareIcon className="size-4 text-muted-foreground" /> Talk to the planner
 							</button>
+							{lessons.length > 0 && (
+								<button type="button" data-testid="course-share" onClick={() => router.push(`/share?course=${encodeURIComponent(course.id)}`)}
+									className="lh-btn-quiet flex h-10 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium">
+									<Share2Icon className="size-4 text-muted-foreground" /> Share
+								</button>
+							)}
 						</div>
 				{course.status === "planning" && <p className="mt-3 text-sm text-muted-foreground">The planner is still building this course. Open the planner to answer its questions.</p>}
 				{course.status === "review" && <p className="mt-3 text-sm text-muted-foreground">Look through the plan. Ask the planner for any changes, then start the course.</p>}
