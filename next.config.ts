@@ -137,6 +137,19 @@ const nextConfig: NextConfig = {
 		"@silvia-odwyer/photon-node", // CJS loads its adjacent WASM from disk
 		"@resvg/resvg-js", // native binding — same
 	],
+	// No other site may show the app inside a frame of its own (clickjacking):
+	// a cloud server is on the public internet. The app's own frames (demos,
+	// animations, YouTube) are frames *in* the app and are unaffected.
+	async headers() {
+		return [{
+			source: "/:path*",
+			headers: [
+				{ key: "X-Frame-Options", value: "SAMEORIGIN" },
+				{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+				{ key: "X-Content-Type-Options", value: "nosniff" },
+			],
+		}];
+	},
 };
 
 export default nextConfig;
