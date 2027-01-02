@@ -16,10 +16,11 @@ import { cloudMode, readThemeBoot, requestAuthenticated } from "@/src/server";
 // The Sleek fonts (the default look and every color preset): Inter with its
 // optical-size axis for titles, chrome and prose, Geist Mono for code, key
 // hints and numbers. JetBrains Mono is the Editorial/Friendly code face and
-// a selectable reading font.
+// a selectable reading font. It is not preloaded: Sleek never uses it, so
+// preloading cost every cold load 40 KB; a look that uses it fetches it.
 const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", preload: false });
 // The other looks' fonts (core/themes.ts EDITORIAL_FONTS, FRIENDLY_FONTS).
 // Not preloaded: a browser downloads them only when a look uses them.
 const grotesk = Schibsted_Grotesk({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-schibsted", preload: false });

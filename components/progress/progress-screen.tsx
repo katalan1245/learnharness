@@ -3,12 +3,14 @@
 import { TrendingUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePhone } from "@/components/phone/use-phone";
+import { usePhoneTabRedirect } from "@/components/phone/tab-redirect";
 import { SidebarToggle } from "@/components/sidebar";
 import { ProgressSection } from "./progress-section";
 
 /** /progress: the PC's Progress page (the phone shows it atop Activity). */
 export function ProgressPage() {
 	const phone = usePhone();
+	usePhoneTabRedirect(phone, "activity");
 	return (
 		<div data-testid="progress-screen" className="relative flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-background">
 			{!phone && <div aria-hidden="true" className="lh-aurora pointer-events-none absolute inset-x-0 top-0 h-80" />}
