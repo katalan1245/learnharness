@@ -19,5 +19,8 @@ export async function register() {
 		// Daily reminders (web push): a once-a-minute pass, idle without push keys.
 		const { startReminderScheduler } = await import("./src/server/reminders.ts");
 		startReminderScheduler();
+		// Daily backups (cloud mode): a copy beside the data folder, and off-site when set up.
+		const { startBackupScheduler } = await import("./src/server/backup-schedule.ts");
+		startBackupScheduler();
 	}
 }

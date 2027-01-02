@@ -1,0 +1,409 @@
+/**
+ * Daily backups on the cloud server (docs/backups.md).
+ *
+ * Once a day the server writes the same zip as Settings → Data → Download
+ * backup (src/server/backup.ts) into a "backups" folder beside its data
+ * folder, keeps the newest few, and, when off-site storage is set up,
+ * uploads an encrypted copy (src/server/backup-offsite.ts).
+ *
+ * With accounts, every account's server process backs up only its own data:
+ *   /data/data            → /data/backups
+ *   /data/users/<id>/data → /data/users/<id>/backups
+ *
+ * Settings (server environment):
+ *   LH_BACKUP=off            no automatic backups (Back up now still works)
+ *   LH_BACKUP_EVERY_HOURS    default 24
+ *   LH_BACKUP_KEEP           copies kept on the server, default 7
+ *   LH_BACKUP_MAX_MB         total size kept on the server, default 150
+ *   LH_BACKUP_OFFSITE_KEEP   copies kept off-site, default 14
+ *   LH_BACKUP_DIR            another folder for the copies (not inside the data folder)
+ *
+ * Restoring a copy replaces everything with it, after first saving a
+ * "before-restore" copy of the current state, so a restore can be undone by
+ * restoring that one.
+ */
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
+import { AUTH_FILE, PATHS } from "../../config.ts";
+import {
+	BACKUP_FORMAT,
+	BACKUP_MANIFEST,
+	CREDENTIAL_FILES,
+	RESTART_EXIT_CODE,
+	RestoreError,
+	backupStream,
+	extract,
+	replace,
+	type BackupPaths,
+} from "./backup.ts";
+import { encryptFile, ENCRYPTED_SUFFIX } from "./backup-crypto.ts";
+import { offsiteConfig, pruneOffsite, uploadOffsite } from "./backup-offsite.ts";
+import { cloudMode } from "./cloud-auth.ts";
+import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "./desktop-access.ts";
+
+type Env = Record<string, string | undefined>;
+
+export type CopyKind = "daily" | "manual" | "before-restore";
+const NAME = /^learnharness-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)-(daily|manual|before-restore)\.zip$/;
+const STATUS_FILE = "status.json";
+const TICK_MS = 10 * 60_000;
+const FIRST_TICK_MS = 2 * 60_000;
+const RETRY_AFTER_MS = 60 * 60_000;
+/** Room left on the volume after a backup, beyond the backup itself. */
+const SPARE_BYTES = 20 * 1024 * 1024;
+
+const defaultPaths = (): BackupPaths => ({ data: PATHS.data, authFile: AUTH_FILE });
+
+export interface BackupSettings {
+	auto: boolean;
+	everyHours: number;
+	keep: number;
+	maxBytes: number;
+	offsiteKeep: number;
+}
+
+function positive(value: string | undefined, fallback: number, max: number): number {
+	const n = Number(value);
+	return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback;
+}
+
+export function backupSettings(env: Env = process.env): BackupSettings {
+	return {
+		auto: !/^(off|0|false|no)$/i.test(env.LH_BACKUP?.trim() ?? ""),
+		everyHours: positive(env.LH_BACKUP_EVERY_HOURS, 24, 24 * 30),
+		keep: Math.floor(positive(env.LH_BACKUP_KEEP, 7, 365)),
+		maxBytes: positive(env.LH_BACKUP_MAX_MB, 150, 1024 * 1024) * 1024 * 1024,
+		offsiteKeep: Math.floor(positive(env.LH_BACKUP_OFFSITE_KEEP, 14, 365)),
+	};
+}
+
+/** The folder for the copies: LH_BACKUP_DIR, or "backups" beside the data folder. */
+export function backupDir(paths: BackupPaths = defaultPaths(), env: Env = process.env): string {
+	const data = path.resolve(/* turbopackIgnore: true */ paths.data);
+	const chosen = env.LH_BACKUP_DIR?.trim() ? path.resolve(/* turbopackIgnore: true */ env.LH_BACKUP_DIR.trim()) : path.join(/* turbopackIgnore: true */ path.dirname(/* turbopackIgnore: true */ data), "backups");
+	if (chosen === data || chosen.startsWith(data + path.sep)) throw new Error("LH_BACKUP_DIR may not be inside the data folder.");
+	return chosen;
+}
+
+export function copyName(now: Date, kind: CopyKind): string {
+	return `learnharness-${now.toISOString().replace(/\.\d{3}Z$/, "Z").replace(/:/g, "-")}-${kind}.zip`;
+}
+
+export interface BackupCopy { name: string; kind: CopyKind; createdAt: string; size: number }
+
+export function parseCopyName(name: string): { kind: CopyKind; createdAt: string } | null {
+	const match = NAME.exec(name);
+	if (!match) return null;
+	const [day, time = ""] = match[1]!.split("T");
+	return { kind: match[2] as CopyKind, createdAt: `${day}T${time.replace(/-/g, ":")}` };
+}
+
+/** Copies on the server, newest first. */
+export function listCopies(dir: string): BackupCopy[] {
+	let names: string[];
+	try { names = fs.readdirSync(/* turbopackIgnore: true */ dir); } catch { return []; }
+	const copies: BackupCopy[] = [];
+	for (const name of names) {
+		const parsed = parseCopyName(name);
+		if (!parsed) continue;
+		try { copies.push({ name, ...parsed, size: fs.statSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name)).size }); } catch { /* vanished */ }
+	}
+	return copies.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name));
+}
+
+/** Removes the oldest copies beyond `keep` or `maxBytes`; the newest always stays. */
+export function pruneCopies(dir: string, settings: Pick<BackupSettings, "keep" | "maxBytes">): string[] {
+	const removed: string[] = [];
+	let total = 0;
+	listCopies(dir).forEach((copy, index) => {
+		total += copy.size;
+		if (index === 0) return;
+		if (index >= settings.keep || total > settings.maxBytes) {
+			fs.rmSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, copy.name), { force: true });
+			removed.push(copy.name);
+		}
+	});
+	return removed;
+}
+
+// ─── Status ─────────────────────────────────────────────────────────────────
+
+export interface BackupStatus {
+	lastAttemptAt?: string;
+	lastSuccessAt?: string;
+	lastError?: string;
+	offsite?: { lastAt?: string; lastKey?: string; lastError?: string };
+}
+
+export function readStatus(dir: string): BackupStatus {
+	try { return JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, STATUS_FILE), "utf8")) as BackupStatus; } catch { return {}; }
+}
+
+function writeStatus(dir: string, status: BackupStatus) {
+	const file = path.join(/* turbopackIgnore: true */ dir, STATUS_FILE);
+	const temp = `${file}.tmp-${randomBytes(4).toString("hex")}`;
+	fs.writeFileSync(/* turbopackIgnore: true */ temp, JSON.stringify(status, null, "\t"), { mode: 0o600 });
+	fs.renameSync(/* turbopackIgnore: true */ temp, /* turbopackIgnore: true */ file);
+}
+
+// ─── Making a copy ──────────────────────────────────────────────────────────
+
+export interface RunOptions {
+	paths?: BackupPaths;
+	env?: Env;
+	kind?: CopyKind;
+	now?: Date;
+	/** Upload off-site when it is set up (default true). */
+	offsite?: boolean;
+	upload?: typeof uploadOffsite;
+	pruneRemote?: typeof pruneOffsite;
+}
+
+export interface RunResult { copy: BackupCopy; offsite: "uploaded" | "failed" | "not-set-up"; offsiteError?: string; removed: string[] }
+
+let running: Promise<RunResult> | null = null;
+
+function freeBytes(dir: string): number | null {
+	try { const s = fs.statfsSync(/* turbopackIgnore: true */ dir); return s.bavail * s.bsize; } catch { return null; }
+}
+
+async function makeCopy(options: RunOptions): Promise<RunResult> {
+	const paths = options.paths ?? defaultPaths();
+	const env = options.env ?? process.env;
+	const kind = options.kind ?? "daily";
+	const now = options.now ?? new Date();
+	const settings = backupSettings(env);
+	const dir = backupDir(paths, env);
+	fs.mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true, mode: 0o700 });
+	const status = readStatus(dir);
+	status.lastAttemptAt = now.toISOString();
+	try {
+		const newest = listCopies(dir)[0];
+		const free = freeBytes(dir);
+		if (newest && free !== null && free < newest.size * 2 + SPARE_BYTES) {
+			throw new Error(`Not enough room on the server's disk (${Math.round(free / 1048576)} MB free).`);
+		}
+		const name = copyName(now, kind);
+		const file = path.join(/* turbopackIgnore: true */ dir, name);
+		const partial = `${file}.part`;
+		try {
+			await pipeline(Readable.fromWeb(backupStream(paths, `cloud-${kind}`) as import("node:stream/web").ReadableStream), fs.createWriteStream(/* turbopackIgnore: true */ partial, { mode: 0o600 }));
+			fs.renameSync(/* turbopackIgnore: true */ partial, /* turbopackIgnore: true */ file);
+		} finally {
+			fs.rmSync(/* turbopackIgnore: true */ partial, { force: true });
+		}
+		const copy: BackupCopy = { name, kind, createdAt: parseCopyName(name)!.createdAt, size: fs.statSync(/* turbopackIgnore: true */ file).size };
+		status.lastSuccessAt = now.toISOString();
+		delete status.lastError;
+
+		let offsite: RunResult["offsite"] = "not-set-up";
+		let offsiteError: string | undefined;
+		const config = offsiteConfig(env);
+		if (options.offsite !== false && config) {
+			status.offsite ??= {};
+			status.offsite.lastAt = now.toISOString();
+			try {
+				if (typeof config === "string") throw new Error(config);
+				const encrypted = `${file}${ENCRYPTED_SUFFIX}.part`;
+				try {
+					await encryptFile(file, encrypted, config.passphrase);
+					status.offsite.lastKey = await (options.upload ?? uploadOffsite)(config, encrypted, `${name}${ENCRYPTED_SUFFIX}`);
+				} finally {
+					fs.rmSync(/* turbopackIgnore: true */ encrypted, { force: true });
+				}
+				delete status.offsite.lastError;
+				offsite = "uploaded";
+				try {
+					await (options.pruneRemote ?? pruneOffsite)(config, settings.offsiteKeep);
+				} catch (error) {
+					// The new copy is safe; old ones are retried next time.
+					console.warn(`[backup] removing old off-site copies failed: ${error instanceof Error ? error.message : error}`);
+				}
+			} catch (error) {
+				offsiteError = error instanceof Error ? error.message : String(error);
+				status.offsite.lastError = offsiteError;
+				offsite = "failed";
+				console.warn(`[backup] off-site upload failed: ${offsiteError}`);
+			}
+		}
+		const removed = pruneCopies(dir, settings);
+		return { copy, offsite, offsiteError, removed };
+	} catch (error) {
+		status.lastError = error instanceof Error ? error.message : String(error);
+		throw error;
+	} finally {
+		writeStatus(dir, status);
+	}
+}
+
+/** Makes one copy now; a second call while one runs waits for the first. */
+export function runBackup(options: RunOptions = {}): Promise<RunResult> {
+	if (running) return running;
+	running = makeCopy(options).finally(() => { running = null; });
+	return running;
+}
+
+/** Whether a scheduled copy is due: after `everyHours` since the last
+ *  success, or an hour after a failed attempt. */
+export function backupDue(status: BackupStatus, settings: BackupSettings, now: number): boolean {
+	const success = status.lastSuccessAt ? Date.parse(status.lastSuccessAt) : 0;
+	const attempt = status.lastAttemptAt ? Date.parse(status.lastAttemptAt) : 0;
+	if (now - success < settings.everyHours * 3_600_000) return false;
+	if (attempt > success && now - attempt < RETRY_AFTER_MS) return false;
+	return true;
+}
+
+type SchedulerGlobal = typeof globalThis & { __lhBackupScheduler?: ReturnType<typeof setTimeout> };
+
+export function startBackupScheduler(env: Env = process.env): void {
+	const g = globalThis as SchedulerGlobal;
+	if (g.__lhBackupScheduler || !cloudMode(env) || !backupSettings(env).auto) return;
+	const tick = () => {
+		g.__lhBackupScheduler = setTimeout(tick, TICK_MS);
+		g.__lhBackupScheduler.unref?.();
+		try {
+			const settings = backupSettings(env);
+			if (!backupDue(readStatus(backupDir()), settings, Date.now())) return;
+		} catch (error) {
+			console.warn("[backup] scheduler:", error instanceof Error ? error.message : error);
+			return;
+		}
+		runBackup({ kind: "daily" })
+			.then((result) => console.log(`[backup] saved ${result.copy.name} (${(result.copy.size / 1048576).toFixed(1)} MB), off-site: ${result.offsite}`))
+			.catch((error) => console.warn("[backup] daily backup failed:", error instanceof Error ? error.message : error));
+	};
+	g.__lhBackupScheduler = setTimeout(tick, FIRST_TICK_MS);
+	g.__lhBackupScheduler.unref?.();
+}
+
+// ─── Restoring a copy over the current data ─────────────────────────────────
+
+export interface RestoreCopyOptions {
+	paths?: BackupPaths;
+	env?: Env;
+	restart?: () => void;
+	now?: Date;
+}
+
+/** Replaces the data folder and keys with a copy's contents, after saving a
+ *  before-restore copy. Returns the safety copy's name. */
+export async function restoreCopy(name: string, options: RestoreCopyOptions = {}): Promise<{ safetyCopy: string; files: number }> {
+	const paths = options.paths ?? defaultPaths();
+	const env = options.env ?? process.env;
+	const dir = backupDir(paths, env);
+	if (!parseCopyName(name) || !listCopies(dir).some((copy) => copy.name === name)) throw new RestoreError("That backup is not on the server.", 404);
+	const work = path.join(/* turbopackIgnore: true */ path.dirname(/* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ paths.data)), `.lh-restore-${randomBytes(6).toString("hex")}`);
+	fs.mkdirSync(/* turbopackIgnore: true */ work, { recursive: true, mode: 0o700 });
+	try {
+		const staging = path.join(/* turbopackIgnore: true */ work, "staging");
+		const { manifest, files } = await extract(path.join(/* turbopackIgnore: true */ dir, name), staging);
+		if (!manifest) throw new RestoreError("Not a LearnHarness backup (no learnharness-backup.json).");
+		const info = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ staging, "top", BACKUP_MANIFEST), "utf8")) as { format?: unknown };
+		if (info.format !== BACKUP_FORMAT) throw new RestoreError("This backup was made by a newer LearnHarness. Update the server first.");
+		// Only once the chosen copy is known to be good: save what is there now.
+		const safety = await runBackup({ paths, env, kind: "before-restore", offsite: false, now: options.now });
+		const stagedData = path.join(/* turbopackIgnore: true */ staging, "data");
+		if (!fs.existsSync(/* turbopackIgnore: true */ stagedData)) fs.mkdirSync(/* turbopackIgnore: true */ stagedData, { recursive: true });
+		const previous = path.join(/* turbopackIgnore: true */ work, "previous-data");
+		const hadData = fs.existsSync(/* turbopackIgnore: true */ paths.data);
+		if (hadData) fs.renameSync(/* turbopackIgnore: true */ paths.data, /* turbopackIgnore: true */ previous);
+		try {
+			fs.renameSync(/* turbopackIgnore: true */ stagedData, /* turbopackIgnore: true */ paths.data);
+		} catch (error) {
+			if (hadData) fs.renameSync(/* turbopackIgnore: true */ previous, /* turbopackIgnore: true */ paths.data);
+			throw error;
+		}
+		for (const credential of ["auth.json", ...CREDENTIAL_FILES]) {
+			const staged = path.join(/* turbopackIgnore: true */ staging, "top", credential);
+			if (!fs.existsSync(/* turbopackIgnore: true */ staged)) continue;
+			replace(staged, credential === "auth.json" ? paths.authFile : path.join(/* turbopackIgnore: true */ path.dirname(/* turbopackIgnore: true */ paths.authFile), credential));
+		}
+		(options.restart ?? (() => setTimeout(() => process.exit(RESTART_EXIT_CODE), 500).unref()))();
+		return { safetyCopy: safety.copy.name, files: files - 1 };
+	} finally {
+		fs.rmSync(/* turbopackIgnore: true */ work, { recursive: true, force: true });
+	}
+}
+
+// ─── HTTP ───────────────────────────────────────────────────────────────────
+
+function json(body: object, status = 200): Response {
+	return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function refuse(request: Request, env: Env): Response | null {
+	if (!cloudMode(env)) return json({ error: "Backups are only available on a cloud server." }, 404);
+	const refusal = apiRequestRefusal(request, env);
+	return refusal ? json({ error: refusal }, refusal === CLOUD_SIGN_IN_REQUIRED ? 401 : 403) : null;
+}
+
+export interface HandlerOptions { env?: Env; paths?: BackupPaths; restart?: () => void; upload?: typeof uploadOffsite }
+
+function overview(paths: BackupPaths, env: Env) {
+	const dir = backupDir(paths, env);
+	const settings = backupSettings(env);
+	const config = offsiteConfig(env);
+	return {
+		auto: settings.auto,
+		everyHours: settings.everyHours,
+		keep: settings.keep,
+		offsiteKeep: settings.offsiteKeep,
+		copies: listCopies(dir),
+		status: readStatus(dir),
+		offsite: config === null ? { state: "not-set-up" } : typeof config === "string" ? { state: "misconfigured", error: config } : { state: "set-up", host: config.endpoint.host, bucket: config.bucket },
+	};
+}
+
+/** GET: the copies and the last run. POST: back up now. */
+export async function handleBackupCopies(request: Request, options: HandlerOptions = {}): Promise<Response> {
+	const env = options.env ?? process.env;
+	const paths = options.paths ?? defaultPaths();
+	const refused = refuse(request, env);
+	if (refused) return refused;
+	try {
+		if (request.method === "GET") return json(overview(paths, env));
+		if (request.method !== "POST") return json({ error: "Use GET or POST." }, 405);
+		const result = await runBackup({ paths, env, kind: "manual", upload: options.upload });
+		return json({ ...overview(paths, env), ok: true, copy: result.copy, upload: result.offsite, uploadError: result.offsiteError });
+	} catch (error) {
+		console.error("[backup] backup failed:", error);
+		return json({ error: `Backup failed: ${error instanceof Error ? error.message : "unknown error"}` }, 500);
+	}
+}
+
+/** GET: download one copy. */
+export function handleBackupCopyDownload(request: Request, name: string, options: HandlerOptions = {}): Response {
+	const env = options.env ?? process.env;
+	const paths = options.paths ?? defaultPaths();
+	const refused = refuse(request, env);
+	if (refused) return refused;
+	const dir = backupDir(paths, env);
+	if (!parseCopyName(name) || !listCopies(dir).some((copy) => copy.name === name)) return json({ error: "That backup is not on the server." }, 404);
+	const stream = Readable.toWeb(fs.createReadStream(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name))) as ReadableStream<Uint8Array>;
+	return new Response(stream, {
+		headers: {
+			"Content-Type": "application/zip",
+			"Content-Disposition": `attachment; filename="${name}"`,
+			"Cache-Control": "no-store",
+		},
+	});
+}
+
+/** POST: replace everything with this copy (a before-restore copy is saved first). */
+export async function handleBackupCopyRestore(request: Request, name: string, options: HandlerOptions = {}): Promise<Response> {
+	const env = options.env ?? process.env;
+	const refused = refuse(request, env);
+	if (refused) return refused;
+	if (request.method !== "POST") return json({ error: "Use POST." }, 405);
+	try {
+		const result = await restoreCopy(name, { paths: options.paths, env, restart: options.restart });
+		return json({ ok: true, restarting: true, ...result });
+	} catch (error) {
+		if (error instanceof RestoreError) return json({ error: error.message }, error.status);
+		console.error("[backup] restore failed:", error);
+		return json({ error: "Restore failed. Check the server log; a before-restore copy may have been saved." }, 500);
+	}
+}
