@@ -54,6 +54,8 @@ export interface AccountsFile {
 	links: AccountLink[];
 	startedAt?: string;
 	adminPasswordHash?: string;
+	/** The owner's username, chosen in Settings → Account (else LH_ADMIN_USERNAME, else "admin"). */
+	ownerUsername?: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -131,6 +133,7 @@ export class AccountsStore {
 			version: 1, accounts, links,
 			...(typeof parsed.startedAt === "string" ? { startedAt: parsed.startedAt } : {}),
 			...(typeof parsed.adminPasswordHash === "string" ? { adminPasswordHash: parsed.adminPasswordHash } : {}),
+			...(typeof parsed.ownerUsername === "string" && USERNAME_PATTERN.test(parsed.ownerUsername) ? { ownerUsername: parsed.ownerUsername } : {}),
 		};
 	}
 
@@ -172,6 +175,22 @@ export class AccountsStore {
 
 	adminPasswordFromEnv(): boolean {
 		return !!this.env.LH_ADMIN_PASSWORD_HASH?.trim();
+	}
+
+	/** The owner's username: the one they chose, else LH_ADMIN_USERNAME, else "admin". */
+	ownerUsername(): string {
+		return this.read().ownerUsername ?? adminUsername(this.env);
+	}
+
+	/** Renames the owner. Their data, role and password stay; only the sign-in name changes. */
+	setOwnerUsername(raw: unknown): { username: string } | { error: string } {
+		const checked = checkUsername(raw);
+		if ("error" in checked) return checked;
+		return this.update((data) => {
+			if (data.accounts.some((account) => account.username === checked.username)) return { error: "That username is taken." };
+			data.ownerUsername = checked.username;
+			return checked;
+		});
 	}
 
 	setAdminPassword(passwordHash: string): void {
@@ -242,7 +261,7 @@ export class AccountsStore {
 			const hash = hashToken(token);
 			const link = data.links.find((entry) => entry.tokenHash === hash && entry.kind === "invite");
 			if (!link) return { error: "This link has expired or was already used." };
-			if (username === adminUsername(this.env) || data.accounts.some((account) => account.username === username)) {
+			if (username === (data.ownerUsername ?? adminUsername(this.env)) || data.accounts.some((account) => account.username === username)) {
 				return { error: "That username is taken." };
 			}
 			if (data.accounts.length >= maxAccounts(this.env)) return { error: "This server has no room for more accounts. Ask the admin." };

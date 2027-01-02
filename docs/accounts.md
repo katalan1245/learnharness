@@ -17,8 +17,10 @@ Signing in has two steps:
    It only opens the site, never anyone's data. A device remembers it for 90 days.
 2. **Your own username and password.** This opens your account.
 
-- **The owner** signs in with the username in `LH_ADMIN_USERNAME` (`admin` if it isn't set)
-  and a password of their own, which is never the site password.
+- **The owner** signs in with the username they chose in **Settings → Account** (until
+  then, `LH_ADMIN_USERNAME`, or `admin`) and a password of their own, which is never the
+  site password. The owner's account is a normal account with all the owner's data, plus
+  the management settings.
 - **Friends** sign in with the username and password they chose from their invite link.
 
 **Settings → Account → Sign out** signs out of the account; the device still remembers the
@@ -33,9 +35,10 @@ set your password right after the deploy and only then give the site password to
 ### The owner's first sign-in after accounts arrive
 
 Right after the update, the owner has no password of their own yet. Any device that was
-signed in **before** the update opens straight into the owner's account. Open
-**Settings → Account** there and set your own password; from then on, every device signs
-in with your username and that password.
+signed in **before** the update opens straight into the owner's account: it already holds
+all your sessions, papers and cards. Open **Settings → Account** there and choose your
+username and password; from then on, every device signs in with them. You can change the
+username later in the same place.
 
 If no such device is left, set `LH_ADMIN_PASSWORD_HASH` on the server instead (make it with
 `npm run cloud:hash-password`, and use only its first line). It always wins over the
@@ -147,7 +150,7 @@ volume. A friend can restore at most their storage limit.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LH_ADMIN_USERNAME` | `admin` | The owner's username. |
+| `LH_ADMIN_USERNAME` | `admin` | The owner's username until they choose one in Settings → Account. |
 | `LH_MAX_ACCOUNTS` | `10` | Accounts besides the owner's. |
 | `LH_ADMIN_PASSWORD_HASH` | unset | The owner's own password, instead of the one saved in the app. |
 | `LH_ACCOUNT_STORAGE_MB` | `300` | Storage limit per friend; `0` is no limit. |

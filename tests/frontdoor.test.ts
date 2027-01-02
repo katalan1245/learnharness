@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { ACCOUNT_ADMIN_HEADER, ACCOUNT_NAME_HEADER, FRONT_DOOR_HEADER, GATE_HEADER, createSessionToken, hashPassword, pluginInstallRefusal, requestAccount, requestAuthenticated, requestGatePassed, cloudConfigError } from "../src/server/cloud-auth.ts";
+import { ACCOUNT_ADMIN_HEADER, ACCOUNT_NAME_HEADER, ACCOUNT_OWNER_HEADER, FRONT_DOOR_HEADER, GATE_HEADER, createSessionToken, hashPassword, pluginInstallRefusal, requestAccount, requestAuthenticated, requestGatePassed, cloudConfigError } from "../src/server/cloud-auth.ts";
 import { ADMIN_ID, AccountsStore, INVITE_TTL_MS, checkUsername } from "../src/frontdoor/accounts.ts";
 import { ChildManager, accountPaths, childEnv, prepareVolume } from "../src/frontdoor/children.ts";
 import { createAccountToken, createGateToken, verifyAccountToken, verifyGateToken } from "../src/frontdoor/session.ts";
@@ -438,6 +438,29 @@ describe("the front door", () => {
 		assert.equal(changed.response.status, 200);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: first } })).status, 401);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: changed.cookie! } })).status, 200);
+	});
+
+	it("lets the owner choose their own username and keep their account", async () => {
+		const adminCookie = await signIn("raz", "admin own password");
+		const put = (username: string, cookie: string) => fetch(`${base}/api/accounts/me/username`, { method: "PUT", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ username }) });
+		assert.equal((await put("dana", adminCookie)).status, 400, "a friend's name is taken");
+		assert.equal((await put("no spaces", adminCookie)).status, 400);
+		const friend = await signIn("dana", "dana password");
+		assert.equal((await put("dana2", friend)).status, 403, "only the owner renames themself");
+		assert.equal((await put("Razk", adminCookie)).status, 200);
+		const me = await (await fetch(`${base}/api/accounts/me`, { headers: { cookie: adminCookie } })).json() as Record<string, unknown>;
+		assert.equal(me.username, "razk", "the same sign-in is still the owner, under the new name");
+		assert.equal(me.owner, true);
+		assert.equal((await post("/api/auth/login", { username: "raz", password: "admin own password" }, gate)).response.status, 401);
+		const renamed = await signIn("razk", "admin own password");
+		const home = await (await fetch(`${base}/`, { headers: { cookie: renamed } })).json() as { headers: Record<string, string>; env: Record<string, string> };
+		assert.equal(home.headers[ACCOUNT_NAME_HEADER], "razk");
+		assert.equal(home.headers[ACCOUNT_OWNER_HEADER], "1");
+		assert.equal(home.env.LH_DATA_DIR, path.join(root, "data"), "still the owner's own data");
+		// An invite can't take the owner's new name.
+		const token = String((await post("/api/accounts/invites", {}, renamed)).body.url).split("#")[1]!;
+		assert.equal((await post("/api/auth/invite", { token, username: "razk", password: "some password" }, gate)).response.status, 409);
+		assert.equal((await put("raz", renamed)).status, 200);
 	});
 
 	it("runs each friend's process as its own system user when it can", async (t) => {
