@@ -7,6 +7,7 @@
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
 - [Papers](papers.md) — read PDFs with highlights, notes, Make card and search inside papers.
+- [Exams](exams.md) — timed tests on a course or a paper, marked with your weak spots.
 - [Videos, animations and demos](videos-and-animations.md) — media in lessons, and video notes.
 - [Side panels and Session Structure](panels.md) — panels side by side, the session timeline, and the Drawing Pad.
 - [Progress and reminders](progress-and-reminders.md) — study time, streaks, and daily reminders on the iPhone.

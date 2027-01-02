@@ -170,10 +170,11 @@ export function activeCredit(state: ActiveClockState, now: number, active: boole
 }
 
 /** Where study time counts: a session (lessons, practice, papers and videos
- *  open inside one) or the Flashcards plugin (its review). */
+ *  open inside one), the Flashcards plugin (its review) or an exam. */
 export function isStudyPath(pathname: string | null | undefined): boolean {
 	if (!pathname) return false;
 	if (/^\/chat\/[^/]+\/?$/.test(pathname)) return !/^\/chat\/new\/?$/.test(pathname);
+	if (/^\/exams\/exam_[a-z0-9_]+\/?$/.test(pathname)) return true;
 	return /^\/plugins\/flashcards(\/|$)/.test(pathname);
 }
 

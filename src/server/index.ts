@@ -19,6 +19,7 @@ export * from "./jobs.ts";
 export { handlePaperList, handlePaperFile, handlePaperSearch, handlePaperState } from "./papers.ts";
 export { handleVideoNotes } from "./video-notes.ts";
 export { handlePaperCard } from "./paper-cards.ts";
+export { handleExamChange, handleExamCreate, handleExamGet, handleExamList, listWeakSpots } from "./exams.ts";
 export { handleCourseChange, handleCourseCreate, handleCourseGet, handleCourseList, handleLessonOpen, handlePaperImport } from "./courses.ts";
 export { prepareSubmissionImages, prepareSubmissionImageChannels } from "./submission-images.ts";
 export * from "./stores.ts";
