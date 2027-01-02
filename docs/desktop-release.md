@@ -51,7 +51,7 @@ npx electron-builder --linux --x64 --publish never # Linux
 
 ## CI and release modes
 
-[CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on macOS, Windows, and Linux. Its `macos-15` job does not compile the release icon.
+[CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on Windows and Linux. It has no Mac job, because free Apple Silicon runners are rarely available; only the release workflow builds and checks the Mac app.
 
 [Desktop release](../.github/workflows/release.yml) has two modes:
 
