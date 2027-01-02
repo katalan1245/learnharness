@@ -98,7 +98,7 @@ function readMonth(root: string, month: string): PricedRow[] {
 	if (cached) return cached;
 	const rows: PricedRow[] = [];
 	try {
-		for (const line of fs.readFileSync(/* turbopackIgnore: true */ path.join(dir(root), `${month}.jsonl`), "utf8").split("\n")) {
+		for (const line of fs.readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir(root), `${month}.jsonl`), "utf8").split("\n")) {
 			if (!line.trim()) continue;
 			try {
 				const r = JSON.parse(line) as LedgerRow;
@@ -112,7 +112,7 @@ function readMonth(root: string, month: string): PricedRow[] {
 
 function appendRows(root: string, rows: LedgerRow[]): void {
 	if (rows.length === 0) return;
-	fs.mkdirSync(dir(root), { recursive: true });
+	fs.mkdirSync(/* turbopackIgnore: true */ dir(root), { recursive: true });
 	const byMonth = new Map<string, LedgerRow[]>();
 	for (const r of rows) {
 		const m = utcMonth(Date.parse(r.at));
@@ -120,7 +120,7 @@ function appendRows(root: string, rows: LedgerRow[]): void {
 	}
 	for (const [month, list] of byMonth) {
 		const loaded = readMonth(root, month); // load before writing, so the cache isn't read twice
-		fs.appendFileSync(/* turbopackIgnore: true */ path.join(dir(root), `${month}.jsonl`), list.map((r) => JSON.stringify(r)).join("\n") + "\n", { mode: 0o600 });
+		fs.appendFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir(root), `${month}.jsonl`), list.map((r) => JSON.stringify(r)).join("\n") + "\n", { mode: 0o600 });
 		loaded.push(...list.map(price));
 	}
 }
@@ -142,7 +142,7 @@ export function readLimit(root: string = PATHS.data): LimitFile {
 	if (state.limit) return state.limit;
 	let limit: LimitFile = { monthlyUsd: null };
 	try {
-		const parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(dir(root), "limit.json"), "utf8")) as Partial<LimitFile>;
+		const parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir(root), "limit.json"), "utf8")) as Partial<LimitFile>;
 		const monthlyUsd = parseMonthlyLimit(parsed.monthlyUsd ?? null);
 		const timeZone = validTimeZone(parsed.timeZone);
 		limit = { monthlyUsd: monthlyUsd ?? null, ...(timeZone ? { timeZone } : {}) };
@@ -151,11 +151,11 @@ export function readLimit(root: string = PATHS.data): LimitFile {
 }
 
 export function saveLimit(monthlyUsd: number | null, timeZone: string | null, root: string = PATHS.data): LimitFile {
-	fs.mkdirSync(dir(root), { recursive: true });
+	fs.mkdirSync(/* turbopackIgnore: true */ dir(root), { recursive: true });
 	const previous = readLimit(root);
 	const zone = timeZone ?? previous.timeZone;
 	const next: LimitFile = { monthlyUsd, ...(zone ? { timeZone: zone } : {}) };
-	writeFileAtomicSync(path.join(dir(root), "limit.json"), JSON.stringify(next, null, "\t") + "\n", { mode: 0o600 });
+	writeFileAtomicSync(path.join(/* turbopackIgnore: true */ dir(root), "limit.json"), JSON.stringify(next, null, "\t") + "\n", { mode: 0o600 });
 	return stateOf(root).limit = next;
 }
 
@@ -200,7 +200,7 @@ function readStarted(root: string): StartedFile | undefined {
 	const state = stateOf(root);
 	if (state.started) return state.started;
 	try {
-		const parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(dir(root), "started.json"), "utf8")) as Partial<StartedFile>;
+		const parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir(root), "started.json"), "utf8")) as Partial<StartedFile>;
 		if (typeof parsed.at === "string") return state.started = { at: parsed.at };
 	} catch { /* not yet */ }
 	return undefined;
@@ -253,8 +253,8 @@ export function startCounting(root: string = PATHS.data, now = Date.now()): void
 		}
 	}
 	appendRows(root, rows);
-	fs.mkdirSync(dir(root), { recursive: true });
-	writeFileAtomicSync(path.join(dir(root), "started.json"), JSON.stringify(started) + "\n", { mode: 0o600 });
+	fs.mkdirSync(/* turbopackIgnore: true */ dir(root), { recursive: true });
+	writeFileAtomicSync(path.join(/* turbopackIgnore: true */ dir(root), "started.json"), JSON.stringify(started) + "\n", { mode: 0o600 });
 	stateOf(root).started = started;
 }
 
