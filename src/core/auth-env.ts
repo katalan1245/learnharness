@@ -27,5 +27,7 @@ export function externalCliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Pro
 	// Cloud-mode sign-in secrets (src/server/cloud-auth.ts) stay in the server.
 	delete result.LH_SESSION_SECRET;
 	delete result.LH_PASSWORD_HASH;
+	// The push key signs reminders; no child process needs it.
+	delete result.LH_VAPID_PRIVATE_KEY;
 	return result;
 }

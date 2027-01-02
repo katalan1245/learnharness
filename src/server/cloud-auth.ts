@@ -22,7 +22,7 @@ const MIN_SESSION_SECRET_LENGTH = 32;
 const TOKEN_VERSION = "v1";
 
 /** Child processes (CLI providers, browser helper) must never inherit these. */
-export const CLOUD_SECRET_ENV = ["LH_SESSION_SECRET", "LH_PASSWORD_HASH"] as const;
+export const CLOUD_SECRET_ENV = ["LH_SESSION_SECRET", "LH_PASSWORD_HASH", "LH_VAPID_PRIVATE_KEY"] as const;
 
 export function cloudMode(env: Env = process.env): boolean {
 	return env.LH_CLOUD === "1";
@@ -268,6 +268,8 @@ export function safeNextPath(value: string | null | undefined): string {
 		const url = new URL(value, "http://lh.invalid");
 		if (url.origin !== "http://lh.invalid") return "/";
 		if (url.pathname === "/login") return "/";
-		return url.pathname + url.search + url.hash;
+		const result = url.pathname + url.search + url.hash;
+		// Dot segments collapse while parsing ("/.//x" → "//x"): check the result too.
+		return result.startsWith("//") || result.startsWith("/\\") ? "/" : result;
 	} catch { return "/"; }
 }
