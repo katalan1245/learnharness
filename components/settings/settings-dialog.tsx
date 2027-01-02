@@ -33,7 +33,7 @@ import {
 	type ReactNode,
 	type RefObject,
 } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, BellIcon, UserIcon, UsersIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, BellIcon, UserIcon, UsersIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WalletIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
 import { usePhone } from "@/components/phone/use-phone";
 import { PluginIdentityIcon } from "@/components/plugin-icon";
@@ -63,6 +63,7 @@ import { KeyboardSection } from "./keyboard-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
 import { DataSection } from "./data-section.tsx";
 import { RemindersSection } from "./reminders-section.tsx";
+import { SpendingSection } from "./spending-section.tsx";
 import { AccountSection, PeopleSection, accountsEnabled, managesPeople } from "./account-section.tsx";
 import { DangerZone } from "./danger-zone.tsx";
 import { cloudUploadsEnabled } from "@/components/cloud-uploads";
@@ -80,6 +81,8 @@ const SECTIONS = [
 	{ id: "appearance", label: "Appearance", icon: PaletteIcon },
 	{ id: "graph", label: "Graph", icon: WaypointsIcon },
 	{ id: "keyboard", label: "Keyboard", icon: KeyboardIcon, hint: "Stored on this device" },
+	// Every account: this month's estimated AI spending and the monthly limit.
+	{ id: "spending", label: "AI spending", icon: WalletIcon },
 	{ id: "general", label: "General", icon: SettingsIcon },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"] | "account" | "people" | "data" | "reminders" | "plugins" | "core-plugins" | `plugin:${string}`;
@@ -569,6 +572,11 @@ export function SettingsDialogBody({
 							{active === "people" && (
 								<SettingsSection title="People" testid="section-people">
 									<PeopleSection />
+								</SettingsSection>
+							)}
+							{active === "spending" && (
+								<SettingsSection title="AI spending" testid="section-spending">
+									<SpendingSection />
 								</SettingsSection>
 							)}
 							{active === "reminders" && (
