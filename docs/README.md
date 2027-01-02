@@ -10,6 +10,7 @@
 - [Videos, animations and demos](videos-and-animations.md) — media in lessons, and video notes.
 - [Side panels and Session Structure](panels.md) — panels side by side, the session timeline, and the Drawing Pad.
 - [Progress and reminders](progress-and-reminders.md) — study time, streaks, and daily reminders on the iPhone.
+- [Study plan](study-plan.md) — a goal and a date, spread over your study days around your progress.
 - [Looks and themes](themes.md) — the six looks, color presets and the theme file format.
 - [Keyboard shortcuts](keyboard.md) — defaults, rebinding, and navigation.
 - [Claude Code](claude-code.md) — use an installed CLI and troubleshoot its connection.

@@ -22,7 +22,7 @@ export async function fetchProgress(): Promise<ProgressPayload> {
 
 /** The Progress payload: loaded on open, then every minute while shown, when
  *  the window comes back, and when a course changes. */
-export function useProgress(): { progress: ProgressPayload | null; error: string | null } {
+export function useProgress(): { progress: ProgressPayload | null; error: string | null; reload: () => void } {
 	const [progress, setProgress] = useState<ProgressPayload | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const reload = useCallback(() => {
@@ -36,5 +36,5 @@ export function useProgress(): { progress: ProgressPayload | null; error: string
 		return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
 	}, [reload]);
 	useServerEvent("courses-changed", reload);
-	return { progress, error };
+	return { progress, error, reload };
 }
