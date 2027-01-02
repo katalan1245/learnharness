@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { after, describe, it } from "node:test";
+import { after, describe, it, mock } from "node:test";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-progress-"));
 process.env.LH_DATA_DIR = root;
@@ -178,7 +178,14 @@ describe("progress payload", () => {
 			] }],
 		}).ok);
 		assert.ok(changeCourse(course.id, { action: "start" }).ok);
-		assert.ok(changeCourse(course.id, { action: "lesson-done", lessonId: "l1" }).ok);
+		// The lesson is marked done "now" (the test's Friday), not on the real clock,
+		// or the test breaks once the real date leaves that week.
+		mock.timers.enable({ apis: ["Date"], now });
+		try {
+			assert.ok(changeCourse(course.id, { action: "lesson-done", lessonId: "l1" }).ok);
+		} finally {
+			mock.timers.reset();
+		}
 		// Flashcards: one due card, two reviews this week (one today), one old.
 		fs.mkdirSync(path.dirname(flashcardsFile()), { recursive: true });
 		fs.writeFileSync(flashcardsFile(), JSON.stringify({

@@ -434,8 +434,11 @@ describe("desktop release workflow", () => {
 		assert.ok(buildIndex > xcodeIndex, "select Xcode before packaging compiles the icon");
 
 		const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-		const ciMac = ci.jobs.standalone?.strategy?.matrix.include.find(entry => entry.platform === "mac-arm64");
-		assert.equal(ciMac?.os, "macos-15", "ordinary CI keeps older macOS build/boot coverage");
+		// CI keeps an older macOS build/boot check, but only on manual runs:
+		// free macOS arm64 runners are too scarce for every push.
+		const include = String(ci.jobs.standalone?.strategy?.matrix.include);
+		assert.match(include, /github\.event_name == 'workflow_dispatch'/);
+		assert.match(include, /\{"os":"macos-15","platform":"mac-arm64"\}/, "manual CI keeps older macOS build/boot coverage");
 	});
 
 	it("creates exactly one unpublished draft when none matches", async () => {
