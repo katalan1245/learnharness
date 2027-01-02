@@ -35,9 +35,23 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 	return body;
 }
 
-interface AccountRow { id: string; username: string; createdAt: string; running: boolean; admin: boolean; storageMB: number }
+interface OffsiteSent { lastAt?: string; lastError?: string }
+interface AccountRow { id: string; username: string; createdAt: string; running: boolean; admin: boolean; storageMB: number; offsite?: OffsiteSent }
+interface DiskView { totalMB: number; usedMB: number; freeMB: number; warn: boolean }
 interface LinkRow { id: string; kind: "invite" | "reset"; username?: string; expiresAt: string }
-interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number; owner: { username: string }; you: { id: string; owner: boolean } }
+interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number; owner: { username: string }; you: { id: string; owner: boolean }; disk?: DiskView | null; offsite?: { state: "set-up" | "not-set-up" | "misconfigured"; bucket?: string; error?: string }; ownerOffsite?: OffsiteSent }
+
+/** " · backed up off-site 2 Jan" for a row on the People page, when off-site backups are set up. */
+export function offsiteHint(state: Pick<AccountsState, "offsite">, sent: OffsiteSent | undefined): string {
+	if (state.offsite?.state !== "set-up") return "";
+	if (sent?.lastError) return " · off-site backup failed";
+	return sent?.lastAt ? ` · backed up off-site ${day(sent.lastAt)}` : " · no off-site backup yet";
+}
+
+/** The server's disk, in words, and whether to warn. */
+export function diskLine(disk: DiskView): string {
+	return `${disk.usedMB} of ${disk.totalMB} MB used, ${disk.freeMB} MB free. Everyone's sessions, papers and backups share it.`;
+}
 
 function day(iso: string): string {
 	try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch { return iso; }
@@ -92,8 +106,15 @@ export function PeopleSection() {
 					</SettingsRow>
 				)}
 				{newLink && <NewLink url={newLink} onDone={() => setNewLink(null)} />}
+				{state?.disk && (
+					<SettingsRow label="Server disk" hint={diskLine(state.disk)} testid="accounts-disk"><span /></SettingsRow>
+				)}
+				{state?.disk?.warn && (
+					<p role="alert" className="text-sm text-error" data-testid="accounts-disk-warning">The server&apos;s disk is filling up. When it&apos;s full, nobody can save new work and backups stop. Ask people to delete papers or sessions they don&apos;t need, lower the storage limit (LH_ACCOUNT_STORAGE_MB), or give the Railway volume more room.</p>
+				)}
+				{state?.offsite?.state === "misconfigured" && <p role="alert" className="text-sm text-error">Off-site backups: {state.offsite.error}</p>}
 				{state && (
-					<SettingsRow label={state.owner.username} hint={`Owner${state.you.owner ? " · you" : ""} · decides who is an admin`} testid="account-row-owner"><span /></SettingsRow>
+					<SettingsRow label={state.owner.username} hint={`Owner${state.you.owner ? " · you" : ""} · decides who is an admin${offsiteHint(state, state.ownerOffsite)}`} testid="account-row-owner"><span /></SettingsRow>
 				)}
 				{state?.accounts.map((account) => {
 					const you = account.id === state.you.id;
@@ -101,7 +122,7 @@ export function PeopleSection() {
 					const canChange = !you && (state.you.owner || !account.admin);
 					return (
 						<div key={account.id} className="flex flex-col gap-2">
-							<SettingsRow label={account.username} hint={`${account.admin ? "Admin · " : ""}${you ? "You · " : ""}Joined ${day(account.createdAt)} · ${account.storageMB}${state.storageLimitMB ? ` of ${state.storageLimitMB}` : ""} MB${account.running ? " · running now" : ""}`} testid={`account-row-${account.username}`}><span /></SettingsRow>
+							<SettingsRow label={account.username} hint={`${account.admin ? "Admin · " : ""}${you ? "You · " : ""}Joined ${day(account.createdAt)} · ${account.storageMB}${state.storageLimitMB ? ` of ${state.storageLimitMB}` : ""} MB${account.running ? " · running now" : ""}${offsiteHint(state, account.offsite)}`} testid={`account-row-${account.username}`}><span /></SettingsRow>
 							{canChange && (
 								// Under the name rather than beside it, so a phone keeps the details readable.
 								<div className="-mt-1 flex flex-wrap gap-2" data-testid={`account-actions-${account.username}`}>

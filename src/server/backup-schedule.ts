@@ -42,14 +42,15 @@ import {
 	type BackupPaths,
 } from "./backup.ts";
 import { encryptFile, ENCRYPTED_SUFFIX } from "./backup-crypto.ts";
+import { copyName, listCopies, parseCopyName, type BackupCopy, type CopyKind, type OffsiteReport } from "./backup-names.ts";
+
+export { copyName, listCopies, parseCopyName, type BackupCopy, type CopyKind };
 import { offsiteConfig, pruneOffsite, uploadOffsite } from "./backup-offsite.ts";
 import { cloudMode } from "./cloud-auth.ts";
 import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "./desktop-access.ts";
 
 type Env = Record<string, string | undefined>;
 
-export type CopyKind = "daily" | "manual" | "before-restore";
-const NAME = /^learnharness-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)-(daily|manual|before-restore)\.zip$/;
 const STATUS_FILE = "status.json";
 const TICK_MS = 10 * 60_000;
 const FIRST_TICK_MS = 2 * 60_000;
@@ -88,32 +89,6 @@ export function backupDir(paths: BackupPaths = defaultPaths(), env: Env = proces
 	const chosen = env.LH_BACKUP_DIR?.trim() ? path.resolve(/* turbopackIgnore: true */ env.LH_BACKUP_DIR.trim()) : path.join(/* turbopackIgnore: true */ path.dirname(/* turbopackIgnore: true */ data), "backups");
 	if (chosen === data || chosen.startsWith(data + path.sep)) throw new Error("LH_BACKUP_DIR may not be inside the data folder.");
 	return chosen;
-}
-
-export function copyName(now: Date, kind: CopyKind): string {
-	return `learnharness-${now.toISOString().replace(/\.\d{3}Z$/, "Z").replace(/:/g, "-")}-${kind}.zip`;
-}
-
-export interface BackupCopy { name: string; kind: CopyKind; createdAt: string; size: number }
-
-export function parseCopyName(name: string): { kind: CopyKind; createdAt: string } | null {
-	const match = NAME.exec(name);
-	if (!match) return null;
-	const [day, time = ""] = match[1]!.split("T");
-	return { kind: match[2] as CopyKind, createdAt: `${day}T${time.replace(/-/g, ":")}` };
-}
-
-/** Copies on the server, newest first. */
-export function listCopies(dir: string): BackupCopy[] {
-	let names: string[];
-	try { names = fs.readdirSync(/* turbopackIgnore: true */ dir); } catch { return []; }
-	const copies: BackupCopy[] = [];
-	for (const name of names) {
-		const parsed = parseCopyName(name);
-		if (!parsed) continue;
-		try { copies.push({ name, ...parsed, size: fs.statSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name)).size }); } catch { /* vanished */ }
-	}
-	return copies.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name));
 }
 
 /** Removes the oldest copies beyond `keep` or `maxBytes`; the newest always stays. */
@@ -233,7 +208,24 @@ export interface RunOptions {
 	pruneRemote?: typeof pruneOffsite;
 }
 
-export interface RunResult { copy: BackupCopy; check: CopyCheck; offsite: "uploaded" | "failed" | "not-set-up"; offsiteError?: string; removed: string[] }
+/** "queued": with accounts, the front door sends it off-site within a few minutes. */
+export interface RunResult { copy: BackupCopy; check: CopyCheck; offsite: "uploaded" | "failed" | "not-set-up" | "queued"; offsiteError?: string; removed: string[] }
+
+/** With accounts, the front door sends every account's copies off-site
+ *  (src/frontdoor/offsite.ts), so no account's process holds the storage keys
+ *  or the passphrase. It reports back in the file LH_BACKUP_OFFSITE_REPORT. */
+export function offsiteByFrontDoor(env: Env = process.env): boolean {
+	return env.LH_BACKUP_OFFSITE === "front-door";
+}
+
+export function readOffsiteReport(env: Env = process.env): OffsiteReport | null {
+	const file = env.LH_BACKUP_OFFSITE_REPORT?.trim();
+	if (!file) return null;
+	try {
+		const report = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")) as OffsiteReport;
+		return report && typeof report === "object" && typeof report.state === "string" ? report : null;
+	} catch { return null; }
+}
 
 let running: Promise<RunResult> | null = null;
 
@@ -273,9 +265,9 @@ async function makeCopy(options: RunOptions): Promise<RunResult> {
 		status.lastCheck = { name, ...check };
 		delete status.lastError;
 
-		let offsite: RunResult["offsite"] = "not-set-up";
+		let offsite: RunResult["offsite"] = offsiteByFrontDoor(env) && readOffsiteReport(env)?.state === "set-up" && kind !== "before-restore" ? "queued" : "not-set-up";
 		let offsiteError: string | undefined;
-		const config = offsiteConfig(env);
+		const config = offsiteByFrontDoor(env) ? null : offsiteConfig(env);
 		if (options.offsite !== false && config) {
 			status.offsite ??= {};
 			status.offsite.lastAt = now.toISOString();
@@ -423,15 +415,33 @@ export interface HandlerOptions { env?: Env; paths?: BackupPaths; restart?: () =
 function overview(paths: BackupPaths, env: Env) {
 	const dir = backupDir(paths, env);
 	const settings = backupSettings(env);
+	const copies = listCopies(dir);
+	const status = readStatus(dir);
+	if (offsiteByFrontDoor(env)) {
+		const report = readOffsiteReport(env);
+		const newest = copies.find((copy) => copy.kind !== "before-restore");
+		return {
+			auto: settings.auto,
+			everyHours: settings.everyHours,
+			keep: settings.keep,
+			offsiteKeep: report?.keep ?? settings.offsiteKeep,
+			copies,
+			status: { ...status, offsite: report?.lastAt || report?.lastError ? { lastAt: report.lastAt, lastError: report.lastError } : undefined },
+			offsite: !report || report.state === "not-set-up" ? { state: "not-set-up" } : report.state === "misconfigured" ? { state: "misconfigured", error: report.error ?? "Off-site backup is not set up right." } : { state: "set-up", host: report.host ?? "", bucket: report.bucket ?? "" },
+			// The newest copy is still waiting for the front door's next pass.
+			offsitePending: report?.state === "set-up" && !!newest && newest.name !== report.lastName && !report.lastError,
+		};
+	}
 	const config = offsiteConfig(env);
 	return {
 		auto: settings.auto,
 		everyHours: settings.everyHours,
 		keep: settings.keep,
 		offsiteKeep: settings.offsiteKeep,
-		copies: listCopies(dir),
-		status: readStatus(dir),
+		copies,
+		status,
 		offsite: config === null ? { state: "not-set-up" } : typeof config === "string" ? { state: "misconfigured", error: config } : { state: "set-up", host: config.endpoint.host, bucket: config.bucket },
+		offsitePending: false,
 	};
 }
 
@@ -483,5 +493,30 @@ export async function handleBackupCopyRestore(request: Request, name: string, op
 		if (error instanceof RestoreError) return json({ error: error.message }, error.status);
 		console.error("[backup] restore failed:", error);
 		return json({ error: "Restore failed. Check the server log; a before-restore copy may have been saved." }, 500);
+	}
+}
+
+/** A copy made this recently needs no second one when the account pauses. */
+const PAUSE_COPY_AFTER_MS = 6 * 3_600_000;
+
+/** POST /api/internal/backup: the front door asks before it pauses an idle
+ *  account's process, so the day's work is in a copy even when the person
+ *  leaves before the daily one. Skipped when a copy is less than 6 hours old. */
+export async function handlePauseBackup(request: Request, options: HandlerOptions = {}): Promise<Response> {
+	const env = options.env ?? process.env;
+	const paths = options.paths ?? defaultPaths();
+	const refused = refuse(request, env);
+	if (refused) return refused;
+	if (request.method !== "POST") return json({ error: "Use POST." }, 405);
+	if (!backupSettings(env).auto) return json({ ok: true, skipped: "automatic backups are off" });
+	const last = readStatus(backupDir(paths, env)).lastSuccessAt;
+	if (last && Date.now() - Date.parse(last) < PAUSE_COPY_AFTER_MS) return json({ ok: true, skipped: "recent copy" });
+	try {
+		const result = await runBackup({ paths, env, kind: "daily", upload: options.upload });
+		console.log(describeRun(result));
+		return json({ ok: true, copy: result.copy.name });
+	} catch (error) {
+		console.warn("[backup] backup before pausing failed:", error instanceof Error ? error.message : error);
+		return json({ error: "Backup failed." }, 500);
 	}
 }

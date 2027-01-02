@@ -3,6 +3,19 @@
 import http from "node:http";
 
 const server = http.createServer((req, res) => {
+	if (req.url === "/api/internal/backup") {
+		// Like the real server: signed in only with the front door's secret and an account name.
+		if (req.headers["x-lh-front-door"] !== process.env.LH_FRONT_DOOR_SECRET || !req.headers["x-lh-account"]) {
+			res.writeHead(401, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Sign in required." }));
+			return;
+		}
+	}
+	if (req.url === "/api/internal/backup" && req.method === "POST") {
+		// Tells the test that a copy was asked for before the pause.
+		console.log(`pause backup for ${req.headers["x-lh-account"]}`);
+		res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true }));
+		return;
+	}
 	if (req.url === "/api/internal/busy") {
 		res.writeHead(200, { "Content-Type": "application/json" });
 		res.end(JSON.stringify({ busy: process.env.ECHO_BUSY === "1" }));

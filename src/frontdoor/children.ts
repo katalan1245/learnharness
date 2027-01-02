@@ -111,7 +111,7 @@ export function prepareFolders(account: ChildAccount, env: Env = process.env): v
 export function prepareVolume(env: Env = process.env): void {
 	if (!separateUsers(env)) return;
 	const root = accountsRoot(env);
-	for (const [name, mode] of [["users", 0o711], ["removed", 0o700], ["shares", 0o1777]] as const) {
+	for (const [name, mode] of [["users", 0o711], ["removed", 0o700], ["shares", 0o1777], [".lh-offsite", 0o700], ["offsite-reports", 0o711]] as const) {
 		const folder = path.join(root, name);
 		fs.mkdirSync(folder, { recursive: true });
 		fs.chmodSync(folder, mode);
@@ -126,8 +126,11 @@ const SHARED_ENV = new Set([
 	"LH_ALLOWED_HOSTS", "LH_VAPID_PUBLIC_KEY", "LH_VAPID_PRIVATE_KEY", "LH_VAPID_SUBJECT",
 ]);
 /** Local backup settings. Off-site storage keys and the backup passphrase stay
- *  with the owner: anyone holding them could read the owner's off-site copies. */
+ *  in the front door, which sends every account's copies (offsite.ts): anyone
+ *  holding them could read every account's off-site copies. */
 const SHARED_BACKUP_ENV = new Set(["LH_BACKUP", "LH_BACKUP_KEEP", "LH_BACKUP_MAX_MB", "LH_BACKUP_EVERY_HOURS"]);
+/** The off-site settings: never in any account's process, the owner's included. */
+const OFFSITE_ENV = /^LH_BACKUP_(S3_.*|PASSPHRASE|PREFIX|OFFSITE_KEEP)$/;
 /** Never passed to any account's process. */
 const FRONT_DOOR_ONLY = new Set(["LH_PASSWORD_HASH", "LH_SESSION_SECRET", "LH_FRONT_DOOR_SECRET", "LH_ADMIN_USERNAME", "LH_MAX_ACCOUNTS", "LH_ACCOUNT_IDLE_MINUTES", "LH_ACCOUNT_STORAGE_MB", "LH_ACCOUNTS", "LH_ACCOUNTS_ROOT", "LH_SERVER_SCRIPT", "LH_ADMIN_PASSWORD_HASH", "LH_ACCOUNT_USERS", "PORT", "HOSTNAME"]);
 
@@ -154,7 +157,7 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 	const admin = account.id === ADMIN_ID;
 	const out: Env = {};
 	for (const [name, value] of Object.entries(env)) {
-		if (value === undefined || FRONT_DOOR_ONLY.has(name)) continue;
+		if (value === undefined || FRONT_DOOR_ONLY.has(name) || OFFSITE_ENV.test(name)) continue;
 		if (admin || SHARED_ENV.has(name) || SHARED_BACKUP_ENV.has(name)) out[name] = value;
 	}
 	const paths = accountPaths(account, env);
@@ -164,6 +167,8 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 		LH_FRONT_DOOR_SECRET: secret,
 		LH_ACCOUNT_NAME: account.username,
 		LH_SHARE_DIR: path.join(accountsRoot(env), "shares"),
+		LH_BACKUP_OFFSITE: "front-door",
+		LH_BACKUP_OFFSITE_REPORT: path.join(accountsRoot(env), "offsite-reports", `${account.id}.json`),
 		LH_DATA_DIR: paths.data,
 		LH_AUTH_FILE: paths.authFile,
 		HOME: paths.home,
@@ -171,8 +176,6 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 		HOSTNAME: "127.0.0.1",
 	});
 	if (!admin) {
-		// A friend's copies go beside their own data folder and under their own off-site prefix.
-		out.LH_BACKUP_PREFIX = `users/${account.id}/`;
 		// A restore can't bring in more than the friend's storage limit.
 		const limitMb = Number(env.LH_ACCOUNT_STORAGE_MB ?? 300);
 		if (Number.isFinite(limitMb) && limitMb > 0) out.LH_RESTORE_MAX_MB = String(limitMb);
@@ -198,9 +201,9 @@ function freePort(): Promise<number> {
 	});
 }
 
-function probe(port: number, pathname: string, headers: Record<string, string> = {}, timeoutMs = 5000): Promise<{ status: number; body: string }> {
+function probe(port: number, pathname: string, headers: Record<string, string> = {}, timeoutMs = 5000, method = "GET"): Promise<{ status: number; body: string }> {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: "127.0.0.1", port, path: pathname, method: "GET", headers: { host: "localhost", ...headers }, timeout: timeoutMs }, (res) => {
+		const req = http.request({ host: "127.0.0.1", port, path: pathname, method, headers: { host: "localhost", ...headers }, timeout: timeoutMs }, (res) => {
 			let body = "";
 			res.setEncoding("utf-8");
 			res.on("data", (chunk: string) => { if (body.length < 64 * 1024) body += chunk; });
@@ -393,6 +396,16 @@ export class ChildManager {
 		} catch { return true; }
 	}
 
+	/** Asks the process for a copy unless it has a recent one (handlePauseBackup). */
+	private async backUpBeforePause(entry: AccountProcess): Promise<void> {
+		try {
+			const result = await probe(entry.port, "/api/internal/backup", { [FRONT_DOOR_HEADER]: entry.secret, [ACCOUNT_NAME_HEADER]: entry.account.username }, 10 * 60_000, "POST");
+			if (result.status !== 200) this.log(`${entry.account.username}'s backup before pausing answered ${result.status}.`);
+		} catch (error) {
+			this.log(`${entry.account.username}'s backup before pausing failed: ${String(error)}`);
+		}
+	}
+
 	/** One pass of the idle check. Exposed for tests. */
 	async sweep(now: number = Date.now()): Promise<string[]> {
 		const minutes = idleMinutes(this.env);
@@ -404,6 +417,11 @@ export class ChildManager {
 			if (remindersOn(accountPaths(entry.account, this.env))) continue;
 			if (await this.busy(entry)) continue;
 			if (entry.open > 0 || entry.state !== "ready") continue;
+			// So the session's work is in a copy (and off-site soon) even if the daily one hasn't run.
+			const seen = entry.lastActive;
+			await this.backUpBeforePause(entry);
+			// The person came back while it backed up.
+			if (entry.open > 0 || entry.state !== "ready" || entry.lastActive !== seen) continue;
 			this.log(`Pausing ${entry.account.username}'s process after ${minutes} idle minutes.`);
 			await this.stopEntry(entry);
 			stopped.push(entry.account.id);

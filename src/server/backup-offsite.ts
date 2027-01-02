@@ -179,7 +179,7 @@ export async function uploadOffsite(config: OffsiteConfig, file: string, name: s
 const OFFSITE_NAME = /^learnharness-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-(daily|manual|before-restore)\.zip\.lhbk$/;
 
 /** Backup names directly under the prefix (not other accounts' folders below it). */
-export async function listOffsite(config: OffsiteConfig): Promise<string[]> {
+export async function listOffsite(config: OffsiteConfig, pattern: RegExp = OFFSITE_NAME): Promise<string[]> {
 	const names: string[] = [];
 	let token: string | undefined;
 	for (let page = 0; page < 50; page++) {
@@ -189,7 +189,7 @@ export async function listOffsite(config: OffsiteConfig): Promise<string[]> {
 		for (const match of xml.matchAll(/<Contents>[\s\S]*?<Key>([^<]*)<\/Key>[\s\S]*?<\/Contents>/g)) {
 			const key = match[1]!.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
 			const name = key.slice(config.prefix.length);
-			if (key.startsWith(config.prefix) && OFFSITE_NAME.test(name)) names.push(name);
+			if (key.startsWith(config.prefix) && pattern.test(name)) names.push(name);
 		}
 		token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined;
 		if (!token) break;
@@ -198,8 +198,8 @@ export async function listOffsite(config: OffsiteConfig): Promise<string[]> {
 }
 
 /** Deletes the oldest off-site copies beyond `keep`. Returns the deleted names. */
-export async function pruneOffsite(config: OffsiteConfig, keep: number): Promise<string[]> {
-	const names = await listOffsite(config);
+export async function pruneOffsite(config: OffsiteConfig, keep: number, pattern?: RegExp): Promise<string[]> {
+	const names = await listOffsite(config, pattern);
 	const old = names.slice(0, Math.max(0, names.length - Math.max(1, keep)));
 	for (const name of old) await storageRequest(config, { method: "DELETE", key: `${config.prefix}${name}` });
 	return old;

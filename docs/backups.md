@@ -21,9 +21,18 @@ off the server every day.
   and uploaded. The newest 14 copies are kept there.
 - If a backup fails, the server tries again an hour later, and **Settings → Data** shows the error.
 
-With accounts for friends, each person's server backs up only their own data, into
-`/data/users/<id>/backups`, and their off-site copies go under `users/<id>/` in the same
-bucket.
+With accounts for friends, every account is backed up the same way, the owner's too.
+Each person's server backs up only their own data (the owner's into `/data/backups`, a
+friend's into `/data/users/<id>/backups`). A friend's server pauses when nobody uses it,
+so it also makes a copy just before it pauses, unless it made one in the last 6 hours.
+Every few minutes the front door sends each account's newest copy off-site, encrypted,
+to `users/<id>/` in the bucket (the owner's id is `admin`), and keeps the newest 14 for each.
+It also sends the accounts file (who can sign in, and which id is whose) and the study
+groups to `accounts/` whenever they change. Only the front door holds the storage keys and the passphrase: no
+account's own server gets them, so a friend's plugin or a tool can't read anyone's copies.
+Before accounts, the owner's copies went to the top of the bucket. Those older copies stay
+there and are no longer pruned. You can delete them in Backblaze once `users/admin/` has a
+few copies.
 
 ## Settings → Data
 
@@ -69,7 +78,8 @@ in the repository.
    | `LH_BACKUP_PASSPHRASE` | your passphrase |
 
 6. Railway redeploys. Open **Settings → Data** and tap **Back up now**. The line under
-   **Automatic backups** should say that an encrypted copy was sent. If it shows an error, check the
+   **Automatic backups** should say that an encrypted copy was sent (with accounts, within
+   a few minutes: open the page again). If it shows an error, check the
    five values. `SignatureDoesNotMatch`, `InvalidAccessKeyId` or `AccessDenied` means a key is wrong.
 
 ### Other storage
@@ -88,6 +98,16 @@ for example `us-east-1`. On Backblaze the region is read from the endpoint.
    Restore backup → Choose file…** with that zip. A copy you downloaded from **Settings → Data**
    is already a zip and skips step 2.
 
+With accounts, the owner's copies are in `users/admin/` and each friend's in `users/<id>/`.
+To bring everyone back:
+
+1. Download the newest file from `accounts/` and decrypt it the same way. It holds the
+   accounts file and the study groups. Before the new server's first start, put them back
+   with `npm run backup:unpack-accounts -- <the decrypted file> /data`, so everyone keeps
+   their username, password and groups. `accounts.json` also says which id is whose.
+2. Restore the owner's copy as above. Each friend then signs in and restores their own copy
+   from `users/<their id>/` in **Settings → Data** (send them the decrypted zip).
+
 The zips contain your provider keys, so keep them private. Off-site copies are always
 encrypted (AES-256-GCM, with a key made from your passphrase), so the storage company can't read them.
 
@@ -104,7 +124,7 @@ Set these in the server's environment (Railway → Variables). All are optional.
 | `LH_BACKUP_DIR` | `backups` beside the data folder | Another folder for the copies. It can't be inside the data folder. |
 | `LH_BACKUP_OFFSITE_KEEP` | 14 | Copies kept in off-site storage (older ones are deleted). |
 | `LH_BACKUP_S3_REGION` | from a Backblaze endpoint, else `auto` | Region for off-site storage. `auto` is right for R2. |
-| `LH_BACKUP_PREFIX` | none | Folder in the bucket. With accounts, the server sets `users/<id>/` for each friend. |
+| `LH_BACKUP_PREFIX` | none | Folder in the bucket, for a server without accounts. With accounts, each account's copies go to `users/<id>/`. |
 
 What's not in a backup: the Claude Code CLI's own sign-in in `/data/home`. After restoring onto a
 new server, sign in to Claude Code again if you use it.

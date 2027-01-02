@@ -29,15 +29,16 @@ function deriveKey(passphrase: string, salt: Buffer): Promise<Buffer> {
 	});
 }
 
-/** Writes `to` as the encrypted form of `from`. */
-export async function encryptFile(from: string, to: string, passphrase: string): Promise<void> {
+/** Writes `to` as the encrypted form of `from` (a path, or a file already open for reading, which is closed after). */
+export async function encryptFile(from: string | { fd: number }, to: string, passphrase: string): Promise<void> {
 	if (!passphrase) throw new Error("No passphrase.");
 	const salt = randomBytes(SALT_BYTES);
 	const iv = randomBytes(IV_BYTES);
 	const cipher = createCipheriv("aes-256-gcm", await deriveKey(passphrase, salt), iv);
 	const out = fs.createWriteStream(/* turbopackIgnore: true */ to, { flags: "wx", mode: 0o600 });
 	out.write(Buffer.concat([ENCRYPTED_MAGIC, salt, iv]));
-	await pipeline(fs.createReadStream(/* turbopackIgnore: true */ from), cipher, out, { end: false });
+	const input = typeof from === "string" ? fs.createReadStream(/* turbopackIgnore: true */ from) : fs.createReadStream("", { fd: from.fd, autoClose: true });
+	await pipeline(input, cipher, out, { end: false });
 	await new Promise<void>((resolve, reject) => out.end(cipher.getAuthTag(), (error?: Error | null) => error ? reject(error) : resolve()));
 }
 
