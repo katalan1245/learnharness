@@ -393,6 +393,22 @@ describe("the front door", () => {
 		assert.equal((await fetch(`${base}/api/internal/busy`, { headers: { cookie: adminCookie } })).status, 404);
 	});
 
+	it("answers study groups itself, and asks a process only with its own secret and name", async () => {
+		assert.equal((await fetch(`${base}/api/groups`)).status, 401);
+		const adminCookie = await signIn("raz", "admin own password");
+		const list = await fetch(`${base}/api/groups`, { headers: { cookie: adminCookie } });
+		assert.deepEqual(await list.json(), { groups: [] });
+		assert.equal((await fetch(`${base}/api/internal/groups/snapshot`, { method: "POST", headers: { cookie: adminCookie, "content-type": "application/json" }, body: "{}" })).status, 404);
+		const dana = store.byUsername("dana")!;
+		const answer = await children.call({ id: dana.id, username: "dana" }, "/api/internal/groups/snapshot", { courseId: "c" });
+		const echoed = answer!.body as { url: string; headers: Record<string, string>; env: Record<string, string>; body: string };
+		assert.equal(echoed.url, "/api/internal/groups/snapshot");
+		assert.equal(echoed.headers[ACCOUNT_NAME_HEADER], "dana");
+		assert.equal(echoed.headers[FRONT_DOOR_HEADER], echoed.env.LH_FRONT_DOOR_SECRET);
+		assert.deepEqual(JSON.parse(echoed.body), { courseId: "c" });
+		await assert.rejects(children.call({ id: dana.id, username: "dana" }, "/api/settings", {}), /internal/);
+	});
+
 	it("accepts the site password form from a page that sent Origin: null, but only same-origin", async () => {
 		const form = { "Content-Type": "application/x-www-form-urlencoded" };
 		const body = "password=site+password&next=/invite&hash=%23abc";

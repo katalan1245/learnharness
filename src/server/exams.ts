@@ -306,6 +306,11 @@ function handIn(exam: Exam, o: ExamOptions, timedOut: boolean): Exam {
 /** The exam as it stands now: handed in if its time ran out, failed if its
  *  background work was cut off by a restart. */
 function current(id: string, o: ExamOptions): Exam | null {
+	return examNow(id, o);
+}
+
+/** The exam as it stands now (see above). Study groups read scores through it. */
+export function examNow(id: string, o: ExamOptions = {}): Exam | null {
 	const exam = readExam(id, root(o));
 	if (!exam) return null;
 	const now = nowOf(o);

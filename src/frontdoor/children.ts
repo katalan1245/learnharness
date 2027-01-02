@@ -220,6 +220,9 @@ function remindersOn(paths: AccountPaths): boolean {
 	} catch { return false; }
 }
 
+/** Study groups move a course plan (up to 2 MB as JSON) or an exam between the front door and a process. */
+const CALL_MAX_BYTES = 4 * 1024 * 1024;
+
 export interface ChildHandle { port: number; secret: string }
 
 type State = "stopped" | "starting" | "ready" | "stopping";
@@ -350,6 +353,53 @@ export class ChildManager {
 	}
 
 	/** Marks a request or stream as open; call the returned function when it closes. */
+	/**
+	 * Asks an account's own process something on the front door's behalf
+	 * (study groups: src/frontdoor/groups.ts). With start false, a paused
+	 * process is left paused (null) and the call doesn't count as activity.
+	 */
+	async call(account: ChildAccount, pathname: string, body: unknown, options: { start?: boolean; timeoutMs?: number } = {}): Promise<{ status: number; body: unknown } | null> {
+		if (!pathname.startsWith("/api/internal/")) throw new Error("Only internal routes.");
+		let handle: ChildHandle;
+		if (options.start === false) {
+			const entry = this.processes.get(account.id);
+			if (!entry || entry.state !== "ready" || !entry.ready) return null;
+			handle = await entry.ready;
+		} else {
+			handle = await this.ensure(account);
+		}
+		const entry = this.processes.get(account.id)!;
+		entry.open++;
+		try {
+			const text = JSON.stringify(body ?? {});
+			return await new Promise((resolve, reject) => {
+				const req = http.request({
+					host: "127.0.0.1", port: handle.port, path: pathname, method: "POST", timeout: options.timeoutMs ?? 30_000,
+					headers: { host: "localhost", "content-type": "application/json", "content-length": Buffer.byteLength(text), [FRONT_DOOR_HEADER]: handle.secret, [ACCOUNT_NAME_HEADER]: account.username },
+				}, (res) => {
+					const chunks: Buffer[] = [];
+					let size = 0;
+					res.on("data", (chunk: Buffer) => {
+						size += chunk.length;
+						if (size > CALL_MAX_BYTES) { req.destroy(new Error("The answer was too big.")); return; }
+						chunks.push(chunk);
+					});
+					res.on("end", () => {
+						let parsed: unknown = null;
+						try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8")); } catch { parsed = null; }
+						resolve({ status: res.statusCode ?? 0, body: parsed });
+					});
+					res.on("error", reject);
+				});
+				req.on("timeout", () => req.destroy(new Error("timeout")));
+				req.on("error", reject);
+				req.end(text);
+			});
+		} finally {
+			entry.open = Math.max(0, entry.open - 1);
+		}
+	}
+
 	hold(id: string): () => void {
 		const entry = this.processes.get(id);
 		if (!entry) return () => {};
@@ -387,7 +437,8 @@ export class ChildManager {
 	/** Is a lesson, job or extraction running in that process? Unknown counts as busy. */
 	private async busy(entry: AccountProcess): Promise<boolean> {
 		try {
-			const result = await probe(entry.port, "/api/internal/busy", { [FRONT_DOOR_HEADER]: entry.secret });
+			// The account's name too: the process treats a request without one as signed out (401).
+			const result = await probe(entry.port, "/api/internal/busy", { [FRONT_DOOR_HEADER]: entry.secret, [ACCOUNT_NAME_HEADER]: entry.account.username });
 			if (result.status !== 200) return true;
 			return (JSON.parse(result.body) as { busy?: unknown }).busy !== false;
 		} catch { return true; }

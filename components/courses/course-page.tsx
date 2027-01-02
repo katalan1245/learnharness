@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckIcon, ChevronLeftIcon, ClipboardCheckIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon, Share2Icon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ClipboardCheckIcon, CircleDotIcon, CircleIcon, ExternalLinkIcon, LockIcon, MessagesSquareIcon, MinusIcon, PartyPopperIcon, PlayIcon, Share2Icon, UsersIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { courseLessons, courseProgress, lessonLock, nextCourseLesson, type Course, type CourseLesson } from "@/src/core";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
@@ -12,6 +12,7 @@ import { changeCourse, lessonOpeningPrompt, openCourseLesson, useCourse } from "
 import { formatMinutes, LessonKindIcon, LESSON_KIND_LABEL } from "./lesson-kind";
 import { STATUS_LABEL } from "./courses-screen";
 import { CheckpointStatus, PaceLine, SuggestedChanges } from "./course-round2";
+import { useAccountsOn, useGroups } from "@/components/groups/group-client";
 
 /**
  * One course (docs/archive/courses-plan.md): goal, progress, Continue, and the
@@ -23,6 +24,9 @@ export function CoursePage({ id }: { id: string }) {
 	const phone = usePhone();
 	const { course, error, setCourse } = useCourse(id);
 	const [openId, setOpenId] = useState<string | null>(null);
+	const accountsOn = useAccountsOn();
+	const { groups } = useGroups(accountsOn === true);
+	const courseGroup = groups?.find((g) => g.yourCourseId === id);
 	const [busy, setBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
 
@@ -118,6 +122,12 @@ export function CoursePage({ id }: { id: string }) {
 								<button type="button" data-testid="course-exam" onClick={() => router.push(`/exams?course=${encodeURIComponent(course.id)}`)}
 									className="lh-btn-quiet flex h-10 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium">
 									<ClipboardCheckIcon className="size-4 text-muted-foreground" /> Take an exam
+								</button>
+							)}
+							{accountsOn && lessons.length > 0 && (
+								<button type="button" data-testid="course-together" onClick={() => router.push(courseGroup ? `/groups/${courseGroup.id}` : `/groups?course=${encodeURIComponent(course.id)}`)}
+									className="lh-btn-quiet flex h-10 min-w-0 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium">
+									<UsersIcon className="size-4 shrink-0 text-muted-foreground" /> <span className="truncate">{courseGroup ? courseGroup.name : "Study together"}</span>
 								</button>
 							)}
 							{lessons.length > 0 && (

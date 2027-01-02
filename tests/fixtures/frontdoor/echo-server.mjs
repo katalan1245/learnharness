@@ -4,6 +4,8 @@ import http from "node:http";
 
 const server = http.createServer((req, res) => {
 	if (req.url === "/api/internal/busy") {
+		// Like the real server: without the account's name the request is signed out.
+		if (!req.headers["x-lh-account"]) { res.writeHead(401); res.end("{}"); return; }
 		res.writeHead(200, { "Content-Type": "application/json" });
 		res.end(JSON.stringify({ busy: process.env.ECHO_BUSY === "1" }));
 		return;
