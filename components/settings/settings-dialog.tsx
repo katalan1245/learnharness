@@ -33,7 +33,7 @@ import {
 	type ReactNode,
 	type RefObject,
 } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, BellIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, BellIcon, UserIcon, BotIcon, DatabaseIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
 import { usePhone } from "@/components/phone/use-phone";
 import { PluginIdentityIcon } from "@/components/plugin-icon";
@@ -63,6 +63,7 @@ import { KeyboardSection } from "./keyboard-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
 import { DataSection } from "./data-section.tsx";
 import { RemindersSection } from "./reminders-section.tsx";
+import { AccountSection, accountsEnabled } from "./account-section.tsx";
 import { DangerZone } from "./danger-zone.tsx";
 import { cloudUploadsEnabled } from "@/components/cloud-uploads";
 import { PluginSettingsPage } from "./plugin-settings-page.tsx";
@@ -81,7 +82,7 @@ const SECTIONS = [
 	{ id: "keyboard", label: "Keyboard", icon: KeyboardIcon, hint: "Stored on this device" },
 	{ id: "general", label: "General", icon: SettingsIcon },
 ] as const;
-type SectionId = (typeof SECTIONS)[number]["id"] | "data" | "reminders" | "plugins" | "core-plugins" | `plugin:${string}`;
+type SectionId = (typeof SECTIONS)[number]["id"] | "account" | "data" | "reminders" | "plugins" | "core-plugins" | `plugin:${string}`;
 
 /** `open(section?, row?)` — the optional ROW deep-links into the Keys
  *  section with that row unfolded (zero-keys wave: the dictation error's
@@ -287,6 +288,8 @@ export function SettingsDialogBody({
 		...(cloudUploadsEnabled() ? [{ id: "data" as const, label: "Data", icon: DatabaseIcon }] : []),
 		// Cloud server only: daily reminders by web push (night plan, group B).
 		...(cloudUploadsEnabled() ? [{ id: "reminders" as const, label: "Reminders", icon: BellIcon }] : []),
+		// Accounts (docs/accounts.md): sign out, password, and the admin's people list.
+		...(accountsEnabled() ? [{ id: "account" as const, label: "Account", icon: UserIcon }] : []),
 		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
 		{ id: "plugins", label: "Community plugins", icon: PuzzleIcon },
 		...enabledPlugins.map(({ info }) => ({ id: `plugin:${info.id}` as const, label: info.manifest?.name ?? info.id, plugin: info })),
@@ -554,6 +557,11 @@ export function SettingsDialogBody({
 										}
 									/>
 									<DangerZone />
+								</SettingsSection>
+							)}
+							{active === "account" && (
+								<SettingsSection title="Account" testid="section-account">
+									<AccountSection />
 								</SettingsSection>
 							)}
 							{active === "reminders" && (

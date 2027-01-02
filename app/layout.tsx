@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter, JetBrains_Mono, Newsreader, Nunito, Nunito_Sans, Plus_Jakarta_Sans, Schibsted_Grotesk } from "next/font/google";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
@@ -11,7 +11,7 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { RecordingSign } from "@/components/recording-sign";
 import { PluginsProvider } from "@/components/plugins";
-import { cloudMode, readThemeBoot, requestAuthenticated } from "@/src/server";
+import { cloudMode, readThemeBoot, requestAccount, requestAuthenticated } from "@/src/server";
 
 // The Sleek fonts (the default look and every color preset): Inter with its
 // optical-size axis for titles, chrome and prose, Geist Mono for code, key
@@ -53,19 +53,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// Cloud mode without a session: Proxy has already redirected every other
 	// page to /login, so this is the login page. Skip the app shell, whose
 	// providers would open API streams that can only answer 401.
-	if (cloudMode() && !requestAuthenticated(new Request("http://lh.invalid/", { headers: { cookie: (await cookies()).toString() } }))) {
+	// The request's own headers: behind the accounts front door the session is its header, not the cookie.
+	const requestHeaders = await headers();
+	const signedInRequest = new Request("http://lh.invalid/", { headers: requestHeaders });
+	if (cloudMode() && !requestAuthenticated(signedInRequest)) {
 		return (
 			<html lang="en" className={`${theme.mode} ${fontVars}`} style={vars as React.CSSProperties} suppressHydrationWarning>
 				<body className="min-h-dvh antialiased">{children}</body>
 			</html>
 		);
 	}
+	const account = requestAccount(signedInRequest);
 	return (
 		<html
 			lang="en"
 			className={`${theme.mode} ${fontVars}`}
 			// Cloud mode (LH_CLOUD=1): attachments upload to the server (components/cloud-uploads.ts).
 			data-lh-cloud={cloudMode() ? "1" : undefined}
+			// Accounts (docs/accounts.md): who is signed in, for Settings → Account.
+			data-lh-account={account?.username || undefined}
+			data-lh-account-admin={account?.admin ? "1" : undefined}
 			style={vars as React.CSSProperties}
 			suppressHydrationWarning
 		>

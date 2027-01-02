@@ -4,6 +4,7 @@
 
 - [Getting started](getting-started.md) — connections, models, sessions, dictation, files, and notes imports.
 - [Cloud server](cloud-deploy.md) — run one always-on server that your phone and PC share, and connect the desktop app to it.
+- [Accounts](accounts.md) — invite friends to your server, each with their own private sessions.
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
 - [Papers](papers.md) — read PDFs with highlights, notes, Make card and search inside papers.

@@ -57,7 +57,7 @@ export { fileAccessConfigurationError } from "./file-access.ts";
 export { cloudLogin, cloudLogout } from "./cloud-login.ts";
 export { handleUpload } from "./uploads.ts";
 export { handleBackupDownload, handleBackupRestore } from "./backup.ts";
-export { cloudMode, requestAuthenticated, safeNextPath } from "./cloud-auth.ts";
+export { behindFrontDoor, cloudMode, pluginInstallRefusal, requestAccount, requestGatePassed, requestAuthenticated, safeNextPath } from "./cloud-auth.ts";
 export * from "./turn-liveness.ts";
 export * from "./turn-runs.ts";
 export * from "./dismissal-park.ts";

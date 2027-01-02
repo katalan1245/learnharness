@@ -5,7 +5,8 @@ home-screen app, any browser, and the desktop app ("Connect to server…"). All 
 knowledge graph, flashcards, settings and keys live on that server, so every device sees the
 same thing at the same time — there is nothing to sync.
 
-It is **single-user**: one password, no accounts. Do not share the URL and password.
+You are its admin. Friends can have their own private accounts on the same server, by
+invite only: see [Accounts](accounts.md). Do not share your own password.
 
 ## Checklist: before you leave your PC
 
@@ -59,6 +60,8 @@ Then, from the phone or any computer: deploy (Railway is the easiest, Option A),
 | `LH_TRUST_PROXY` | behind HTTPS | `1` when a reverse proxy or the platform terminates HTTPS in front of the server (all options below). Lets the server see the real `https://` origin. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | optional | From `claude setup-token`; used only by the Claude Code provider. |
 | `PORT` | optional | Listening port, default `3000`. Platforms that set it themselves are fine. |
+| `LH_ADMIN_USERNAME` | optional | Your username on the sign-in page, default `admin`. Other account settings: [Accounts](accounts.md#variables). |
+| `LH_ADMIN_PASSWORD_HASH` | new servers | Your own admin password (another `npm run cloud:hash-password`, first line renamed). `LH_PASSWORD_HASH` is the site password your friends also get. |
 | `LH_CLOUD`, `LH_DATA_DIR`, `LH_AUTH_FILE`, `HOME` | preset | Set by the image: cloud mode on, everything stored under the `/data` volume. |
 
 If `LH_PASSWORD_HASH` or `LH_SESSION_SECRET` is missing or invalid, the server **refuses to
@@ -138,7 +141,10 @@ Then `fly deploy`.
 
 ## After the first deploy
 
-1. Open the URL and sign in. The browser stays signed in for 90 days.
+1. Open the URL and enter the site password, then your admin username and password. On a
+   brand-new server, first set `LH_ADMIN_PASSWORD_HASH` (see
+   [Accounts](accounts.md#the-admins-first-sign-in-after-accounts-arrive)). The browser
+   stays signed in for 90 days.
 2. **Settings → Providers → External CLI → Claude Code:** turn it on, press **Check again**,
    then choose a Claude Code model. (Or add API keys under Providers; they are stored on the
    server in `/data/auth.json`.)

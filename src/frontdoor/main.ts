@@ -1,0 +1,51 @@
+/**
+ * Starts the accounts front door (docs/accounts.md). The Docker image runs
+ * this instead of server.js; it starts server.js once per account.
+ *
+ *   node frontdoor.mjs            (bundled by scripts/build-frontdoor.mjs)
+ */
+import path from "node:path";
+import { cloudConfigError } from "../server/cloud-auth.ts";
+import { AccountsStore, adminUsername } from "./accounts.ts";
+import { ChildManager, accountsRoot } from "./children.ts";
+import { createFrontDoor } from "./server.ts";
+
+const env = process.env;
+const problem = cloudConfigError({ ...env, LH_CLOUD: "1", LH_FRONT_DOOR_SECRET: undefined });
+if (problem) {
+	console.error(`[front door] ${problem}`);
+	process.exit(1);
+}
+
+const root = accountsRoot(env);
+const store = new AccountsStore(root, env);
+try {
+	store.ensureStarted();
+	const count = store.list().length;
+	console.log(`[front door] ${count} account${count === 1 ? "" : "s"} besides the admin (${adminUsername(env)}) in ${store.file}.`);
+} catch (error) {
+	console.error(`[front door] Cannot read ${store.file}. Fix or move it; nobody can sign in until then.`, error);
+	process.exit(1);
+}
+
+const serverScript = path.resolve(env.LH_SERVER_SCRIPT || path.join(path.dirname(process.argv[1] ?? "."), "server.js"));
+const children = new ChildManager({ env, serverScript });
+children.startIdleTimer();
+// The admin's process starts right away, so reminders and the health check work from boot.
+children.ensure({ id: "admin", username: adminUsername(env) }).catch((error) => console.error("[front door]", error));
+
+const server = createFrontDoor({ env, store, children });
+const port = Number(env.PORT) || 3000;
+const host = env.HOSTNAME || "0.0.0.0";
+server.listen(port, host, () => console.log(`[front door] Listening on http://${host}:${port}`));
+
+let stopping = false;
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+	process.on(signal, () => {
+		if (stopping) return;
+		stopping = true;
+		console.log(`[front door] ${signal}: stopping every account's process.`);
+		server.close();
+		children.closeAll().finally(() => process.exit(0));
+	});
+}

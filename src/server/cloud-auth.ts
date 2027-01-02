@@ -22,10 +22,54 @@ const MIN_SESSION_SECRET_LENGTH = 32;
 const TOKEN_VERSION = "v1";
 
 /** Child processes (CLI providers, browser helper) must never inherit these. */
-export const CLOUD_SECRET_ENV = ["LH_SESSION_SECRET", "LH_PASSWORD_HASH"] as const;
+export const CLOUD_SECRET_ENV = ["LH_SESSION_SECRET", "LH_PASSWORD_HASH", "LH_FRONT_DOOR_SECRET"] as const;
 
 export function cloudMode(env: Env = process.env): boolean {
 	return env.LH_CLOUD === "1";
+}
+
+// ─── Behind the accounts front door (docs/accounts.md) ─────────────────────
+//
+// With accounts, a small front door (src/frontdoor/) signs people in and runs
+// one LearnHarness process per account. That process does not check passwords
+// itself: the front door adds FRONT_DOOR_HEADER with the process's own random
+// secret to every request it forwards, and strips the header from requests
+// that come from outside.
+
+export const FRONT_DOOR_HEADER = "x-lh-front-door";
+/** Set by the front door beside FRONT_DOOR_HEADER: the signed-in username. */
+export const ACCOUNT_NAME_HEADER = "x-lh-account";
+/** "1" when the signed-in account is the admin. */
+export const ACCOUNT_ADMIN_HEADER = "x-lh-account-admin";
+/** "1" when the browser has passed the site password but not signed in to an account yet. */
+export const GATE_HEADER = "x-lh-gate";
+const MIN_FRONT_DOOR_SECRET_LENGTH = 32;
+
+/** True in a per-account process started by the front door. */
+export function behindFrontDoor(env: Env = process.env): boolean {
+	return (env.LH_FRONT_DOOR_SECRET ?? "").length >= MIN_FRONT_DOOR_SECRET_LENGTH;
+}
+
+function frontDoorAuthenticated(headers: Headers, env: Env): boolean {
+	const supplied = headers.get(FRONT_DOOR_HEADER);
+	if (!supplied) return false;
+	const expected = Buffer.from(env.LH_FRONT_DOOR_SECRET!);
+	const given = Buffer.from(supplied);
+	return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/** Who is signed in, as the front door told this process; null without accounts or a session. */
+export function requestAccount(request: Request, env: Env = process.env): { username: string; admin: boolean } | null {
+	if (!cloudMode(env) || !behindFrontDoor(env) || !frontDoorAuthenticated(request.headers, env)) return null;
+	const username = request.headers.get(ACCOUNT_NAME_HEADER) ?? "";
+	if (!username) return null;
+	return { username, admin: request.headers.get(ACCOUNT_ADMIN_HEADER) === "1" };
+}
+
+/** With accounts: has this browser passed the site password (signed in or not)? */
+export function requestGatePassed(request: Request, env: Env = process.env): boolean {
+	if (!behindFrontDoor(env) || !frontDoorAuthenticated(request.headers, env)) return false;
+	return request.headers.get(GATE_HEADER) === "1" || !!request.headers.get(ACCOUNT_NAME_HEADER);
 }
 
 /** Behind a TLS-terminating reverse proxy, trust its X-Forwarded-* headers. */
@@ -91,6 +135,8 @@ export function cloudConfigError(env: Env = process.env): string | null {
 	if (env.LH_DESKTOP_SERVER === "1" || env.LH_DESKTOP_API_SECRET) {
 		return "LH_CLOUD=1 cannot be combined with the desktop shell's local server.";
 	}
+	// The front door checks passwords; this process only checks its secret.
+	if (behindFrontDoor(env)) return null;
 	if (!isPasswordHash(env.LH_PASSWORD_HASH)) {
 		return "LH_CLOUD=1 needs LH_PASSWORD_HASH (create it with `npm run cloud:hash-password`).";
 	}
@@ -103,7 +149,7 @@ export function cloudConfigError(env: Env = process.env): string | null {
 // ─── Session tokens ─────────────────────────────────────────────────────────
 
 function signingKey(env: Env): Buffer | null {
-	if (cloudConfigError(env)) return null;
+	if (cloudConfigError(env) || behindFrontDoor(env)) return null;
 	return createHmac("sha256", env.LH_SESSION_SECRET!).update(env.LH_PASSWORD_HASH!.trim()).digest();
 }
 
@@ -143,6 +189,7 @@ export function sessionCookieValue(cookieHeader: string | null): string | undefi
 }
 
 export function requestAuthenticated(request: Request, env: Env = process.env): boolean {
+	if (behindFrontDoor(env)) return requestAccount(request, { ...env, LH_CLOUD: "1" }) !== null;
 	return verifySessionToken(sessionCookieValue(request.headers.get("cookie")), env);
 }
 
@@ -252,8 +299,10 @@ export function loginRateLimiter(): LoginRateLimiter {
 
 /** Exact paths reachable without a session: the login page and its API, plus
  *  install metadata iOS fetches without cookies, and the push-only service
- *  worker (its update checks may come without a session). Everything else is gated. */
-const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/api/auth/logout", "/manifest.webmanifest", "/icon.svg", "/apple-icon.png", "/favicon.ico", "/sw.js"]);
+ *  worker (its update checks may come without a session). With accounts, the
+ *  invite page and its API are public too (the front door answers the API).
+ *  Everything else is gated. */
+const PUBLIC_PATHS = new Set(["/login", "/invite", "/api/auth/invite", "/api/auth/login", "/api/auth/logout", "/manifest.webmanifest", "/icon.svg", "/apple-icon.png", "/favicon.ico", "/sw.js"]);
 
 export function cloudPublicPath(pathname: string): boolean {
 	const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
@@ -270,4 +319,12 @@ export function safeNextPath(value: string | null | undefined): string {
 		if (url.pathname === "/login") return "/";
 		return url.pathname + url.search + url.hash;
 	} catch { return "/"; }
+}
+
+/** With accounts, community plugins run code that can reach every account's
+ *  folder on the server, so only the admin may install or update them. */
+export function pluginInstallRefusal(request: Request, env: Env = process.env): Response | null {
+	if (!behindFrontDoor(env)) return null;
+	if (requestAccount(request, env)?.admin) return null;
+	return Response.json({ error: "Only the admin can install community plugins on this server: a plugin runs code that can reach everyone's data." }, { status: 403, headers: { "Cache-Control": "no-store" } });
 }

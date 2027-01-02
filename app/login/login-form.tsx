@@ -11,25 +11,27 @@ function safeNext(value: string | undefined): string {
 	return value;
 }
 
-export default function LoginForm({ next }: { next?: string }) {
+export default function LoginForm({ next, accounts = false }: { next?: string; accounts?: boolean }) {
+	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 
 	async function submit(event: FormEvent) {
 		event.preventDefault();
-		if (!password || busy) return;
+		if (!password || (accounts && !username.trim()) || busy) return;
 		setBusy(true);
 		setError(null);
 		try {
 			const response = await fetch("/api/auth/login", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ password }),
+				body: JSON.stringify(accounts ? { username: username.trim(), password } : { password }),
 			});
 			if (response.ok) {
 				// Full navigation: the root layout renders the app shell only with a session.
-				window.location.replace(safeNext(next));
+				// The #fragment rides along: an invite link carries its token there.
+				window.location.replace(safeNext(next) + window.location.hash);
 				return;
 			}
 			const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -44,12 +46,27 @@ export default function LoginForm({ next }: { next?: string }) {
 		<main className="flex min-h-dvh items-center justify-center bg-background px-6 text-foreground">
 			<form onSubmit={submit} className="flex w-full max-w-xs flex-col items-center gap-5">
 				<LhMark className="size-14" />
-				<h1 className="font-ui text-sm font-medium text-muted-foreground">LearnHarness</h1>
+				<h1 className="font-ui text-sm font-medium text-muted-foreground">{accounts ? "Sign in to your account" : "LearnHarness"}</h1>
+				{accounts && (
+					<Input
+						type="text"
+						autoComplete="username"
+						autoCapitalize="none"
+						autoCorrect="off"
+						spellCheck={false}
+						autoFocus
+						placeholder="Username"
+						aria-label="Username"
+						value={username}
+						onChange={(event) => setUsername(event.target.value)}
+						className="h-11 text-base"
+					/>
+				)}
 				<Input
 					type="password"
 					autoComplete="current-password"
-					autoFocus
-					placeholder="Password"
+					autoFocus={!accounts}
+					placeholder={accounts ? "Your password" : "Password"}
 					aria-label="Password"
 					aria-invalid={error ? true : undefined}
 					value={password}
@@ -57,7 +74,7 @@ export default function LoginForm({ next }: { next?: string }) {
 					className="h-11 text-base"
 				/>
 				{error && <p role="alert" className="w-full text-sm text-error">{error}</p>}
-				<Button type="submit" className="h-11 w-full" disabled={busy || !password}>
+				<Button type="submit" className="h-11 w-full" disabled={busy || !password || (accounts && !username.trim())}>
 					{busy ? "Signing in…" : "Sign in"}
 				</Button>
 			</form>

@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Unzip, UnzipInflate, Zip, ZipDeflate } from "fflate";
 import { AUTH_FILE, LEDGER_FILES, PATHS } from "../../config.ts";
-import { cloudMode } from "./cloud-auth.ts";
+import { cloudMode, pluginInstallRefusal } from "./cloud-auth.ts";
 import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "./desktop-access.ts";
 
 export const BACKUP_MANIFEST = "learnharness-backup.json";
@@ -263,7 +263,9 @@ export async function handleBackupRestore(request: Request, options: RestoreOpti
 		const stagedData = path.join(/* turbopackIgnore: true */ staging, "data");
 		fs.mkdirSync(/* turbopackIgnore: true */ paths.data, { recursive: true });
 		if (fs.existsSync(/* turbopackIgnore: true */ stagedData)) {
-			for (const child of fs.readdirSync(/* turbopackIgnore: true */ stagedData)) replace(path.join(/* turbopackIgnore: true */ stagedData, child), path.join(/* turbopackIgnore: true */ paths.data, child));
+			// With accounts, only the admin may bring community plugins (code) onto the server.
+			const skipPlugins = pluginInstallRefusal(request, env) !== null;
+			for (const child of fs.readdirSync(/* turbopackIgnore: true */ stagedData)) if (!(skipPlugins && child === "plugins")) replace(path.join(/* turbopackIgnore: true */ stagedData, child), path.join(/* turbopackIgnore: true */ paths.data, child));
 		}
 		for (const name of ["auth.json", ...CREDENTIAL_FILES]) {
 			const staged = path.join(/* turbopackIgnore: true */ staging, "top", name);
