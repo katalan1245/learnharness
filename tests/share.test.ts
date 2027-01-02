@@ -198,6 +198,15 @@ describe("share links between two accounts", () => {
 		assert.ok(list.courses.length > 0 && list.links.length > 0);
 	});
 
+	it("Clear all data stops every link you made", async () => {
+		const { stopAllShareLinks } = await import("../src/server/share.ts");
+		const course = razCourse();
+		const { link } = await (await act({ action: "create", kind: "course", id: course.id }, raz())).json() as { link: { code: string } };
+		stopAllShareLinks(razRoot, raz().env);
+		assert.equal((await handleShareGet(link.code, friend())).status, 404);
+		assert.deepEqual(readShareLinks(razRoot), []);
+	});
+
 	it("imports a downloaded share file", async () => {
 		const pkg = courseSharePackage(razCourse())!;
 		const res = await act({ action: "import", package: pkg }, friend());

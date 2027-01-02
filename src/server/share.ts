@@ -193,6 +193,18 @@ function stopLink(code: unknown, options: ShareOptions): void {
 	writeShareLinks(links.filter((l) => l.code !== mine.code), dataRoot);
 }
 
+/** Clear all data: stop every link this account made (they share courses
+ *  and decks that are about to be gone). */
+export function stopAllShareLinks(dataRoot: string = PATHS.data, env: NodeJS.ProcessEnv = process.env): void {
+	const dir = shareDir(env, dataRoot);
+	for (const link of readShareLinks(dataRoot)) {
+		try { fs.unlinkSync(/* turbopackIgnore: true */ sharedFile(dir, link.code)); }
+		catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+	}
+	try { fs.unlinkSync(/* turbopackIgnore: true */ linksFile(dataRoot)); }
+	catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+}
+
 export type ImportResult =
 	| { kind: "course"; courseId: string; title: string }
 	| { kind: "deck"; deckId: string; deckName: string; cards: number };

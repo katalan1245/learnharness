@@ -27,7 +27,7 @@ Before you share anything, a preview shows exactly what is included.
 
 A link shares the course or deck as it is when you make it. To share later changes, make a new
 link. Only people signed in to your server can open a link. Stop one at any time under
-**Your share links**, and it stops opening for everyone.
+**Your share links**, and it stops opening for everyone. **Clear all data** in Settings also stops all your links.
 
 **Download file** saves a `.learnharness.json` file instead. This works between any two
 LearnHarness servers, for example when your friend runs their own.
