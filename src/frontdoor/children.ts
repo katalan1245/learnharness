@@ -82,7 +82,11 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 		PORT: String(port),
 		HOSTNAME: "127.0.0.1",
 	});
-	if (!admin) out.LH_BACKUP_PREFIX = `users/${account.id}/`;
+	if (!admin) {
+		// A friend's copies go beside their own data folder and under their own off-site prefix.
+		out.LH_BACKUP_PREFIX = `users/${account.id}/`;
+		delete out.LH_BACKUP_DIR;
+	}
 	return out;
 }
 

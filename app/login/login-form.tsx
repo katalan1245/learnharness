@@ -8,7 +8,12 @@ import { Input } from "@/components/ui/input";
 /** Only same-site relative paths are followed after sign-in. */
 function safeNext(value: string | undefined): string {
 	if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\") || value.startsWith("/login")) return "/";
-	return value;
+	try {
+		// Resolve the way the browser will ("/.//x" would leave the site).
+		const url = new URL(value, window.location.origin);
+		if (url.origin !== window.location.origin) return "/";
+		return url.pathname + url.search + url.hash;
+	} catch { return "/"; }
 }
 
 export default function LoginForm({ next, accounts = false }: { next?: string; accounts?: boolean }) {

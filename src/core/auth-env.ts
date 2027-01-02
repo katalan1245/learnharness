@@ -29,5 +29,7 @@ export function externalCliEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Pro
 	delete result.LH_PASSWORD_HASH;
 	// With accounts (src/frontdoor/): the process's own front-door secret.
 	delete result.LH_FRONT_DOOR_SECRET;
+	// The push key signs reminders; no child process needs it.
+	delete result.LH_VAPID_PRIVATE_KEY;
 	return result;
 }

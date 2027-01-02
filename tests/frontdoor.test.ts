@@ -147,7 +147,7 @@ describe("sign-in cookies", () => {
 describe("an account's process", () => {
 	const serverEnv = {
 		PATH: "/usr/bin", LH_PASSWORD_HASH: "hash", LH_SESSION_SECRET: SECRET, CLAUDE_CODE_OAUTH_TOKEN: "claude-token",
-		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b",
+		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b", LH_BACKUP_DIR: "/data/backups",
 		LH_DATA_DIR: "/data/data", LH_AUTH_FILE: "/data/auth.json", HOME: "/data/home", LH_ACCOUNTS_ROOT: "/data",
 	};
 
@@ -162,6 +162,7 @@ describe("an account's process", () => {
 		assert.equal(env.HOME, "/data/users/abcdef123456/home");
 		assert.equal(env.LH_BACKUP_PREFIX, "users/abcdef123456/");
 		assert.equal(env.LH_BACKUP_S3_BUCKET, "b");
+		assert.equal(env.LH_BACKUP_DIR, undefined, "a friend's copies stay in their own folder");
 		assert.equal(env.LH_SHARE_DIR, "/data/shares");
 		assert.equal(env.LH_ACCOUNT_NAME, "dana");
 		assert.equal(env.HOSTNAME, "127.0.0.1");

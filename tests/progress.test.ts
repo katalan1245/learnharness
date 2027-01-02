@@ -164,7 +164,9 @@ describe("flashcards mirror", () => {
 
 describe("progress payload", () => {
 	const now = Date.parse("2027-01-01T12:00:00Z"); // a Friday
-	it("assembles time, streak, cards, courses and topics; the reminders' reads agree", () => {
+	it("assembles time, streak, cards, courses and topics; the reminders' reads agree", (t) => {
+		// The course store stamps lessons with the real clock: pin it to `now`.
+		t.mock.timers.enable({ apis: ["Date"], now });
 		// Study time: Mon–Thu 10+ min, Friday 5 so far (on top of the store tests' data).
 		fs.writeFileSync(studyTimeFile(), JSON.stringify({ version: 1, timeZone: "UTC", updatedAt: "", days: { "2026-12-28": 700, "2026-12-29": 700, "2026-12-30": 700, "2026-12-31": 700, "2027-01-01": 300 } }));
 		// A course with one lesson done this week.
