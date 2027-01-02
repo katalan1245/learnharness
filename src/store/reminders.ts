@@ -36,6 +36,18 @@ export interface ReminderDevice {
 	lastCheckedDay?: DayKey;
 	/** The last Sunday the weekly summary was handled. */
 	lastWeeklyDay?: DayKey;
+	/** One-off reminders at a date and time the learner picked (Settings →
+	 *  Reminders → Schedule). Removed once sent or cancelled. */
+	scheduled?: ScheduledReminder[];
+}
+
+export interface ScheduledReminder {
+	id: string;
+	/** When it goes, as an ISO time (UTC). */
+	at: string;
+	/** The learner's own words for it; empty means the usual reminder text. */
+	note: string;
+	createdAt: string;
 }
 
 interface RemindersRecord { version: 1; devices: ReminderDevice[] }
@@ -64,10 +76,20 @@ function validDevice(d: Partial<ReminderDevice>): d is ReminderDevice {
 	return !!d && typeof d.id === "string" && !!cleanSubscription(d.subscription) && isReminderTime(d.time) && !!validTimeZone(d.timeZone) && isDayKey(d.since);
 }
 
+function validScheduled(s: Partial<ScheduledReminder> | null): s is ScheduledReminder {
+	return !!s && typeof s.id === "string" && typeof s.at === "string" && Number.isFinite(Date.parse(s.at)) && typeof s.note === "string";
+}
+
 export function listReminderDevices(dataRoot?: string): ReminderDevice[] {
 	try {
 		const parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ remindersFile(dataRoot), "utf8")) as Partial<RemindersRecord>;
-		return parsed?.version === 1 && Array.isArray(parsed.devices) ? parsed.devices.filter(validDevice) : [];
+		if (parsed?.version !== 1 || !Array.isArray(parsed.devices)) return [];
+		return parsed.devices.filter(validDevice).map((d) => {
+			if (d.scheduled === undefined) return d;
+			const { scheduled, ...rest } = d;
+			const kept = Array.isArray(scheduled) ? scheduled.filter(validScheduled) : [];
+			return kept.length ? { ...rest, scheduled: kept } : rest;
+		});
 	} catch {
 		return [];
 	}
@@ -122,4 +144,66 @@ export function markReminderDevice(id: string, patch: Partial<Pick<ReminderDevic
 	if (index < 0) return;
 	devices[index] = { ...devices[index]!, ...patch };
 	writeDevices(devices, dataRoot);
+}
+
+// ─── Scheduled (one-off) reminders ───────────────────────────────────────────
+
+export const MAX_SCHEDULED = 20;
+export const MAX_NOTE_LENGTH = 120;
+/** How far ahead a reminder can be scheduled. */
+export const MAX_SCHEDULE_AHEAD_MS = 366 * 24 * 60 * 60 * 1000;
+
+export type ScheduleResult = { ok: true; reminder: ScheduledReminder; device: ReminderDevice } | { ok: false; error: string; status: number };
+
+/** Schedule a one-off reminder for the device with this endpoint. `now` is
+ *  passed in so the checks can be tested. */
+export function addScheduledReminder(input: { endpoint: string; at: unknown; note?: unknown; now: number }, dataRoot?: string): ScheduleResult {
+	const devices = listReminderDevices(dataRoot);
+	const index = devices.findIndex((d) => d.subscription.endpoint === input.endpoint);
+	if (index < 0) return { ok: false, error: "Reminders aren't on for this device.", status: 404 };
+	const atMs = typeof input.at === "string" ? Date.parse(input.at) : NaN;
+	if (!Number.isFinite(atMs)) return { ok: false, error: "Choose a date and time.", status: 400 };
+	// A minute of slack, so "now" from a slow phone still counts.
+	if (atMs < input.now - 60_000) return { ok: false, error: "That time has already passed.", status: 400 };
+	if (atMs > input.now + MAX_SCHEDULE_AHEAD_MS) return { ok: false, error: "Choose a time within a year.", status: 400 };
+	if (input.note !== undefined && typeof input.note !== "string") return { ok: false, error: "The note must be text.", status: 400 };
+	const device = devices[index]!;
+	const scheduled = device.scheduled ?? [];
+	if (scheduled.length >= MAX_SCHEDULED) return { ok: false, error: `You can have up to ${MAX_SCHEDULED} scheduled reminders. Cancel one first.`, status: 400 };
+	const now = new Date(input.now).toISOString();
+	const reminder: ScheduledReminder = {
+		id: createHash("sha256").update(`${device.id}:${atMs}:${now}:${Math.random()}`).digest("hex").slice(0, 12),
+		at: new Date(atMs).toISOString(),
+		note: ((input.note as string | undefined) ?? "").trim().slice(0, MAX_NOTE_LENGTH),
+		createdAt: now,
+	};
+	const updated: ReminderDevice = { ...device, scheduled: [...scheduled, reminder].sort((a, b) => a.at.localeCompare(b.at)) };
+	devices[index] = updated;
+	writeDevices(devices, dataRoot);
+	return { ok: true, reminder, device: updated };
+}
+
+/** Cancel one scheduled reminder. True when it was there. */
+export function removeScheduledReminder(endpoint: string, id: string, dataRoot?: string): boolean {
+	const devices = listReminderDevices(dataRoot);
+	const index = devices.findIndex((d) => d.subscription.endpoint === endpoint);
+	const device = devices[index];
+	if (!device?.scheduled?.some((s) => s.id === id)) return false;
+	devices[index] = { ...device, scheduled: device.scheduled.filter((s) => s.id !== id) };
+	writeDevices(devices, dataRoot);
+	return true;
+}
+
+/** Take a device's scheduled reminders whose time has come off its list
+ *  (written before the caller sends, so a crash never sends twice). */
+export function takeDueScheduled(id: string, now: number, dataRoot?: string): ScheduledReminder[] {
+	const devices = listReminderDevices(dataRoot);
+	const index = devices.findIndex((d) => d.id === id);
+	const device = devices[index];
+	if (!device?.scheduled?.length) return [];
+	const due = device.scheduled.filter((s) => Date.parse(s.at) <= now);
+	if (!due.length) return [];
+	devices[index] = { ...device, scheduled: device.scheduled.filter((s) => Date.parse(s.at) > now) };
+	writeDevices(devices, dataRoot);
+	return due;
 }

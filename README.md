@@ -31,6 +31,7 @@ Instead of just giving you an explanation, it uses your answers and thinking to 
 - **An iPhone app.** The Home Screen app has its own layouts, upright and sideways, with model menus as bottom sheets and a Focus mode that hides everything but the lesson. ([guide](docs/iphone.md))
 - **Courses.** A planner interviews you, checks what you know, researches the field and builds modules and lessons. Each lesson opens as a teaching session that knows the course. ([guide](docs/courses.md))
 - **Exams.** A timed test on a course, a module or a paper, marked by your tutor, with the weak spots it finds and a way to turn missed questions into flashcards. ([guide](docs/exams.md))
+- **Sharing.** Send a friend a course or card deck as a link or a file. They copy it into their own account, without your chats, progress or reviews. ([guide](docs/sharing.md))
 - **Papers.** Read PDFs in the app with highlights, notes and Ask about a passage. Turn a highlight into a flashcard with **Make card**, and search the full text, highlights and notes of every paper. ([guide](docs/papers.md))
 - **Videos in lessons**, with **video notes**: pause, note the moment, and jump back to it later. ([guide](docs/videos-and-animations.md))
 - **Animations** and interactive demos that the teacher builds for a step.

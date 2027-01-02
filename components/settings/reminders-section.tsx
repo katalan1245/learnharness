@@ -65,7 +65,25 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 interface ServerState { configured: boolean; publicKey: string | null }
-interface DeviceState { id: string; time: string; timeZone: string; label: string }
+interface ScheduledState { id: string; at: string; note: string }
+interface DeviceState { id: string; time: string; timeZone: string; label: string; scheduled?: ScheduledState[] }
+
+/** The admin sees Send test: on a single-user server (no account on <html>)
+ *  that's everyone; with accounts, only the account marked admin. */
+export function isReminderAdmin(dataset: { lhAccount?: string; lhAccountAdmin?: string }): boolean {
+	return !dataset.lhAccount || dataset.lhAccountAdmin === "1";
+}
+
+/** A Date as a <input type="datetime-local"> value, in this device's local time. */
+export function localInputValue(date: Date): string {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** "Sat 2 Jan, 14:30" in this device's time zone. */
+export function scheduledLabel(iso: string, timeZone?: string): string {
+	return new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
+}
 
 async function currentSubscription(): Promise<PushSubscription | null> {
 	const registration = await navigator.serviceWorker.getRegistration("/");
@@ -83,6 +101,8 @@ export function RemindersSection() {
 	const [permission, setPermission] = useState<NotificationPermission | "unknown">("unknown");
 	const [busy, setBusy] = useState(false);
 	const [status, setStatus] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+	const [showTest, setShowTest] = useState(false);
+	useEffect(() => { setShowTest(isReminderAdmin(document.documentElement.dataset)); }, []);
 
 	const load = useCallback(async () => {
 		const p = probe();
@@ -157,14 +177,30 @@ export function RemindersSection() {
 		setStatus({ kind: "info", text: "Test sent. It should arrive in a few seconds." });
 	});
 
+	const schedule = (at: Date, note: string) => run(async () => {
+		if (Number.isNaN(at.getTime())) throw new Error("Choose a date and time.");
+		const subscription = await currentSubscription();
+		if (!subscription) { setDevice(null); throw new Error("Reminders are off for this device. Turn them on again."); }
+		const { device } = await api<{ device: DeviceState }>("/api/reminders/scheduled", { method: "POST", body: JSON.stringify({ endpoint: subscription.endpoint, at: at.toISOString(), note }) });
+		setDevice(device);
+		setStatus({ kind: "info", text: `Scheduled for ${scheduledLabel(at.toISOString())}. Reminders can arrive up to a minute late.` });
+	});
+
+	const cancelScheduled = (id: string) => run(async () => {
+		const subscription = await currentSubscription();
+		if (!subscription) { setDevice(null); return; }
+		const { device } = await api<{ device: DeviceState | null }>("/api/reminders/scheduled", { method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint, id }) });
+		setDevice(device);
+	});
+
 	return (
 		<RemindersPanel support={support} server={server} device={device} permission={permission} busy={busy} status={status}
-			onTurnOn={turnOn} onTurnOff={turnOff} onTime={changeTime} onTest={test} />
+			onTurnOn={turnOn} onTurnOff={turnOff} onTime={changeTime} onTest={test} showTest={showTest} onSchedule={schedule} onCancelScheduled={cancelScheduled} onRefresh={() => void load()} />
 	);
 }
 
 /** The section's face: pure over its state, so each case can be rendered in tests. */
-export function RemindersPanel({ support, server, device, permission, busy, status, onTurnOn, onTurnOff, onTime, onTest }: {
+export function RemindersPanel({ support, server, device, permission, busy, status, onTurnOn, onTurnOff, onTime, onTest, showTest = true, onSchedule, onCancelScheduled, onRefresh }: {
 	support: ReminderSupport | null;
 	server: ServerState | null;
 	device: DeviceState | null;
@@ -175,6 +211,11 @@ export function RemindersPanel({ support, server, device, permission, busy, stat
 	onTurnOff: () => void;
 	onTime: (time: string) => void;
 	onTest: () => void;
+	/** Send test is for the admin only (everyone on a single-user server). */
+	showTest?: boolean;
+	onSchedule?: (at: Date, note: string) => void;
+	onCancelScheduled?: (id: string) => void;
+	onRefresh?: () => void;
 }) {
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -207,9 +248,10 @@ export function RemindersPanel({ support, server, device, permission, busy, stat
 					}}
 					className="h-7 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground tabular-nums" />
 			</SettingsRow>
-			<SettingsRow label="Test notification" hint="Sends one to this device now.">
+			{showTest && <SettingsRow label="Test notification" hint="Sends one to this device now. Only the admin sees this.">
 				<Button variant="outline" size="sm" disabled={busy} onClick={onTest} data-testid="reminders-test">Send test</Button>
-			</SettingsRow>
+			</SettingsRow>}
+			<ScheduleReminder device={device} busy={busy} onSchedule={onSchedule} onCancel={onCancelScheduled} onRefresh={onRefresh} />
 		</>);
 	}
 	return (
@@ -219,6 +261,59 @@ export function RemindersPanel({ support, server, device, permission, busy, stat
 			</p>
 			{body}
 			{status && <p role="status" data-testid="reminders-status" className={status.kind === "error" ? "text-xs text-error" : "text-xs text-muted-foreground"}>{status.text}</p>}
+		</div>
+	);
+}
+
+/** Settings → Reminders → Schedule: one-off reminders at a date and time
+ *  the learner picks, on top of the daily one (handy for testing too). */
+function ScheduleReminder({ device, busy, onSchedule, onCancel, onRefresh }: {
+	device: DeviceState;
+	busy: boolean;
+	onSchedule?: (at: Date, note: string) => void;
+	onCancel?: (id: string) => void;
+	onRefresh?: () => void;
+}) {
+	const [when, setWhen] = useState("");
+	const [note, setNote] = useState("");
+	// The default is two minutes from now; filled in after mount so the
+	// server render and the first client render match.
+	useEffect(() => { setWhen(localInputValue(new Date(Date.now() + 2 * 60_000))); }, []);
+	const scheduled = device.scheduled ?? [];
+	const inMinutes = (n: number) => onSchedule?.(new Date(Date.now() + n * 60_000), note);
+	const input = "h-7 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground";
+	return (
+		<div className="flex flex-col gap-2 border-t border-[var(--lh-hairline)] pt-3" data-testid="reminders-schedule">
+			<div>
+				<p className="text-[13px] font-medium text-foreground">Schedule a reminder</p>
+				<p className="text-xs text-muted-foreground">One reminder at a date and time you pick, on top of the daily one. It goes even on days you&apos;ve studied.</p>
+			</div>
+			<div className="flex flex-wrap items-center gap-2">
+				<input type="datetime-local" step={60} value={when} disabled={busy} aria-label="Scheduled reminder time" data-testid="reminders-schedule-at"
+					onChange={(e) => setWhen(e.currentTarget.value)} className={`${input} tabular-nums`} />
+				<input type="text" value={note} maxLength={120} disabled={busy} placeholder="Note (optional)" aria-label="Scheduled reminder note" data-testid="reminders-schedule-note"
+					onChange={(e) => setNote(e.currentTarget.value)} className={`${input} min-w-0 flex-1`} />
+				<Button variant="outline" size="sm" disabled={busy || !when} data-testid="reminders-schedule-add" onClick={() => onSchedule?.(new Date(when), note)}>Schedule</Button>
+			</div>
+			<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+				<span>Quick:</span>
+				{[1, 5, 60].map((n) => (
+					<Button key={n} variant="outline" size="sm" disabled={busy} data-testid={`reminders-schedule-in-${n}`} onClick={() => inMinutes(n)}>
+						{n < 60 ? `In ${n} min` : "In 1 hour"}
+					</Button>
+				))}
+			</div>
+			{scheduled.length > 0 && (
+				<ul className="flex flex-col gap-1" data-testid="reminders-scheduled-list">
+					{scheduled.map((s) => (
+						<li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--lh-hairline)] px-2.5 py-1.5 text-xs">
+							<span className="min-w-0 truncate"><span className="tabular-nums text-foreground">{scheduledLabel(s.at)}</span>{s.note && <span className="text-muted-foreground"> · {s.note}</span>}</span>
+							<button type="button" disabled={busy} onClick={() => onCancel?.(s.id)} aria-label={`Cancel the reminder at ${scheduledLabel(s.at)}`} className="shrink-0 text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50">Cancel</button>
+						</li>
+					))}
+					{onRefresh && <li><button type="button" disabled={busy} onClick={onRefresh} className="text-xs text-muted-foreground underline-offset-2 hover:underline">Refresh list</button></li>}
+				</ul>
+			)}
 		</div>
 	);
 }

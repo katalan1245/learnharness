@@ -3,9 +3,9 @@ import childProcess from "node:child_process";
 import { EventEmitter } from "node:events";
 import { syncBuiltinESMExports } from "node:module";
 import { setImmediate } from "node:timers/promises";
-import { it, mock } from "node:test";
+import { before, it, mock } from "node:test";
 import puppeteer, { type Browser } from "puppeteer-core";
-import { realHeadless } from "../src/agent/subagents/headless.ts";
+import { browserServiceBinary, realHeadless } from "../src/agent/subagents/headless.ts";
 
 function deferred() {
 	let resolve!: () => void;
@@ -79,6 +79,11 @@ function lifecycleFixture() {
 		},
 	};
 }
+
+// The first require("electron") downloads the Electron binary when it is
+// missing (Electron 44 has no install script), which can take 5-10 s and
+// blew the 5 s budget below. Resolve it once here, outside the timed tests.
+before(() => { browserServiceBinary(); });
 
 it("a queued production demo acquires a fresh helper after the active helper cannot retire", { timeout: 5_000 }, async () => {
 	const fixture = lifecycleFixture();

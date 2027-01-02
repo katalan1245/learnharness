@@ -363,7 +363,7 @@ export function PaperReader({ path, initialPage, onAsk, onClose, className }: Pa
 					<BarButton icon={<StickyNoteIcon className="size-4" />} label="Note" testid="paper-note" onClick={() => setNoteDraft({ text: "", target: selected })} />
 				</ActionBar>
 			) : openHighlight ? (
-				<div data-testid="paper-highlight-panel" className="shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(env(safe-area-inset-bottom),10px)] font-sans">
+				<div data-testid="paper-highlight-panel" className="shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(var(--lh-safe-bottom),10px)] font-sans">
 					<p className="line-clamp-2 border-l-2 border-yellow-400 pl-2 text-sm text-muted-foreground">{openHighlight.text}</p>
 					{openHighlight.note && <p data-testid="paper-highlight-note" className="whitespace-pre-wrap text-sm">{openHighlight.note}</p>}
 					<div className="flex flex-wrap gap-1.5">
@@ -384,7 +384,7 @@ const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 function ActionBar({ children, testid }: { children: React.ReactNode; testid: string }) {
 	return (
-		<div data-testid={testid} className="flex shrink-0 flex-wrap gap-1.5 border-t border-border bg-background px-3 py-2 pb-[max(env(safe-area-inset-bottom),8px)] font-sans"
+		<div data-testid={testid} className="flex shrink-0 flex-wrap gap-1.5 border-t border-border bg-background px-3 py-2 pb-[max(var(--lh-safe-bottom),8px)] font-sans"
 			// Keep the selection: a tap on the bar must not clear it first.
 			onPointerDown={(e) => e.preventDefault()}>
 			{children}
@@ -404,7 +404,7 @@ function BarButton({ icon, label, onClick, testid }: { icon: React.ReactNode; la
 function NoteEditor({ initial, excerpt, onSave, onCancel }: { initial: string; excerpt: string; onSave: (note: string) => void; onCancel: () => void }) {
 	const [text, setText] = useState(initial);
 	return (
-		<form data-testid="paper-note-editor" className="shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(env(safe-area-inset-bottom),10px)] font-sans"
+		<form data-testid="paper-note-editor" className="shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(var(--lh-safe-bottom),10px)] font-sans"
 			onSubmit={(e) => { e.preventDefault(); onSave(text); }}>
 			<p className="line-clamp-2 border-l-2 border-yellow-400 pl-2 text-sm text-muted-foreground">{excerpt}</p>
 			<textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus rows={3} maxLength={4000} placeholder="Your note"
@@ -422,7 +422,7 @@ export function CardPanel({ flow, onSave, onDrop, onRetry }: { flow: CardFlow; o
 	const question = useRef<HTMLTextAreaElement | null>(null);
 	const answer = useRef<HTMLTextAreaElement | null>(null);
 	const [missing, setMissing] = useState(false);
-	const shell = "shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(env(safe-area-inset-bottom),10px)] font-sans";
+	const shell = "shrink-0 space-y-2 border-t border-border bg-background px-3 py-2.5 pb-[max(var(--lh-safe-bottom),10px)] font-sans";
 	if (flow.phase === "saved") {
 		return (
 			<div data-testid="paper-card-saved" role="status" className={cn(shell, "flex items-center gap-2 space-y-0")}>

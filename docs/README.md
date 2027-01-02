@@ -7,6 +7,7 @@
 - [Backups](backups.md) — daily copies, restoring one, and encrypted off-site copies on free storage such as Backblaze B2.
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
+- [Sharing](sharing.md) — send a friend a course or card deck to copy into their own account.
 - [Papers](papers.md) — read PDFs with highlights, notes, Make card and search inside papers.
 - [Exams](exams.md) — timed tests on a course or a paper, marked with your weak spots.
 - [Videos, animations and demos](videos-and-animations.md) — media in lessons, and video notes.

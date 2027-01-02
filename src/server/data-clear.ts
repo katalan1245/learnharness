@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS, RENDER_SETTINGS_FILE } from "../../config.ts";
+import { stopAllShareLinks } from "./share.ts";
 import { emit } from "../core/events.ts";
 import { abortExtraction, extractionStatuses } from "../agent/subagents/extraction.ts";
 import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "./desktop-access.ts";
@@ -123,6 +124,7 @@ export async function clearLearningData(deps: ClearDeps = {}): Promise<DataCount
 		fs.rmSync(/* turbopackIgnore: true */ directory, { recursive: true, force: true });
 		fs.mkdirSync(/* turbopackIgnore: true */ directory, { recursive: true });
 	}
+	stopAllShareLinks(root);
 	if (renderSettings) fs.writeFileSync(/* turbopackIgnore: true */ renderSettingsFile, renderSettings);
 	emit("chats-changed", {});
 	emit("jobs-changed", {});
