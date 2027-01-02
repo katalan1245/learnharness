@@ -38,7 +38,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 interface OffsiteSent { lastAt?: string; lastError?: string }
 interface AccountRow { id: string; username: string; createdAt: string; running: boolean; admin: boolean; storageMB: number; offsite?: OffsiteSent }
 interface DiskView { totalMB: number; usedMB: number; freeMB: number; warn: boolean }
-interface LinkRow { id: string; kind: "invite" | "reset"; username?: string; expiresAt: string }
+interface LinkRow { id: string; kind: "invite" | "reset"; username?: string; expiresAt: string; skipSitePassword?: boolean }
 interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number; owner: { username: string }; you: { id: string; owner: boolean }; disk?: DiskView | null; offsite?: { state: "set-up" | "not-set-up" | "misconfigured"; bucket?: string; error?: string }; ownerOffsite?: OffsiteSent }
 
 /** " · backed up off-site 2 Jan" for a row on the People page, when off-site backups are set up. */
@@ -57,11 +57,13 @@ function day(iso: string): string {
 	try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch { return iso; }
 }
 
-function NewLink({ url, onDone }: { url: string; onDone: () => void }) {
+function NewLink({ url, pass = false, onDone }: { url: string; pass?: boolean; onDone: () => void }) {
 	const [copied, setCopied] = useState(false);
 	return (
 		<div className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid="account-new-link">
-			<span className="text-sm">Send this link to them. It works once, for 7 days, and is shown only now.</span>
+			<span className="text-sm">{pass
+				? "Send this link only to them, in a private chat. It works once, for 24 hours, and is shown only now. Whoever opens it first can join without the site password."
+				: "Send this link to them. It works once, for 7 days, and is shown only now."}</span>
 			<Input readOnly value={url} onFocus={(event) => event.currentTarget.select()} className="font-mono text-xs" aria-label="Link" />
 			<div className="flex gap-2">
 				<Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy"}</Button>
@@ -77,7 +79,7 @@ function NewLink({ url, onDone }: { url: string; onDone: () => void }) {
 export function PeopleSection() {
 	const [state, setState] = useState<AccountsState | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [newLink, setNewLink] = useState<string | null>(null);
+	const [newLink, setNewLink] = useState<{ url: string; pass: boolean } | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
 	const load = useCallback(() => {
@@ -91,8 +93,8 @@ export function PeopleSection() {
 		load();
 	}
 
-	const invite = () => act(async () => setNewLink((await api<{ url: string }>("/api/accounts/invites", { method: "POST", body: "{}" })).url));
-	const reset = (id: string) => act(async () => setNewLink((await api<{ url: string }>(`/api/accounts/${id}/reset`, { method: "POST", body: "{}" })).url));
+	const invite = (pass = false) => act(async () => setNewLink({ url: (await api<{ url: string }>("/api/accounts/invites", { method: "POST", body: JSON.stringify(pass ? { skipSitePassword: true } : {}) })).url, pass }));
+	const reset = (id: string) => act(async () => setNewLink({ url: (await api<{ url: string }>(`/api/accounts/${id}/reset`, { method: "POST", body: "{}" })).url, pass: false }));
 	const setAdmin = (id: string, admin: boolean) => act(() => api(`/api/accounts/${id}/admin`, { method: "PUT", body: JSON.stringify({ admin }) }));
 	const revoke = (id: string) => act(() => api(`/api/accounts/links/${id}`, { method: "DELETE" }));
 	const remove = (id: string) => act(async () => { await api(`/api/accounts/${id}`, { method: "DELETE" }); setConfirmRemove(null); });
@@ -105,7 +107,12 @@ export function PeopleSection() {
 						<Button size="sm" variant="outline" onClick={() => void invite()} disabled={state.accounts.length >= state.maxAccounts} data-testid="account-invite">Make link</Button>
 					</SettingsRow>
 				)}
-				{newLink && <NewLink url={newLink} onDone={() => setNewLink(null)} />}
+				{state?.you.owner && (
+					<SettingsRow label="Invite without the site password" hint="A one-time link for 24 hours. Your friend joins and keeps using the app on that device without ever typing the site password. Anyone who gets the link first can use it.">
+						<Button size="sm" variant="outline" onClick={() => void invite(true)} disabled={state.accounts.length >= state.maxAccounts} data-testid="account-invite-pass">Make link</Button>
+					</SettingsRow>
+				)}
+				{newLink && <NewLink url={newLink.url} pass={newLink.pass} onDone={() => setNewLink(null)} />}
 				{state?.disk && (
 					<SettingsRow label="Server disk" hint={diskLine(state.disk)} testid="accounts-disk"><span /></SettingsRow>
 				)}
@@ -146,7 +153,7 @@ export function PeopleSection() {
 				})}
 				{state && !state.you.owner && <p className="text-xs text-muted-foreground">As an admin you can invite people, make them admins, and remove regular accounts. Only {state.owner.username}, the owner, can reset passwords or change another admin's account.</p>}
 				{state && state.links.length > 0 && state.links.map((link) => (
-					<SettingsRow key={link.id} label={link.kind === "invite" ? "Open invite link" : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
+					<SettingsRow key={link.id} label={link.kind === "invite" ? (link.skipSitePassword ? "Open invite link (skips the site password)" : "Open invite link") : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
 						<Button size="sm" variant="ghost" onClick={() => void revoke(link.id)}>Cancel link</Button>
 					</SettingsRow>
 				))}
