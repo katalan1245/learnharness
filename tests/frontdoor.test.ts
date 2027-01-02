@@ -278,7 +278,7 @@ describe("the front door", () => {
 		assert.equal(invite.response.status, 200);
 		const token = String(invite.body.url).split("#")[1]!;
 		const info = await post("/api/auth/invite", { token }, gate);
-		assert.deepEqual(info.body, { kind: "invite" });
+		assert.deepEqual(info.body, { kind: "invite", skipSitePassword: true });
 		const short = await post("/api/auth/invite", { token, username: "dana", password: "short" }, gate);
 		assert.equal(short.response.status, 400);
 		const joined = await post("/api/auth/invite", { token, username: "dana", password: "dana password" }, gate);
@@ -463,22 +463,24 @@ describe("the front door", () => {
 		assert.equal((await put("raz", renamed)).status, 200);
 	});
 
-	it("lets the owner make a one-time invite that skips the site password, tied to the new account", async () => {
+	it("makes every invite a one-time link that skips the site password, tied to the new account", async () => {
 		const owner = await signIn("raz", "admin own password");
 		const noGate = (body: object) => post("/api/auth/invite", body);
-		// Only the owner makes one.
+		// Admins make them too; a regular account can't.
 		const dana = store.byUsername("dana")!;
+		const danaCookie = await signIn("dana", "dana password");
+		assert.equal((await post("/api/accounts/invites", {}, danaCookie)).response.status, 403);
 		store.setAdmin(dana.id, true);
-		assert.equal((await post("/api/accounts/invites", { skipSitePassword: true }, await signIn("dana", "dana password"))).response.status, 403);
+		assert.equal((await post("/api/accounts/invites", {}, danaCookie)).response.status, 200);
 		store.setAdmin(dana.id, false);
-		const made = await post("/api/accounts/invites", { skipSitePassword: true }, owner);
+		const made = await post("/api/accounts/invites", {}, owner);
 		assert.equal(made.response.status, 200);
 		const link = made.body.link as { createdAt: string; expiresAt: string; skipSitePassword: boolean };
 		assert.equal(link.skipSitePassword, true);
 		assert.equal(Date.parse(link.expiresAt) - Date.parse(link.createdAt), 24 * 60 * 60 * 1000);
 		const token = String(made.body.url).split("#")[1]!;
-		// A normal invite, or a made-up token, still needs the site password; they look the same.
-		const normal = String((await post("/api/accounts/invites", {}, owner)).body.url).split("#")[1]!;
+		// An older invite (sent before every invite skipped it), or a made-up token, still needs the site password; they look the same.
+		const normal = store.createLink("invite").token;
 		assert.equal((await noGate({ token: normal })).response.status, 401);
 		assert.equal((await noGate({ token: "x".repeat(32) })).response.status, 401);
 		// A chat app's preview only loads the page: nothing is used, no cookie is set.
@@ -489,7 +491,7 @@ describe("the front door", () => {
 		assert.equal(info.response.status, 200);
 		assert.equal(info.body.skipSitePassword, true);
 		assert.equal(info.cookie, undefined, "asking what the link is sets nothing");
-		assert.equal((await noGate({ token, username: "noa", password: "short pass" })).response.status, 400, "12 characters for these accounts");
+		assert.equal((await noGate({ token, username: "noa", password: "short" })).response.status, 400, "8 characters or more");
 		// Joining gives this device the account and a pass tied to it.
 		const joined = await fetch(`${base}/api/auth/invite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, username: "noa", password: "noa password" }) });
 		assert.equal(joined.status, 200);
@@ -509,8 +511,10 @@ describe("the front door", () => {
 		assert.ok(own.headers.getSetCookie().some((c) => c.startsWith("lh_gate=ga1.")));
 		const wrong = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=noa&password=nope+nope+nope&next=/" });
 		assert.equal(wrong.status, 401);
-		const regular = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=dana&password=dana+password&next=/" });
-		assert.equal(regular.status, 401, "accounts from normal invites still need the site password");
+		// Accounts from older invites keep needing the site password.
+		assert.equal((await post("/api/auth/invite", { token: normal, username: "old", password: "old password" }, gate)).response.status, 200);
+		const regular = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=old&password=old+password&next=/" });
+		assert.equal(regular.status, 401, "accounts from older invites still need the site password");
 		// Removing the account ends the pass.
 		const noa = store.byUsername("noa")!;
 		assert.equal((await fetch(`${base}/api/accounts/${noa.id}`, { method: "DELETE", headers: { cookie: owner } })).status, 200);
