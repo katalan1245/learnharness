@@ -66,7 +66,7 @@ export function CoursePage({ id }: { id: string }) {
 
 	return (
 		<Shell phone={phone} title={course.title} onBack={() => router.push(phone ? "/?tab=courses" : "/courses")}>
-			<div data-testid="course-page" className={cn("font-sans", phone ? "px-4 pb-[calc(24px+env(safe-area-inset-bottom))]" : "px-8 pb-12")}>
+			<div data-testid="course-page" className={cn("font-sans", phone ? "px-4 pb-[calc(24px+var(--lh-safe-bottom))]" : "px-8 pb-12")}>
 				{/* Hero: the course as a lit card — status, title, goal, a glowing
 				    progress rail with its numbers, and the next step as the one
 				    primary action. */}
