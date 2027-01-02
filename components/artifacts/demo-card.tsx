@@ -7,7 +7,7 @@ import { usePhone } from "@/components/phone/use-phone";
 import { useRightPanelEntry } from "@/components/right-panel-host-entry";
 import { Toggle } from "@/components/settings/controls";
 import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
-import { ChatActionsContext } from "@/components/chat";
+import { ChatActionsContext } from "@/components/chat-actions-context";
 import { downloadFile, slugFilename } from "@/components/artifacts/download";
 import { DispatchCard, showsToolDispatch } from "@/components/artifacts/dispatch-card";
 import type { ArtifactPartProps, DemoResult } from "@/src/core";

@@ -780,6 +780,18 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
    alone: the terminal braille spinner (components/braille-spinner.tsx),
    monochrome, existing only while true. */
 
+/* The "thinking" text sweep (components/ai-elements/shimmer.tsx): the
+   highlight layer slides from right to left, over and over. */
+@keyframes lh-shimmer {
+	from {
+		background-position: 100% center;
+	}
+
+	to {
+		background-position: 0% center;
+	}
+}
+
 /* One keyframes, all ten frames: each frame <g> holds opacity 1 for its
    10% slice of the 800ms cycle and 0 elsewhere; frames stagger via
    positive animation-delay (frame k starts at k×80ms). Static contexts

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useChatSession } from "@/components/session";
 import { usePlugins } from "./plugins";
@@ -91,6 +91,7 @@ import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
 import { ArrowRightIcon, DumbbellIcon, LibraryIcon, ListTreeIcon, Maximize2Icon, MessageCircleQuestionIcon, Minimize2Icon, WaypointsIcon } from "lucide-react";
+import { ChatActionsContext } from "@/components/chat-actions-context";
 import { createPortal } from "react-dom";
 import { SessionStructurePanel } from "@/components/session-structure-panel";
 import { structureKey, type StructureTarget } from "@/components/session-structure-model";
@@ -196,19 +197,9 @@ const EXPAND_DIST = 16;
  * calls syncFromServer() when a background job settles — the wake turn's
  * steer + response are already persisted by then, so fresh messages replace
  * local state in one pull. sendText feeds the demo error-fix loop.
- * (contracts.ts "THE ASYNC PROTOCOL" §4.)
+ * Defined in chat-actions-context.ts (keeps chat.tsx out of the cards' imports).
  */
-export const ChatActionsContext = createContext<{
-	chatId: string;
-	syncFromServer: () => Promise<void>;
-	/** Send a user message into the session (demo error-fix loop, W6). */
-	sendText: (text: string) => void;
-	/** Opens the model setup dialog (BYOK, 2026-09-22): refused job cards
-	 *  deep-link into the same SetupDialog the send interception uses. */
-	openSetup: () => void;
-	/** The session page, for content that opens in its right panel (demos). */
-	surfaceTarget?: import("@/src/core").PluginSurfaceTarget;
-} | null>(null);
+export { ChatActionsContext };
 
 /** The BYOK refusal envelope from the transport's error text: the
  *  DefaultChatTransport throws the 503 body VERBATIM as the error message,
