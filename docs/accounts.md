@@ -3,8 +3,8 @@
 The cloud server can have several people on it, each with their own private LearnHarness:
 their own sessions, papers, courses, graph, flashcards, progress, settings, reminders and
 provider keys. One person is the **owner** (the server's first admin, set up with the
-server) and decides who gets an account and who is an admin. There is no open sign-up: a
-new account needs an invite link from the owner.
+server). The owner and the admins they choose manage who gets an account. There is no open
+sign-up: a new account needs an invite link from the owner or an admin.
 
 ## Signing in
 
@@ -44,9 +44,9 @@ If no such device is left, set `LH_ADMIN_PASSWORD_HASH` on the server instead (m
 `npm run cloud:hash-password`, and use only its first line). It always wins over the
 password saved in the app.
 
-## Inviting someone (owner)
+## Inviting someone (owner and admins)
 
-1. **Settings → Account → Invite someone → Make link.**
+1. **Settings → People → Invite someone → Make link.**
 2. Send the link to your friend (Copy or Share). It works **once**, for **7 days**, and is
    shown only at that moment. Tell them the site password too.
 3. They open it, enter the site password, choose a username and a password (8 characters or more), and are signed in.
@@ -71,7 +71,7 @@ has no limit. The volume is shared, so keep the limits below its size.
 
 - A friend changes their own password in **Settings → Account → Password**. That signs
   their other devices out.
-- A friend who forgot theirs: **Settings → Account → People → Reset password** next to
+- A friend who forgot theirs: **Settings → People → Reset password** next to
   their name makes a one-time link, like an invite, where they choose a new one.
 - The owner changes theirs in the same place, unless `LH_ADMIN_PASSWORD_HASH` is set on the
   server: then that variable is the password.
@@ -81,13 +81,19 @@ has no limit. The volume is shared, so keep the limits below its size.
 
 ## Admins
 
-The owner can make any account an admin (**People → Make admin**) and take it back. Admins
-see settings meant for whoever runs the server, such as sending a test reminder. Only the
-owner invites people, resets passwords, removes accounts, changes roles and installs
-plugins, and nobody can remove the owner or their role. No admin can open anyone else's
-sessions.
+**Settings → People** lists everyone, for the owner and for admins. There:
 
-## Removing an account (owner)
+- The owner and any admin can invite people, make a regular account an admin, and remove
+  a regular account.
+- Only the owner resets passwords (a reset link opens the account it's for), takes the
+  admin role away, or removes an admin. Nobody can change or remove the owner, and nobody changes their own role.
+- Admins also see settings meant for whoever runs the server, such as sending a test
+  reminder. Only the owner installs plugins.
+
+The server checks all of this itself, whatever the page shows. No admin can open anyone
+else's sessions.
+
+## Removing an account
 
 **People → Remove**, then confirm. The person is signed out and their folder moves to
 `/data/removed/` on the server. Nothing is deleted; move the folder back and re-invite them

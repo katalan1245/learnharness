@@ -18,6 +18,11 @@ export function accountsEnabled(): boolean {
 	return typeof document !== "undefined" && !!document.documentElement.dataset.lhAccount;
 }
 
+/** Admins (and the owner) get the People page. */
+export function managesPeople(): boolean {
+	return accountsEnabled() && document.documentElement.dataset.lhAccountAdmin === "1";
+}
+
 function signedInAs(): { username: string; admin: boolean; owner: boolean } {
 	const data = typeof document !== "undefined" ? document.documentElement.dataset : {};
 	return { username: data.lhAccount ?? "", admin: data.lhAccountAdmin === "1", owner: data.lhAccountOwner === "1" };
@@ -32,7 +37,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 interface AccountRow { id: string; username: string; createdAt: string; running: boolean; admin: boolean; storageMB: number }
 interface LinkRow { id: string; kind: "invite" | "reset"; username?: string; expiresAt: string }
-interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number }
+interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number; owner: { username: string }; you: { id: string; owner: boolean } }
 
 function day(iso: string): string {
 	try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch { return iso; }
@@ -55,7 +60,7 @@ function NewLink({ url, onDone }: { url: string; onDone: () => void }) {
 	);
 }
 
-function AdminAccounts() {
+export function PeopleSection() {
 	const [state, setState] = useState<AccountsState | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [newLink, setNewLink] = useState<string | null>(null);
@@ -79,7 +84,7 @@ function AdminAccounts() {
 	const remove = (id: string) => act(async () => { await api(`/api/accounts/${id}`, { method: "DELETE" }); setConfirmRemove(null); });
 
 	return (
-		<SettingsGroup label="People">
+		<SettingsGroup label="Accounts">
 			<div className="flex flex-col gap-3" data-testid="accounts-admin">
 				{state && (
 					<SettingsRow label="Invite someone" hint={`Makes a one-time link for a new account. ${state.accounts.length} of ${state.maxAccounts} accounts used.`}>
@@ -87,18 +92,38 @@ function AdminAccounts() {
 					</SettingsRow>
 				)}
 				{newLink && <NewLink url={newLink} onDone={() => setNewLink(null)} />}
-				{state?.accounts.map((account) => (
-					<SettingsRow key={account.id} label={account.username} hint={`${account.admin ? "Admin · " : ""}Joined ${day(account.createdAt)} · ${account.storageMB}${state.storageLimitMB ? ` of ${state.storageLimitMB}` : ""} MB${account.running ? " · running now" : ""}`} testid={`account-row-${account.username}`}>
-						<div className="flex shrink-0 gap-2">
-							<Button size="sm" variant="ghost" onClick={() => void setAdmin(account.id, !account.admin)}>{account.admin ? "Remove admin" : "Make admin"}</Button>
-							<Button size="sm" variant="ghost" onClick={() => void reset(account.id)}>Reset password</Button>
-							{confirmRemove === account.id
-								? <Button size="sm" variant="destructive" onClick={() => void remove(account.id)}>Remove {account.username}</Button>
-								: <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(account.id)}>Remove</Button>}
+				{state && (
+					<SettingsRow label={state.owner.username} hint={`Owner${state.you.owner ? " · you" : ""} · decides who is an admin`} testid="account-row-owner"><span /></SettingsRow>
+				)}
+				{state?.accounts.map((account) => {
+					const you = account.id === state.you.id;
+					// Matches the server: any admin promotes; only the owner demotes, resets or removes an admin.
+					const canChange = !you && (state.you.owner || !account.admin);
+					return (
+						<div key={account.id} className="flex flex-col gap-2">
+							<SettingsRow label={account.username} hint={`${account.admin ? "Admin · " : ""}${you ? "You · " : ""}Joined ${day(account.createdAt)} · ${account.storageMB}${state.storageLimitMB ? ` of ${state.storageLimitMB}` : ""} MB${account.running ? " · running now" : ""}`} testid={`account-row-${account.username}`}><span /></SettingsRow>
+							{canChange && (
+								// Under the name rather than beside it, so a phone keeps the details readable.
+								<div className="-mt-1 flex flex-wrap gap-2" data-testid={`account-actions-${account.username}`}>
+									<Button size="sm" variant="outline" onClick={() => void setAdmin(account.id, !account.admin)}>{account.admin ? "Remove admin" : "Make admin"}</Button>
+									{state.you.owner && <Button size="sm" variant="outline" onClick={() => void reset(account.id)}>Reset password</Button>}
+									<Button size="sm" variant="outline" onClick={() => setConfirmRemove(account.id)} data-testid={`account-remove-${account.username}`}>Remove</Button>
+								</div>
+							)}
+							{confirmRemove === account.id && (
+								<div className="flex flex-col gap-2 rounded-md border border-border p-3" role="alertdialog" aria-label={`Remove ${account.username}?`}>
+									<p className="text-sm font-medium">Remove {account.username}?</p>
+									<p className="text-sm text-muted-foreground">They're signed out at once and can't sign in again. Their sessions, papers and keys aren't deleted: they're moved to the server's removed/ folder, where only the server's owner can get them back by hand. To let them back in, send a new invite (they start with an empty account).</p>
+									<div className="flex gap-2">
+										<Button size="sm" variant="destructive" onClick={() => void remove(account.id)} data-testid="account-remove-confirm">Remove {account.username}</Button>
+										<Button size="sm" variant="ghost" onClick={() => setConfirmRemove(null)}>Cancel</Button>
+									</div>
+								</div>
+							)}
 						</div>
-					</SettingsRow>
-				))}
-				{confirmRemove && <p className="text-xs text-muted-foreground">Removing signs them out and moves their data to the server's removed/ folder. Nothing is deleted.</p>}
+					);
+				})}
+				{state && !state.you.owner && <p className="text-xs text-muted-foreground">As an admin you can invite people, make them admins, and remove regular accounts. Only {state.owner.username}, the owner, can reset passwords or change another admin's account.</p>}
 				{state && state.links.length > 0 && state.links.map((link) => (
 					<SettingsRow key={link.id} label={link.kind === "invite" ? "Open invite link" : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
 						<Button size="sm" variant="ghost" onClick={() => void revoke(link.id)}>Cancel link</Button>
@@ -222,7 +247,7 @@ export function AccountSection() {
 				: (!owner || me) && <ChangePassword key={String(me?.adminPasswordSet)} first={owner && !me?.adminPasswordSet} username={username} onSaved={(name) => { if (name) { setUsername(name); setNotice(`Saved. On other devices, enter the site password, then sign in as ${name} with your new password.`); } loadMe(); }} />}
 			{notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
 			{owner && me?.adminPasswordSet && <OwnerUsername username={username} onSaved={setUsername} />}
-			{owner && <AdminAccounts />}
+			{admin && <p className="text-xs text-muted-foreground">Invites, admins and removing accounts are under Settings → People.</p>}
 		</div>
 	);
 }

@@ -478,22 +478,47 @@ describe("the front door", () => {
 		assert.equal(fs.statSync(path.join(root, "data")).mode & 0o777, 0o700, "the owner's data is closed to friends");
 	});
 
-	it("lets only the owner manage accounts and roles", async () => {
+	it("lets admins manage regular accounts, and only the owner manage admins", async () => {
 		const owner = await signIn("raz", "admin own password");
 		const dana = store.byUsername("dana")!;
-		assert.equal((await fetch(`${base}/api/accounts/${dana.id}/admin`, { method: "PUT", headers: { cookie: owner, "Content-Type": "application/json" }, body: JSON.stringify({ admin: true }) })).status, 200);
+		const lee = store.byUsername("lee")!;
+		const call = (pathname: string, method: string, cookie: string, body?: object) => fetch(base + pathname, { method, headers: { cookie, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) }).then((r) => r.status);
+		// A regular account manages nothing.
+		const leeCookie = await signIn("lee", "new lee password");
+		assert.equal(await call("/api/accounts", "GET", leeCookie), 403);
+		assert.equal(await call("/api/accounts/invites", "POST", leeCookie, {}), 403);
+		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", leeCookie, { admin: true }), 403);
+		// The owner makes dana an admin; dana then sees everyone and can invite.
+		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", owner, { admin: true }), 200);
 		const danaCookie = await signIn("dana", "dana password");
 		const seen = await (await fetch(`${base}/settings`, { headers: { cookie: danaCookie } })).json() as { headers: Record<string, string> };
 		assert.equal(seen.headers[ACCOUNT_ADMIN_HEADER], "1");
 		assert.equal(seen.headers["x-lh-account-owner"], "0");
-		// An admin who isn't the owner still can't invite or change roles.
-		assert.equal((await post("/api/accounts/invites", {}, danaCookie)).response.status, 403);
-		assert.equal((await fetch(`${base}/api/accounts`, { headers: { cookie: danaCookie } })).status, 403);
-		const lee = store.byUsername("lee")!;
-		assert.equal((await fetch(`${base}/api/accounts/${lee.id}/admin`, { method: "PUT", headers: { cookie: danaCookie, "Content-Type": "application/json" }, body: JSON.stringify({ admin: true }) })).status, 403);
-		assert.equal((await fetch(`${base}/api/accounts/admin`, { method: "DELETE", headers: { cookie: owner } })).status, 409, "nobody removes the owner");
-		await fetch(`${base}/api/accounts/${dana.id}/admin`, { method: "PUT", headers: { cookie: owner, "Content-Type": "application/json" }, body: JSON.stringify({ admin: false }) });
+		const list = await (await fetch(`${base}/api/accounts`, { headers: { cookie: danaCookie } })).json() as { accounts: { username: string }[]; owner: { username: string }; you: { owner: boolean } };
+		assert.ok(list.accounts.some((a) => a.username === "lee"));
+		assert.equal(list.owner.username, "raz");
+		assert.equal(list.you.owner, false);
+		assert.equal(await call("/api/accounts/invites", "POST", danaCookie, {}), 200);
+		// Any admin may promote; once lee is an admin, only the owner can touch lee.
+		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", danaCookie, { admin: true }), 200);
+		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", danaCookie, { admin: false }), 403, "only the owner demotes an admin");
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 403, "only the owner resets passwords");
+		assert.equal(await call(`/api/accounts/${lee.id}`, "DELETE", danaCookie), 403, "only the owner removes an admin");
+		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", danaCookie, { admin: false }), 409, "not your own role");
+		assert.equal(await call(`/api/accounts/${dana.id}`, "DELETE", danaCookie), 409, "not your own account");
+		// Nobody touches the owner.
+		assert.equal(await call("/api/accounts/admin/admin", "PUT", danaCookie, { admin: false }), 403);
+		assert.equal(await call("/api/accounts/admin/reset", "POST", danaCookie, {}), 403);
+		assert.equal(await call("/api/accounts/admin", "DELETE", danaCookie), 403);
+		assert.equal(await call("/api/accounts/admin", "DELETE", owner), 409, "nobody removes the owner");
+		// The owner demotes lee. A reset link opens the account, so even for a regular account only the owner makes one.
+		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", owner, { admin: false }), 200);
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 403);
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", owner, {}), 200);
+		// Losing the role takes effect at once, on the same cookie.
+		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", owner, { admin: false }), 200);
 		assert.equal(store.byId(dana.id)?.admin, undefined);
+		assert.equal(await call("/api/accounts", "GET", danaCookie), 403);
 	});
 
 	it("pauses an idle friend's process but never the admin's", async () => {

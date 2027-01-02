@@ -374,12 +374,19 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			return send(res, 404, { error: "Not found." });
 		}
 
-		// Only the owner (the admin of LH_ADMIN_USERNAME) lets people in and hands out roles.
-		if (!who.owner) return send(res, 403, { error: "Only the server's owner manages accounts." });
+		// Admins manage people: they see everyone, invite, and remove or promote regular accounts.
+		// Only the owner resets passwords or removes or demotes an admin, and nobody touches the owner.
+		if (!who.admin) return send(res, 403, { error: "Only admins manage accounts." });
+		const ownerOnlyFor = (id: string): string | undefined => {
+			if (id === ADMIN_ID) return "Nobody can change the owner's account.";
+			if (store.byId(id)?.admin === true && !who.owner) return "Only the owner can change another admin's account.";
+		};
 
 		if (parts.length === 0 && method === "GET") {
 			return send(res, 200, {
-				admin: { username: who.username },
+				admin: { username: store.ownerUsername() },
+				owner: { username: store.ownerUsername() },
+				you: { id: who.id, owner: who.owner },
 				maxAccounts: maxAccounts(env),
 				storageLimitMB: mb(storageLimitBytes(env)),
 				accounts: store.list().map((account) => ({ id: account.id, username: account.username, createdAt: account.createdAt, admin: account.admin === true, running: children.running(account.id), storageMB: mb(storage.used(folderOf(account.id))) })),
@@ -395,7 +402,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			return store.revokeLink(parts[1]!) ? send(res, 200, { ok: true }) : send(res, 404, { error: "No such link." });
 		}
 		if (parts.length === 2 && parts[1] === "reset" && method === "POST") {
+			if (parts[0] === ADMIN_ID) return send(res, 403, { error: "Nobody can change the owner's account." });
 			if (!store.byId(parts[0]!)) return send(res, 404, { error: "No such account." });
+			if (parts[0] === who.id) return send(res, 409, { error: "Change your own password under Password." });
+			// A reset link opens the account it resets, so only the owner makes them.
+			if (!who.owner) return send(res, 403, { error: "Only the owner can reset a password." });
 			const { token, link } = store.createLink("reset", parts[0]);
 			return send(res, 200, { link, url: linkUrl(request, token) });
 		}
@@ -404,6 +415,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			if (id === who.id) return send(res, 409, { error: "You can't change your own admin role." });
 			const body = await readJson(req);
 			if (typeof body.admin !== "boolean") return send(res, 400, { error: "Expected {admin: true or false}." });
+			if (id === ADMIN_ID) return send(res, 403, { error: "Nobody can change the owner's account." });
+			if (!store.byId(id)) return send(res, 404, { error: "No such account." });
+			// Any admin may promote; taking the role away is the owner's call.
+			const refused = body.admin ? (id === ADMIN_ID ? "Nobody can change the owner's account." : undefined) : ownerOnlyFor(id);
+			if (refused) return send(res, 403, { error: refused });
 			if (!store.setAdmin(id, body.admin)) return send(res, 404, { error: "No such account." });
 			console.log(`[front door] ${who.username} ${body.admin ? "made" : "removed"} ${store.byId(id)?.username ?? id} ${body.admin ? "an admin" : "as admin"}.`);
 			return send(res, 200, { ok: true });
@@ -411,11 +427,14 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (parts.length === 1 && method === "DELETE") {
 			const id = parts[0]!;
 			if (id === who.id) return send(res, 409, { error: "You can't remove your own account." });
+			if (id === ADMIN_ID) return send(res, 403, { error: "Nobody can change the owner's account." });
 			if (!store.byId(id)) return send(res, 404, { error: "No such account." });
+			const refused = ownerOnlyFor(id);
+			if (refused) return send(res, 403, { error: refused });
 			await children.stop(id);
 			const result = store.remove(id);
 			if (!result.ok) return send(res, 404, { error: "No such account." });
-			console.log(`[front door] Removed account ${id}; its folder is kept in ${result.movedTo ?? "(none)"}.`);
+			console.log(`[front door] ${who.username} removed account ${id}; its folder is kept in ${result.movedTo ?? "(none)"}.`);
 			return send(res, 200, { ok: true });
 		}
 		send(res, 404, { error: "Not found." });
