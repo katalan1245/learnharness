@@ -10,6 +10,7 @@ import { ServerEventsProvider } from "@/components/server-events";
 import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { RecordingSign } from "@/components/recording-sign";
+import { PhoneViewportGap } from "@/components/phone/viewport-gap";
 import { PluginsProvider } from "@/components/plugins";
 import { cloudMode, readThemeBoot, requestAuthenticated } from "@/src/server";
 
@@ -88,6 +89,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<UpdateBanner />
 			{/* Dictation: a Stop in reach when the composer's own is hidden. */}
 			<RecordingSign />
+			{/* iOS 26 Home Screen app: the viewport can stop short of the screen bottom. */}
+			<PhoneViewportGap />
 		</body>
 		</html>
 	);

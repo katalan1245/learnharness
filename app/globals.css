@@ -133,6 +133,13 @@
      card    — --card, raised surfaces
      glow    — the accent at low alpha, for halos and selected states */
 :root {
+	/* The bottom safe area as the app may use it. Normally the home
+	   indicator's inset. On iOS 26 the Home Screen app's viewport can end a
+	   status bar's height above the screen bottom, already clear of the home
+	   indicator; components/phone/viewport-gap.tsx measures that gap into
+	   --lh-vp-gap, so bars sit on the viewport's bottom instead of adding the
+	   inset again above an empty band. */
+	--lh-safe-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--lh-vp-gap, 0px)));
 	--lh-frame: color-mix(in oklab, var(--background) 62%, black);
 	--lh-hairline: color-mix(in oklab, var(--border) 70%, transparent);
 	--lh-edge-light: rgb(255 255 255 / 0.06);
@@ -1136,10 +1143,10 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
    they fit inside the padded app frame. Unlayered, so these win over the
    Tailwind utilities. */
 [data-app-frame] {
-	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--lh-safe-bottom) env(safe-area-inset-left, 0px);
 }
 [data-app-frame] [data-page-frame] {
-	height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+	height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--lh-safe-bottom));
 }
 
 /* ── Phone layout (Phase 6) ──────────────────────────────────────────────
@@ -1151,12 +1158,12 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 	/* The tabbed home keeps its pages clear of the bottom tab bar. */
 	[data-app-frame][data-phone-tabs] {
-		padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+		padding-bottom: calc(50px + var(--lh-safe-bottom));
 	}
 	[data-app-frame][data-phone-tabs] [data-page-frame] {
-		height: calc(100dvh - env(safe-area-inset-top, 0px) - 50px - env(safe-area-inset-bottom, 0px));
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - 50px - var(--lh-safe-bottom));
 	}
-	.lh-phone-tab-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+	.lh-phone-tab-bar { padding-bottom: var(--lh-safe-bottom); }
 	/* Keyboard open (components/phone/keyboard.ts): the app fits above it. */
 	html[data-lh-keyboard] [data-app-frame],
 	html[data-lh-keyboard] [data-app-frame][data-phone-tabs] {
@@ -1189,7 +1196,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 		max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
 		border-radius: 22px 22px 0 0;
 		border-width: 1px 0 0 0;
-		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-bottom: var(--lh-safe-bottom);
 		animation: lh-sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
 	}
 	[data-host-frame][data-phone-full] {
@@ -1216,7 +1223,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 		max-width: none !important;
 		border-left-width: 0;
 		padding-top: env(safe-area-inset-top, 0px);
-		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-bottom: var(--lh-safe-bottom);
 		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
 	}
 	.lh-right-panel[data-right-panel-motion] {
@@ -1239,7 +1246,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 		max-height: calc(70dvh) !important;
 		border-width: 1px 0 0 0;
 		border-radius: 22px 22px 0 0;
-		padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		padding: 0.75rem 1rem calc(0.75rem + var(--lh-safe-bottom));
 		background: var(--card);
 		animation: lh-sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1);
 	}
@@ -1288,11 +1295,11 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
    on the left edge (components/phone/tab-bar.tsx); sheets float centered. */
 @media (height < 32rem) and (pointer: coarse) and (orientation: landscape) {
 	[data-app-frame][data-phone-tabs] {
-		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding-bottom: var(--lh-safe-bottom);
 		padding-left: calc(64px + env(safe-area-inset-left, 0px));
 	}
 	[data-app-frame][data-phone-tabs] [data-page-frame] {
-		height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+		height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--lh-safe-bottom));
 	}
 	.lh-phone-tab-bar {
 		padding-bottom: 0;
@@ -1336,7 +1343,7 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	}
 	.lh-dock-body [data-testid="demo-iframe"] { flex: 1; min-height: 0; height: auto !important; }
 	.lh-dock-body [data-testid="video-card"] {
-		max-width: calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px - 56px) * 16 / 9);
+		max-width: calc((100dvh - env(safe-area-inset-top, 0px) - var(--lh-safe-bottom) - 24px - 56px) * 16 / 9);
 	}
 }
 @keyframes lh-sheet-up {
