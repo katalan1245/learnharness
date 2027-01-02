@@ -19,6 +19,7 @@ import {
 	backupDir,
 	backupDue,
 	backupSettings,
+	checkCopy,
 	copyName,
 	handleBackupCopies,
 	handleBackupCopyDownload,
@@ -99,6 +100,22 @@ describe("making copies", () => {
 		assert.equal(readStatus(dir).lastSuccessAt, "2027-01-02T04:00:00.000Z");
 		assert.equal(fs.statSync(path.join(dir, result.copy.name)).mode & 0o777, 0o600);
 		assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith(".part")), []);
+	});
+
+	it("reads every copy back, and catches a damaged one", async () => {
+		const paths = server("check");
+		const result = await runBackup({ paths, env: {} });
+		assert.deepEqual({ files: result.check.files, sessions: result.check.sessions }, { files: 5, sessions: 1 });
+		assert.equal(readStatus(backupDir(paths, {})).lastCheck?.name, result.copy.name);
+		const file = path.join(backupDir(paths, {}), result.copy.name);
+		const bytes = fs.readFileSync(file);
+		const at = bytes.indexOf(Buffer.from("data/uploads/paper.pdf")) + 40;
+		bytes[at] = bytes[at]! ^ 0xff;
+		const damaged = path.join(tmp, "damaged.zip");
+		fs.writeFileSync(damaged, bytes);
+		await assert.rejects(checkCopy(damaged), /checksum|unpack|damaged/);
+		fs.writeFileSync(damaged, bytes.subarray(0, bytes.length - 30));
+		await assert.rejects(checkCopy(damaged), /damaged/);
 	});
 
 	it("keeps the newest copies within the count and size limits", () => {

@@ -24,6 +24,8 @@
  */
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { crc32 } from "node:zlib";
+import { Unzip, UnzipInflate } from "fflate";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -135,6 +137,8 @@ export interface BackupStatus {
 	lastAttemptAt?: string;
 	lastSuccessAt?: string;
 	lastError?: string;
+	/** The last copy, read back in full after it was written. */
+	lastCheck?: { name: string } & CopyCheck;
 	offsite?: { lastAt?: string; lastKey?: string; lastError?: string };
 }
 
@@ -147,6 +151,73 @@ function writeStatus(dir: string, status: BackupStatus) {
 	const temp = `${file}.tmp-${randomBytes(4).toString("hex")}`;
 	fs.writeFileSync(/* turbopackIgnore: true */ temp, JSON.stringify(status, null, "\t"), { mode: 0o600 });
 	fs.renameSync(/* turbopackIgnore: true */ temp, /* turbopackIgnore: true */ file);
+}
+
+// ─── Checking a copy ────────────────────────────────────────────────────────
+
+/** Name → CRC-32 from the zip's central directory (fflate writes no ZIP64). */
+function centralDirectory(file: string): Map<string, number> {
+	const size = fs.statSync(/* turbopackIgnore: true */ file).size;
+	const fd = fs.openSync(/* turbopackIgnore: true */ file, "r");
+	try {
+		const tailLength = Math.min(size, 22 + 0xffff);
+		const tail = Buffer.alloc(tailLength);
+		fs.readSync(fd, tail, 0, tailLength, size - tailLength);
+		const eocd = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+		if (eocd < 0) throw new Error("no end of central directory");
+		const count = tail.readUInt16LE(eocd + 10);
+		const length = tail.readUInt32LE(eocd + 12);
+		const offset = tail.readUInt32LE(eocd + 16);
+		const directory = Buffer.alloc(length);
+		fs.readSync(fd, directory, 0, length, offset);
+		const entries = new Map<string, number>();
+		let at = 0;
+		for (let i = 0; i < count; i++) {
+			if (directory.readUInt32LE(at) !== 0x02014b50) throw new Error("damaged central directory");
+			const nameLength = directory.readUInt16LE(at + 28);
+			const extra = directory.readUInt16LE(at + 30) + directory.readUInt16LE(at + 32);
+			entries.set(directory.toString("utf8", at + 46, at + 46 + nameLength), directory.readUInt32LE(at + 16));
+			at += 46 + nameLength + extra;
+		}
+		return entries;
+	} finally {
+		fs.closeSync(fd);
+	}
+}
+
+export interface CopyCheck { files: number; sessions: number; bytes: number }
+
+/** Reads the whole copy back: every file must unpack and match its checksum,
+ *  and the manifest must be there. Throws when anything is wrong. */
+export async function checkCopy(file: string): Promise<CopyCheck> {
+	let expected: Map<string, number>;
+	try { expected = centralDirectory(file); } catch (error) { throw new Error(`The backup file is damaged (${error instanceof Error ? error.message : error}).`); }
+	if (!expected.has(BACKUP_MANIFEST)) throw new Error("The backup has no manifest.");
+	let checked = 0, bytes = 0, failure: Error | null = null;
+	const unzip = new Unzip();
+	unzip.register(UnzipInflate);
+	unzip.onfile = (entry) => {
+		let crc = 0;
+		entry.ondata = (error, chunk, final) => {
+			if (failure) return;
+			if (error) { failure = new Error(`"${entry.name}" does not unpack.`); return; }
+			crc = crc32(chunk, crc);
+			bytes += chunk.byteLength;
+			if (!final) return;
+			if (expected.get(entry.name) !== crc >>> 0) failure = new Error(`"${entry.name}" does not match its checksum.`);
+			else checked++;
+		};
+		entry.start();
+	};
+	for await (const chunk of fs.createReadStream(/* turbopackIgnore: true */ file, { highWaterMark: 256 * 1024 })) {
+		unzip.push(chunk as Uint8Array);
+		if (failure) break;
+	}
+	if (!failure) unzip.push(new Uint8Array(0), true);
+	if (failure) throw failure;
+	if (checked !== expected.size) throw new Error(`Only ${checked} of ${expected.size} files could be read back.`);
+	const sessions = [...expected.keys()].filter((name) => /^data\/chats\/[^/]+\.json$/.test(name)).length;
+	return { files: checked - 1, sessions, bytes };
 }
 
 // ─── Making a copy ──────────────────────────────────────────────────────────
@@ -162,7 +233,7 @@ export interface RunOptions {
 	pruneRemote?: typeof pruneOffsite;
 }
 
-export interface RunResult { copy: BackupCopy; offsite: "uploaded" | "failed" | "not-set-up"; offsiteError?: string; removed: string[] }
+export interface RunResult { copy: BackupCopy; check: CopyCheck; offsite: "uploaded" | "failed" | "not-set-up"; offsiteError?: string; removed: string[] }
 
 let running: Promise<RunResult> | null = null;
 
@@ -189,14 +260,17 @@ async function makeCopy(options: RunOptions): Promise<RunResult> {
 		const name = copyName(now, kind);
 		const file = path.join(/* turbopackIgnore: true */ dir, name);
 		const partial = `${file}.part`;
+		let check: CopyCheck;
 		try {
 			await pipeline(Readable.fromWeb(backupStream(paths, `cloud-${kind}`) as import("node:stream/web").ReadableStream), fs.createWriteStream(/* turbopackIgnore: true */ partial, { mode: 0o600 }));
+			check = await checkCopy(partial);
 			fs.renameSync(/* turbopackIgnore: true */ partial, /* turbopackIgnore: true */ file);
 		} finally {
 			fs.rmSync(/* turbopackIgnore: true */ partial, { force: true });
 		}
 		const copy: BackupCopy = { name, kind, createdAt: parseCopyName(name)!.createdAt, size: fs.statSync(/* turbopackIgnore: true */ file).size };
 		status.lastSuccessAt = now.toISOString();
+		status.lastCheck = { name, ...check };
 		delete status.lastError;
 
 		let offsite: RunResult["offsite"] = "not-set-up";
@@ -230,13 +304,17 @@ async function makeCopy(options: RunOptions): Promise<RunResult> {
 			}
 		}
 		const removed = pruneCopies(dir, settings);
-		return { copy, offsite, offsiteError, removed };
+		return { copy, check, offsite, offsiteError, removed };
 	} catch (error) {
 		status.lastError = error instanceof Error ? error.message : String(error);
 		throw error;
 	} finally {
 		writeStatus(dir, status);
 	}
+}
+
+export function describeRun(result: RunResult): string {
+	return `[backup] saved ${result.copy.name} (${(result.copy.size / 1048576).toFixed(1)} MB; read back ${result.check.files} files, ${result.check.sessions} sessions), off-site: ${result.offsite}`;
 }
 
 /** Makes one copy now; a second call while one runs waits for the first. */
@@ -272,7 +350,7 @@ export function startBackupScheduler(env: Env = process.env): void {
 			return;
 		}
 		runBackup({ kind: "daily" })
-			.then((result) => console.log(`[backup] saved ${result.copy.name} (${(result.copy.size / 1048576).toFixed(1)} MB), off-site: ${result.offsite}`))
+			.then((result) => console.log(describeRun(result)))
 			.catch((error) => console.warn("[backup] daily backup failed:", error instanceof Error ? error.message : error));
 	};
 	g.__lhBackupScheduler = setTimeout(tick, FIRST_TICK_MS);

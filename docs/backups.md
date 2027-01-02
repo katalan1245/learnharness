@@ -12,6 +12,8 @@ off the server every day.
 - A few minutes after the server starts, and then once a day, it writes a backup zip to a
   `backups` folder next to its data (`/data/backups` on Railway). These copies are on the same
   disk as your data. They protect you from mistakes and bad updates, but not from losing the disk.
+- Each copy is read back in full right after it is written, and every file is checked against
+  its checksum. A copy that fails the check is thrown away and the backup counts as failed.
 - The newest 7 copies are kept, and at most 150 MB in all. The newest copy is always kept.
 - If off-site storage is set up (below), the same copy is encrypted with your passphrase
   and uploaded. The newest 14 copies are kept there.
