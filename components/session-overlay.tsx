@@ -5,7 +5,7 @@ import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fitGraphView, fitZoomFor, zoomedGraphView, type Viewport } from "@/components/pan-zoom";
 import { usePointerPanZoom } from "@/components/pan-zoom-gestures";
-import { renderMermaid, resolvedChartFont } from "@/components/mermaid-render";
+import { resolvedChartFont, useMermaidRenderer } from "@/components/mermaid-render";
 import { MermaidError } from "@/components/mermaid-error";
 import { Hint } from "@/components/ui/hint";
 import { SvgImage } from "@/components/artifacts/svg-image";
@@ -137,12 +137,13 @@ export function MermaidOverlay({
 	const chartId = useId();
 	const [attempt, setAttempt] = useState(0);
 	const { fontFamily: chartFont, fontEpoch } = useChartFont(rootRef);
+	const renderMermaid = useMermaidRenderer();
 	const diagram = useMemo(() => {
-		if (image || rawSvg !== undefined || chart === undefined) return null;
+		if (image || rawSvg !== undefined || chart === undefined || !renderMermaid) return null;
 		void attempt;
 		void fontEpoch;
 		return renderMermaid(chart, chartFont, `ov-${chartId}`);
-	}, [image, rawSvg, chart, chartFont, fontEpoch, chartId, attempt]);
+	}, [renderMermaid, image, rawSvg, chart, chartFont, fontEpoch, chartId, attempt]);
 	const svg = image ? null : rawSvg !== undefined ? rawSvg : (diagram?.svg ?? null);
 	const error = image || rawSvg !== undefined ? null : (diagram?.error ?? null);
 

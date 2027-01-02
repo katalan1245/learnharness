@@ -36,7 +36,7 @@ import {
 	useIsCodeFenceIncomplete,
 } from "streamdown";
 import type { ExtraProps } from "streamdown";
-import { MERMAID_FONT_SIZE, renderMermaid } from "@/components/mermaid-render";
+import { MERMAID_FONT_SIZE, useMermaidRenderer } from "@/components/mermaid-render";
 import { MermaidError } from "@/components/mermaid-error";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useChartFont, useSessionMermaid } from "@/components/session-overlay";
@@ -169,12 +169,15 @@ function MermaidInline({ chart, getSource }: { chart: string; getSource: () => s
 	const phone = usePhone();
 	const incomplete = useIsCodeFenceIncomplete();
 	const { fontFamily: chartFont, fontEpoch } = useChartFont(holderRef);
+	// The diagram engine loads on first use (mermaid-render.ts); until then
+	// the block shows the same quiet spinner as a still-streaming fence.
+	const renderMermaid = useMermaidRenderer();
 	const rendered = useMemo(() => {
-		if (incomplete) return null;
+		if (incomplete || !renderMermaid) return null;
 		void attempt;
 		void fontEpoch;
 		return renderMermaid(chart, chartFont, `md-${chartId}`);
-	}, [chart, incomplete, chartFont, fontEpoch, chartId, attempt]);
+	}, [renderMermaid, chart, incomplete, chartFont, fontEpoch, chartId, attempt]);
 	const svg = rendered?.svg ?? null;
 	const error = rendered?.error ?? null;
 	// The font-parity cap (owner rule, 2026-09-19): express the holder's cap in
@@ -184,7 +187,7 @@ function MermaidInline({ chart, getSource }: { chart: string; getSource: () => s
 	// and on live font-size changes without an extra effect pass.
 	const capEm = useMemo(() => (svg ? chartSize(svg).w / MERMAID_FONT_SIZE : null), [svg]);
 
-	if (incomplete) {
+	if (incomplete || !renderMermaid) {
 		return (
 			<div data-testid="md-mermaid" className="my-4 flex justify-center p-4" aria-busy="true">
 				<span className="inline-block size-4 animate-spin rounded-full border border-current border-b-2 text-muted-foreground" />

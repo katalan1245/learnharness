@@ -20,9 +20,14 @@ import { parseHTML } from "linkedom";
 import { MessageResponse, ToolContentResponse } from "../components/ai-elements/message.tsx";
 import { ThinkingBlock } from "@/components/thinking-block";
 import { MermaidOverlay, SessionMermaidContext, chartSize } from "../components/session-overlay.tsx";
-import { renderMermaid, resolvedChartFont } from "../components/mermaid-render.ts";
+import { renderMermaid } from "../components/mermaid-engine.ts";
+import { loadMermaidEngine, resolvedChartFont } from "../components/mermaid-render.ts";
+
 import { PlanPopup } from "../components/plan-block.tsx";
 import { MarkdownCode, codeSource, mdComponents, tableNodeToMarkdown } from "../components/md-blocks.tsx";
+
+// Diagrams render once the on-demand engine is loaded (the server never loads it).
+await loadMermaidEngine();
 
 function render(md: string): string {
 	return renderToStaticMarkup(<MessageResponse mode="static">{md}</MessageResponse>);

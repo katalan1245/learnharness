@@ -17,6 +17,10 @@ import { parseHTML } from "linkedom";
 import { MessageResponse, streamdownRemend } from "../components/ai-elements/message.tsx";
 import { MermaidError } from "../components/mermaid-error.tsx";
 import { transformMathDelimiters, healOverescapedCommands } from "../src/core/math-delims.ts";
+import { loadMermaidEngine } from "../components/mermaid-render.ts";
+
+// Diagrams render once the on-demand engine is loaded (the server never loads it).
+await loadMermaidEngine();
 
 /** Render through MessageResponse in static mode (no streaming/remend artifacts). */
 function render(md: string): string {

@@ -4,7 +4,7 @@ import { useContext, useRef, useState } from "react";
 import { CheckIcon, ExternalLinkIcon, StickyNoteIcon } from "lucide-react";
 import type { ArtifactPartProps, VideoResult } from "@/src/core";
 import { videoClipLabel, videoWatchedMessage } from "@/src/core";
-import { ChatActionsContext } from "@/components/chat";
+import { ChatActionsContext } from "@/components/chat-actions-context";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { useLessonDock } from "@/components/phone/lesson-media-dock";
 import { useVideoNotes, useYouTubePlayer, VideoNotesPanel } from "@/components/artifacts/video-notes";

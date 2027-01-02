@@ -1,11 +1,11 @@
 /**
  * Sequence diagrams treat ";" as a statement separator, so a literal
- * semicolon in a message broke the whole chart (components/mermaid-render.ts).
+ * semicolon in a message broke the whole chart (components/mermaid-engine.ts).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
-import { escapeSequenceSemicolons, renderMermaid } from "../components/mermaid-render.ts";
+import { escapeSequenceSemicolons, renderMermaid } from "../components/mermaid-engine.ts";
 
 const LABEL = "containerd: pull the image; CNI: assign an IP";
 

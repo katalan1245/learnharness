@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { confidenceRailStyle } from "../components/confidence-rail.tsx";
-import { MERMAID_FONT_SIZE, PELE_RENDER_OPTIONS, renderMermaid } from "../components/mermaid-render.ts";
+import { MERMAID_FONT_SIZE, PELE_RENDER_OPTIONS, renderMermaid } from "../components/mermaid-engine.ts";
 import { CLUSTER_LIGHTNESS } from "../components/graph-canvas.ts";
 import { LhMark } from "../components/lh-mark.tsx";
 
