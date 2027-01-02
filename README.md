@@ -79,7 +79,7 @@ Future teaching sessions can read the graph instead of starting from scratch. Pr
 
 **On a server (recommended).** Deploy the fork to Railway or your own server, then open it from any device and add it to the iPhone Home Screen. The [cloud server guide](docs/cloud-deploy.md) walks through every step.
 
-**Desktop app.** Installers for macOS, Windows and Linux are on this fork's [releases page](https://github.com/katalan1245/learnharness/releases). The Windows installer is unsigned, so Windows may show an "unknown publisher" warning, and the Mac build is unsigned too. The desktop app can run on its own or connect to your server.
+**Desktop app.** Installers for macOS, Windows and Linux are on this fork's [releases page](https://github.com/katalan1245/learnharness/releases). The Windows installer is unsigned, so Windows may show an "unknown publisher" warning, and the Mac build is unsigned too. On first launch the desktop app asks for your site's address and then opens it, so you sign in with the same account as on the website and iPhone; it can also run on its own. On Windows, installing the site from Edge or Chrome works too: see [LearnHarness on Windows](docs/windows.md).
 
 Choose your models, then start a session with what you want to understand. You can use provider API keys, supported subscription connections in the desktop app, an installed [Claude Code CLI](docs/claude-code.md), or a [custom OpenAI-compatible endpoint](docs/custom-providers.md), including a local model server. Dictation supports cloud services, a custom transcription server, and on-device Parakeet with an explicitly downloaded speech model.
 

@@ -36,7 +36,7 @@ const { desktopAPIHeaders } = require("./desktop-api.cjs");
 const { repointDesktopEntries } = require("./desktop-entry.cjs");
 const { registerUIPreferences } = require("./ui-preferences.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
-const { readServerTarget, writeServerTarget } = require("./server-target.cjs");
+const { hasSavedServerTarget, readServerTarget, writeServerTarget } = require("./server-target.cjs");
 const { openConnectDialog } = require("./connect-dialog.cjs");
 const { UPDATES_ENABLED, installModeFor, releasePageUrl } = require("./update-policy.cjs");
 const UPDATE_INSTALL = installModeFor(process.platform);
@@ -817,6 +817,22 @@ async function main() {
 	const devUrl = process.env.LH_DEV_URL;
 	// The dev shell always follows LH_DEV_URL; only real launches read the
 	// saved server target.
+	// A fresh packaged install asks which server to open first: the site's
+	// address (same accounts and data as the website) or this PC only. The
+	// answer is saved and the app restarts on it; closing the dialog quits,
+	// and the next launch asks again.
+	if (!devUrl && app.isPackaged && !hasSavedServerTarget(app.getPath("userData"))) {
+		log("first launch: asking for the server");
+		const question = openConnectDialog({
+			BrowserWindow, ipcMain, firstRun: true, current: "",
+			onConnect: (origin) => switchServerTarget({ mode: "remote", url: origin }),
+			onLocal: () => switchServerTarget({ mode: "local" }),
+		});
+		// Also on macOS, where closing the last window doesn't quit. After an
+		// answer, switchServerTarget has already asked for the relaunch.
+		question.once("closed", () => app.quit());
+		return;
+	}
 	if (!devUrl) serverTarget = readServerTarget(app.getPath("userData"));
 	const remote = !devUrl && serverTarget.mode === "remote";
 	const url = devUrl ?? (remote ? serverTarget.url : `http://127.0.0.1:${await freePort()}`);
@@ -969,7 +985,8 @@ async function main() {
 		const fromFirstWindow = event => !firstWindow.isDestroyed() && event.sender === firstWindow.webContents &&
 			trustedSender(event, new URL(url).origin, BrowserWindow);
 		let messages;
-		if (app.isPackaged && !devUrl) {
+		const { STARTUP_MESSAGES_ENABLED } = require("./startup-messages.cjs");
+		if (STARTUP_MESSAGES_ENABLED && app.isPackaged && !devUrl) {
 			const { dismissalStore, startMessages } = require("./startup-messages.cjs");
 			messages = startMessages(firstWindow, dismissalStore(app.getPath("userData")), app.getVersion());
 		}

@@ -93,9 +93,9 @@ jobs:
               "",
               "The Mac app can't install updates itself: when a new version is out it shows **Download**, which opens this page. Install it the same way.",
               "",
-              "**Windows:** run the `-setup.exe`. If SmartScreen warns, click **More info** → **Run anyway**. Updates install automatically.",
+              "**Windows:** run the `-setup.exe`. The app isn't signed, so SmartScreen says \"Windows protected your PC\": click **More info** → **Run anyway**. Updates install automatically.",
               "",
-              "Then choose your server in the app's connect screen.",
+              "On first launch, enter your LearnHarness site's address (the one you use in the browser) and sign in with your own account. See docs/windows.md for installing the site from Edge or Chrome instead.",
             ].join("\n");
             const {data} = await github.rest.repos.createRelease({
               owner, repo, tag_name: tag, name: version, draft: true, body,

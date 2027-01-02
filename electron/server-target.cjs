@@ -8,6 +8,9 @@
  *
  * Saved as userData/server.json ({ "mode": "remote", "url": "https://…" }).
  * A missing, unreadable or invalid file means local — the app always starts.
+ * A packaged app with no file at all (a fresh install) first asks for the
+ * address (main.cjs → first-run Connect dialog), so no site address is
+ * built into this public repository or its installers.
  */
 
 const fs = require("node:fs");
@@ -52,6 +55,16 @@ function readServerTarget(userData, fsImpl = fs) {
 	return { mode: "local" };
 }
 
+/** Whether a choice was ever saved (false on a fresh install). */
+function hasSavedServerTarget(userData, fsImpl = fs) {
+	try {
+		fsImpl.accessSync(path.join(userData, FILE));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /** Save the target for the next launch (written whole, then renamed). */
 function writeServerTarget(userData, target, fsImpl = fs) {
 	const file = path.join(userData, FILE);
@@ -61,4 +74,4 @@ function writeServerTarget(userData, target, fsImpl = fs) {
 	fsImpl.renameSync(`${file}.tmp`, file);
 }
 
-module.exports = { parseServerUrl, readServerTarget, writeServerTarget };
+module.exports = { hasSavedServerTarget, parseServerUrl, readServerTarget, writeServerTarget };

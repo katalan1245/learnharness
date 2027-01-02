@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const require = createRequire(import.meta.url);
-const { parseServerUrl, readServerTarget, writeServerTarget } = require("../electron/server-target.cjs");
+const { hasSavedServerTarget, parseServerUrl, readServerTarget, writeServerTarget } = require("../electron/server-target.cjs");
 const { UPDATES_ENABLED, installModeFor, releasePageUrl, RELEASES_URL } = require("../electron/update-policy.cjs");
 
 describe("Connect to Server: address parsing", () => {
@@ -42,6 +42,21 @@ describe("Connect to Server: the saved target", () => {
 			writeFileSync(path.join(d, "server.json"), JSON.stringify({ mode: "remote", url: "http://evil.example.com" }));
 			assert.deepEqual(readServerTarget(d), { mode: "local" });
 		} finally { rmSync(d, { recursive: true, force: true }); }
+	});
+	it("knows whether a choice was ever saved, and keeps upstream feeds off", () => {
+		const d = dir();
+		try {
+			assert.equal(hasSavedServerTarget(d), false);
+			writeServerTarget(d, { mode: "local" });
+			assert.equal(hasSavedServerTarget(d), true);
+		} finally { rmSync(d, { recursive: true, force: true }); }
+		assert.equal(require("../electron/startup-messages.cjs").STARTUP_MESSAGES_ENABLED, false);
+		assert.match(RELEASES_URL, /github\.com\/katalan1245\/learnharness/);
+	});
+	it("no site address is built into the desktop shell", () => {
+		for (const file of readdirSync(new URL("../electron/", import.meta.url))) {
+			assert.doesNotMatch(readFileSync(new URL(`../electron/${file}`, import.meta.url), "utf8"), /\.up\.railway\.app/, file);
+		}
 	});
 	it("round-trips remote and back to local", () => {
 		const d = dir();
