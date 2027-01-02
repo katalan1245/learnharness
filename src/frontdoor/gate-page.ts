@@ -39,15 +39,16 @@ p { margin: 0; width: 100%; font-size: 14px; color: var(--error); }
 <img src="/icon.svg" alt="">
 <h1>LearnHarness</h1>
 <input type="password" name="password" autocomplete="current-password" placeholder="Site password" aria-label="Site password" autofocus required>
-<input type="hidden" name="next" value="">
-<input type="hidden" name="hash" value="">
+<input type="hidden" name="next" value="__NEXT__">
+<input type="hidden" name="hash" value="__HASH__">
 __ERROR__
 <button type="submit">Continue</button>
 </form>
 </main>
 <script>
-document.forms[0].next.value = location.pathname + location.search;
-document.forms[0].hash.value = location.hash;
+var f = document.forms[0];
+// Shown again after a wrong password, the page already holds where to go next.
+if (!f.next.value && location.pathname.indexOf("/api/") !== 0) { f.next.value = location.pathname + location.search; f.hash.value = location.hash; }
 </script>
 </body>
 </html>`;
@@ -56,8 +57,13 @@ function escapeHtml(text: string): string {
 	return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-export function gatePage(error?: string): string {
-	return PAGE.replace("__ERROR__", error ? `<p role="alert">${escapeHtml(error)}</p>` : "");
+export function gatePage(error?: string, keep: { next?: string; hash?: string } = {}): string {
+	const values: Record<string, string> = {
+		__ERROR__: error ? `<p role="alert">${escapeHtml(error)}</p>` : "",
+		__NEXT__: escapeHtml(keep.next ?? ""),
+		__HASH__: escapeHtml(keep.hash ?? ""),
+	};
+	return PAGE.replace(/__(ERROR|NEXT|HASH)__/g, (name) => values[name] ?? "");
 }
 
 /** Install files iOS and browsers fetch without cookies. They hold only the app's name and icon. */

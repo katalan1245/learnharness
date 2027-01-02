@@ -330,7 +330,11 @@ describe("the front door", () => {
 	it("takes the site password from its form and returns to the invite link, #token included", async () => {
 		const wrong = await fetch(`${base}/api/auth/site`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "password=nope&next=/invite&hash=%23abc" });
 		assert.equal(wrong.status, 401);
-		assert.match(await wrong.text(), /Wrong password/);
+		const wrongPage = await wrong.text();
+		assert.match(wrongPage, /Wrong password/);
+		assert.match(wrongPage, /name="next" value="\/invite"/, "trying again still goes back to the invite link");
+		assert.match(wrongPage, /name="hash" value="#abc"/);
+		assert.equal(wrong.headers.get("referrer-policy"), "same-origin", "no-referrer would make the form send Origin: null");
 		const right = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "password=site+password&next=/invite&hash=%23abc_DEF-1" });
 		assert.equal(right.status, 303);
 		assert.equal(right.headers.get("location"), "/invite#abc_DEF-1");
@@ -387,6 +391,30 @@ describe("the front door", () => {
 	it("never forwards the internal routes from outside", async () => {
 		const adminCookie = await signIn("raz", "admin own password");
 		assert.equal((await fetch(`${base}/api/internal/busy`, { headers: { cookie: adminCookie } })).status, 404);
+	});
+
+	it("accepts the site password form from a page that sent Origin: null, but only same-origin", async () => {
+		const form = { "Content-Type": "application/x-www-form-urlencoded" };
+		const body = "password=site+password&next=/invite&hash=%23abc";
+		const same = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: { ...form, origin: "null", "sec-fetch-site": "same-origin", "sec-fetch-mode": "navigate" }, body });
+		assert.equal(same.status, 303);
+		const unknown = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: { ...form, origin: "null" }, body });
+		assert.equal(unknown.status, 403);
+		// fetch() sets its own Sec-Fetch-Mode, so send the browser's form with node:http.
+		const cross = await new Promise<{ status: number; type: string; cookie: unknown; text: string }>((resolve, reject) => {
+			const url = new URL(base);
+			const req = http.request({ host: url.hostname, port: url.port, path: "/api/auth/site", method: "POST", headers: { ...form, origin: "https://evil.example", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" } }, (res) => {
+				let text = "";
+				res.on("data", (chunk: Buffer) => { text += chunk.toString(); });
+				res.on("end", () => resolve({ status: res.statusCode ?? 0, type: String(res.headers["content-type"]), cookie: res.headers["set-cookie"], text }));
+			});
+			req.on("error", reject);
+			req.end(body);
+		});
+		assert.equal(cross.status, 403);
+		assert.match(cross.type, /text\/html/, "a person sees a page, not JSON");
+		assert.match(cross.text, /Enter the site password here/);
+		assert.equal(cross.cookie, undefined);
 	});
 
 	it("refuses cross-site writes and unknown hosts", async () => {
