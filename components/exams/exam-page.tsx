@@ -222,7 +222,7 @@ function TakeExam({ exam, phone, onBack, act, onExam, actionError }: {
 									i === index ? "border-[var(--lh-accent)] ring-2 ring-[var(--lh-accent-soft)]" : "border-[var(--lh-hairline)]",
 									done ? "bg-[var(--lh-accent-soft)] text-[var(--lh-accent-ink)] font-semibold" : "text-muted-foreground")}>
 								{i + 1}
-								{flagged && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-500" />}
+								{flagged && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-warning" />}
 							</button>
 						);
 					})}
@@ -234,7 +234,7 @@ function TakeExam({ exam, phone, onBack, act, onExam, actionError }: {
 						<span className="font-mono text-[12px] text-muted-foreground">Question {index + 1} of {exam.questions.length} · {q.kind === "choice" ? "choose one" : "written answer"}</span>
 						<span className="flex-1" />
 						<button type="button" data-testid="exam-flag" aria-pressed={!!exam.answers[q.id]?.flagged} onClick={() => void act({ action: "answer", questionId: q.id, flagged: !exam.answers[q.id]?.flagged })}
-							className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium", exam.answers[q.id]?.flagged ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground hover:text-foreground")}>
+							className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium", exam.answers[q.id]?.flagged ? "text-warning" : "text-muted-foreground hover:text-foreground")}>
 							<FlagIcon className="size-3.5" />{exam.answers[q.id]?.flagged ? "Flagged" : "Flag"}
 						</button>
 					</div>
