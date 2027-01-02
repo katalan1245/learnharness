@@ -151,7 +151,7 @@ export function restoreTarget(name: string): { kind: "manifest" | "credential" |
 	return { kind: "data", relative: parts.join("/") };
 }
 
-class RestoreError extends Error {
+export class RestoreError extends Error {
 	constructor(message: string, readonly status = 400) { super(message); }
 }
 
@@ -181,7 +181,7 @@ async function receiveBody(request: Request, file: string, maxBytes: number): Pr
 }
 
 /** Extracts into staging/{data,top}; validates every name before writing it. */
-async function extract(zipFile: string, staging: string): Promise<{ manifest: boolean; files: number }> {
+export async function extract(zipFile: string, staging: string): Promise<{ manifest: boolean; files: number }> {
 	let manifest = false;
 	let files = 0;
 	let expanded = 0;
@@ -224,7 +224,7 @@ async function extract(zipFile: string, staging: string): Promise<{ manifest: bo
 	return { manifest, files };
 }
 
-function replace(from: string, to: string) {
+export function replace(from: string, to: string) {
 	fs.rmSync(/* turbopackIgnore: true */ to, { recursive: true, force: true });
 	fs.mkdirSync(/* turbopackIgnore: true */ path.dirname(/* turbopackIgnore: true */ to), { recursive: true });
 	fs.renameSync(/* turbopackIgnore: true */ from, /* turbopackIgnore: true */ to);
