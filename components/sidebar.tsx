@@ -7,7 +7,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import { clearOpeningPrompt } from "@/components/opening-prompt";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { ActivityIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DumbbellIcon, FileTextIcon, FolderIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, TrendingUpIcon } from "lucide-react";
+import { ActivityIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardCheckIcon, DumbbellIcon, FileTextIcon, FolderIcon, FolderPlusIcon, GraduationCapIcon, LibraryIcon, NetworkIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, TrendingUpIcon } from "lucide-react";
 import { phoneTabOf, usePhone } from "@/components/phone/use-phone";
 import { usePhoneKeyboard } from "@/components/phone/keyboard";
 import { PhoneBackButton, useTrackInAppNavigation } from "@/components/phone/back-button";
@@ -637,7 +637,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	// that place reads as selected. The clicks close it too, for a click
 	// on the page you are already on.
 	useEffect(() => {
-		if (pathname === "/" || pathname.startsWith("/courses") || pathname.startsWith("/progress")) setPapersView(false);
+		if (pathname === "/" || pathname.startsWith("/courses") || pathname.startsWith("/progress") || pathname.startsWith("/exams")) setPapersView(false);
 	}, [pathname]);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
@@ -1176,6 +1176,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 						<SidebarNavItem testid="kind-filter-papers" icon={FileTextIcon} label="Papers" active={papersView} onClick={() => setPapersView((v) => !v)} />
 					)}
 					<SidebarNavItem testid="sidebar-progress" icon={TrendingUpIcon} label="Progress" active={pathname.startsWith("/progress") && !papersView} onClick={() => { setPapersView(false); router.push("/progress"); }} />
+					<SidebarNavItem testid="sidebar-exams" icon={ClipboardCheckIcon} label="Exams" active={pathname.startsWith("/exams") && !papersView} onClick={() => { setPapersView(false); router.push("/exams"); }} />
 					</>}
 				</PluginSidebarActions>
 

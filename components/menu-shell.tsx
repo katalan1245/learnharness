@@ -77,7 +77,7 @@ export function MenuShell({ phoneSheet, ...props }: MenuShellProps) {
 			<PhoneSheet open title={phoneSheet} testid={props.testid} focusFields={false}
 				onClose={() => { props.onClose?.("dismiss"); }}>
 				<MenuSheetContext.Provider value={true}>
-					<div data-lh-menu="" data-lh-menu-sheet="" className="lh-phone-menu flex max-h-[75dvh] flex-col overflow-y-auto px-3 pb-[max(env(safe-area-inset-bottom),12px)] text-[15px] [&_input]:py-2.5 [&_input]:text-base [&_li>button]:py-2.5 [&>button]:py-3.5 [&_ul]:max-h-[60dvh]">
+					<div data-lh-menu="" data-lh-menu-sheet="" className="lh-phone-menu flex max-h-[75dvh] flex-col overflow-y-auto px-3 pb-[max(var(--lh-safe-bottom),12px)] text-[15px] [&_input]:py-2.5 [&_input]:text-base [&_li>button]:py-2.5 [&>button]:py-3.5 [&_ul]:max-h-[60dvh]">
 						{props.children}
 					</div>
 				</MenuSheetContext.Provider>

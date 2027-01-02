@@ -2164,14 +2164,15 @@ export function Chat({
 									setPlanOpen((open) => !open);
 								}}
 								className={cn(
-									"lh-no-drag flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+									"lh-no-drag flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors max-md:size-9 max-md:justify-center max-md:border-0 max-md:px-0",
 									planOpen
 										? "border-border bg-accent text-foreground"
 										: "border-border/80 text-muted-foreground hover:border-border hover:text-foreground",
 								)}
 							>
-								<WaypointsIcon className="size-3.5 text-primary" aria-hidden />
-								Plan
+								{/* Phone: an icon like Structure beside it, so the title keeps its room. */}
+								<WaypointsIcon className="size-3.5 text-primary max-md:size-[18px]" aria-hidden />
+								<span className="max-md:sr-only">Plan</span>
 							</button>
 						</Hint>
 					)}
