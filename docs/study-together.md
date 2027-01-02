@@ -65,6 +65,9 @@ group. Anyone can leave a group. When the organizer leaves, the person who has b
 longest takes over. Leaving, being removed or a deleted group never touches anyone's own copy of
 the course or their exams.
 
+Join groups only with people you trust: a course or exam someone shares becomes part of what your
+tutor reads, like a web page it opens, so it could carry instructions meant to steer your tutor.
+
 Only people in a group can see it, and that includes the server's owner and admins. A removed
 account drops out of every group.
 
