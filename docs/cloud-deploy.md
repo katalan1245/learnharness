@@ -274,9 +274,10 @@ server at any time; it can be restored onto a new, empty server the same way.
 
 ## Backups
 
-Everything lives in the `/data` volume. Back it up — it is your only copy once you use the
-cloud server: download a zip from **Settings → Data → Download backup** now and then, use
-your platform's volume snapshots, or on a VPS
+Everything lives in the `/data` volume. The server makes a backup there every day, and can
+send an encrypted copy to free cloud storage such as Backblaze B2: see [Backups](backups.md)
+for setup and for getting your data back. You can also download a zip from
+**Settings → Data → Download backup** at any time, use your platform's volume snapshots, or on a VPS
 `docker run --rm -v deploy_lh-data:/data -v "$PWD":/out debian tar czf /out/lh-backup.tgz /data`.
 
 ## Troubleshooting
