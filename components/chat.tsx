@@ -18,6 +18,7 @@ import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { activeProblemOccurrenceOf, nativeSubmissionDraftKey, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer, QUESTION_TOOLS, type LhViewPart } from "@/src/core";
 import type { ChatCourseLink } from "@/src/core";
+import { parseSpendingRefusal } from "@/src/core";
 import { CourseChatBar, CourseLinkContext } from "@/components/courses/course-chat-bar";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -2414,7 +2415,7 @@ export function Chat({
 							{openingError && <p role="alert" className="text-sm text-destructive">{openingError}</p>}
 							{error && (
 								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>Something went wrong: {error.message}</span>
+									<span>{parseSpendingRefusal(error.message) ?? `Something went wrong: ${error.message}`}</span>
 									{retryable && (
 										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
 											Retry

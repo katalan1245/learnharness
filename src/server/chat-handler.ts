@@ -1,4 +1,6 @@
 import type { Usage } from "@earendil-works/pi-ai";
+import { installSpending, spendingRefusal } from "./spending.ts";
+import { SPENDING_LIMIT_CODE } from "../core/spending.ts";
 import { cloudMode } from "./cloud-auth.ts";
 import { paperNotesFor, paperSearchSource } from "./papers.ts";
 import { lessonHasVideo, videoNotesFor } from "./video-notes.ts";
@@ -303,6 +305,7 @@ export async function handleChatInput(
 	buildAgent?: (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent,
 	sideContext: Pick<SideChatService, "snapshot"> = sideChats,
 ): Promise<Response> {
+	installSpending();
 	await reconcilePluginQuestionCompatibility(stores.chatStore, chatId);
 	const initialRecord = stores.chatStore.getChat(chatId);
 	if (!initialRecord) {
@@ -409,6 +412,15 @@ export async function handleChatInput(
 		const envelope = providerKeyMissingEnvelope(conversation.provider, ["strong"]);
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
+	}
+
+	// THE SPENDING GATE (docs/spending.md): past the person's monthly limit a
+	// new turn waits, before anything is saved — the same placement as the
+	// model and key gates. Subscriptions have no per-request charge and pass.
+	const spendRefusal = spendingRefusal(`${conversation.provider}:${conversation.id}`);
+	if (spendRefusal) {
+		console.info(`[chat ${chatId}] turn refused — monthly AI spending limit reached`);
+		return Response.json({ code: SPENDING_LIMIT_CODE, error: spendRefusal }, { status: 402 });
 	}
 
 	// THE COMPACTION GATE (owner round 14, 2026-10-05 — the structural

@@ -124,3 +124,5 @@ export * from "./study-time.ts";
 export * from "./reminders.ts";
 // study-plan.ts: a goal and a date, spread over study days around real progress. Pure, browser-safe.
 export * from "./study-plan.ts";
+// spending.ts (docs/spending.md): AI spending this month and the monthly limit. Pure, browser-safe.
+export * from "./spending.ts";

@@ -127,6 +127,9 @@ owner's account. Anthropic's terms don't allow a Claude Pro or Max login to serv
 people ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)), so
 a friend who wants Claude uses an Anthropic API key or their own provider.
 
+Everyone sees what their own AI use cost this month, and can set a monthly limit, in
+**Settings → AI spending** ([AI spending](spending.md)). Nobody sees anyone else's.
+
 ## What is private
 
 Each account runs as its own LearnHarness process with its own folder on the server. A

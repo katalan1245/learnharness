@@ -88,3 +88,4 @@ export { threeSource } from "../agent/animation-library.ts";
 export { handleProgressGet, handleStudyHeartbeat } from "./progress.ts";
 export { handleStudyPlanDelete, handleStudyPlanGet, handleStudyPlanPut } from "./study-plan.ts";
 export { handleRemindersGet, handleReminderDeviceLookup, handleReminderDeviceSave, handleReminderDeviceDelete, handleReminderTest, handleScheduledReminderAdd, handleScheduledReminderDelete } from "./reminders.ts";
+export { handleSpendingGet, handleSpendingPut, installSpending } from "./spending.ts";
