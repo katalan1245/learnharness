@@ -36,7 +36,6 @@ import {
 	ADMIN_ID,
 	AccountsStore,
 	MAX_PASSWORD_LENGTH,
-	PASS_ACCOUNT_MIN_PASSWORD,
 	accountFolder,
 	checkNewPassword,
 	checkUsername,
@@ -324,8 +323,6 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (body.password === undefined) return send(res, 200, { kind: link.kind, ...(username ? { username } : {}), ...(link.skipSitePassword ? { skipSitePassword: true } : {}) });
 		const password = checkNewPassword(body.password);
 		if ("error" in password) return send(res, 400, { error: password.error });
-		// These accounts can be signed in to without the site password, so they get a longer one.
-		if (link.skipSitePassword && password.password.length < PASS_ACCOUNT_MIN_PASSWORD) return send(res, 400, { error: `Use at least ${PASS_ACCOUNT_MIN_PASSWORD} characters.` });
 		const hash = await hashPassword(password.password);
 		let account: Account | { error: string };
 		if (link.kind === "invite") {
@@ -423,11 +420,10 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			});
 		}
 		if (parts.length === 1 && parts[0] === "invites" && method === "POST") {
-			const body = await readJson(req);
-			const skipSitePassword = body.skipSitePassword === true;
-			if (skipSitePassword && !who.owner) return send(res, 403, { error: "Only the owner can make a link that skips the site password." });
+			req.resume();
+			// Every invite skips the site password, works once and lasts 24 hours (Raz's choice).
 			if (store.list().length >= maxAccounts(env)) return send(res, 409, { error: `This server allows ${maxAccounts(env)} accounts besides yours (LH_MAX_ACCOUNTS).` });
-			const { token, link } = store.createLink("invite", undefined, { skipSitePassword });
+			const { token, link } = store.createLink("invite", undefined, { skipSitePassword: true });
 			return send(res, 200, { link, url: linkUrl(request, token) });
 		}
 		if (parts.length === 2 && parts[0] === "links" && method === "DELETE") {

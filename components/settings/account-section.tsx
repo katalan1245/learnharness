@@ -79,7 +79,7 @@ export function PeopleSection() {
 		load();
 	}
 
-	const invite = (pass = false) => act(async () => setNewLink({ url: (await api<{ url: string }>("/api/accounts/invites", { method: "POST", body: JSON.stringify(pass ? { skipSitePassword: true } : {}) })).url, pass }));
+	const invite = () => act(async () => setNewLink({ url: (await api<{ url: string }>("/api/accounts/invites", { method: "POST", body: "{}" })).url, pass: true }));
 	const reset = (id: string) => act(async () => setNewLink({ url: (await api<{ url: string }>(`/api/accounts/${id}/reset`, { method: "POST", body: "{}" })).url, pass: false }));
 	const setAdmin = (id: string, admin: boolean) => act(() => api(`/api/accounts/${id}/admin`, { method: "PUT", body: JSON.stringify({ admin }) }));
 	const revoke = (id: string) => act(() => api(`/api/accounts/links/${id}`, { method: "DELETE" }));
@@ -89,13 +89,8 @@ export function PeopleSection() {
 		<SettingsGroup label="Accounts">
 			<div className="flex flex-col gap-3" data-testid="accounts-admin">
 				{state && (
-					<SettingsRow label="Invite someone" hint={`Makes a one-time link for a new account. ${state.accounts.length} of ${state.maxAccounts} accounts used.`}>
+					<SettingsRow label="Invite someone" hint={`A link for one new account, for 24 hours. Your friend joins without the site password. ${state.accounts.length} of ${state.maxAccounts} accounts used.`}>
 						<Button size="sm" variant="outline" onClick={() => void invite()} disabled={state.accounts.length >= state.maxAccounts} data-testid="account-invite">Make link</Button>
-					</SettingsRow>
-				)}
-				{state?.you.owner && (
-					<SettingsRow label="Invite without the site password" hint="A one-time link for 24 hours. Your friend joins and keeps using the app on that device without ever typing the site password. Anyone who gets the link first can use it.">
-						<Button size="sm" variant="outline" onClick={() => void invite(true)} disabled={state.accounts.length >= state.maxAccounts} data-testid="account-invite-pass">Make link</Button>
 					</SettingsRow>
 				)}
 				{newLink && <NewLink url={newLink.url} pass={newLink.pass} onDone={() => setNewLink(null)} />}
@@ -132,7 +127,7 @@ export function PeopleSection() {
 				})}
 				{state && !state.you.owner && <p className="text-xs text-muted-foreground">As an admin you can invite people, make them admins, and remove regular accounts. Only {state.owner.username}, the owner, can reset passwords or change another admin's account.</p>}
 				{state && state.links.length > 0 && state.links.map((link) => (
-					<SettingsRow key={link.id} label={link.kind === "invite" ? (link.skipSitePassword ? "Open invite link (skips the site password)" : "Open invite link") : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
+					<SettingsRow key={link.id} label={link.kind === "invite" ? (link.skipSitePassword ? "Open invite link" : "Open invite link (older kind: needs the site password)") : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
 						<Button size="sm" variant="ghost" onClick={() => void revoke(link.id)}>Cancel link</Button>
 					</SettingsRow>
 				))}
