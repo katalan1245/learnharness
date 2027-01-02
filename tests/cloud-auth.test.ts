@@ -20,6 +20,7 @@ import {
 	LOGIN_WINDOW_MS,
 	loginClientKey,
 	LoginRateLimiter,
+	CLOUD_SECRET_ENV,
 	safeNextPath,
 	SESSION_COOKIE,
 	SESSION_MAX_AGE_SECONDS,
@@ -305,7 +306,7 @@ describe("login rate limiter", () => {
 describe("post-login destination", () => {
 	it("keeps same-site paths and drops everything else", () => {
 		assert.equal(safeNextPath("/chat/abc?x=1"), "/chat/abc?x=1");
-		for (const value of [undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "/login", "javascript:alert(1)"]) {
+		for (const value of [undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "/login", "javascript:alert(1)", "/.//evil.example", "/a/..//evil.example", "/./\\evil.example"]) {
 			assert.equal(safeNextPath(value), "/", String(value));
 		}
 	});
@@ -313,13 +314,13 @@ describe("post-login destination", () => {
 
 describe("secrets stay in the server", () => {
 	it("are stripped from CLI providers and the browser helper", () => {
-		const env = { PATH: "/bin", LH_SESSION_SECRET: SECRET, LH_PASSWORD_HASH: PASSWORD_HASH, CLAUDE_CODE_OAUTH_TOKEN: "kept-for-the-cli" };
+		const env = { PATH: "/bin", LH_SESSION_SECRET: SECRET, LH_PASSWORD_HASH: PASSWORD_HASH, LH_VAPID_PRIVATE_KEY: "push-key", CLAUDE_CODE_OAUTH_TOKEN: "kept-for-the-cli" };
 		const cli = externalCliEnv(env as unknown as NodeJS.ProcessEnv);
-		assert.equal(cli.LH_SESSION_SECRET, undefined);
-		assert.equal(cli.LH_PASSWORD_HASH, undefined);
-		assert.equal(cli.CLAUDE_CODE_OAUTH_TOKEN, "kept-for-the-cli");
 		const helper = browserServiceSpawnEnv(env);
-		assert.equal(helper.LH_SESSION_SECRET, undefined);
-		assert.equal(helper.LH_PASSWORD_HASH, undefined);
+		for (const name of CLOUD_SECRET_ENV) {
+			assert.equal(cli[name], undefined, name);
+			assert.equal(helper[name], undefined, name);
+		}
+		assert.equal(cli.CLAUDE_CODE_OAUTH_TOKEN, "kept-for-the-cli");
 	});
 });

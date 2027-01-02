@@ -4,9 +4,11 @@
  *
  * Deleted (folders inside the data directory, recreated empty):
  *   chats, graph (incl. session folders and imported notes), courses, jobs,
- *   uploads (files and papers), papers (highlights and notes), debug.
+ *   uploads (files and papers), papers (highlights and notes), debug,
+ *   progress (study time: the streak and the Progress page's minutes) and
+ *   video-notes (notes on a lesson's videos).
  * Kept: settings.json, graph/render-settings.json (the graph's settings
- * panel), prompts, themes, dictation models, plugins and their
+ * panel), prompts, themes, dictation models, reminder devices, plugins and their
  * data, provider keys (auth.json, outside the data dir), subscription
  * logins and the cloud password.
  *
@@ -24,7 +26,7 @@ import { abortJob } from "./jobs.ts";
 import { abortPluginWorkerActivity, pluginWorkerActivities } from "./plugin-worker-activity.ts";
 import { abortTurn, runningTurnChatIds } from "./turn-runs.ts";
 
-export const CLEARED_FOLDERS = ["chats", "graph", "courses", "jobs", "uploads", "papers", "debug"] as const;
+export const CLEARED_FOLDERS = ["chats", "graph", "courses", "jobs", "uploads", "papers", "debug", "progress", "video-notes"] as const;
 export const CLEAR_CONFIRMATION = "DELETE";
 
 export interface DataCounts {

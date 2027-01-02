@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SettingsRow } from "./controls.tsx";
+import { DailyBackups } from "./daily-backups.tsx";
 
 /** Cloud mode only (LH_CLOUD=1): download a backup of everything on the
  * server, or restore one onto a fresh server (the desktop → cloud migration;
@@ -47,10 +48,11 @@ export function DataSection() {
 
 	return (
 		<div className="flex flex-col gap-3" data-testid="data-section">
+			<DailyBackups onRestarted={() => void reloadWhenBack()} />
 			<SettingsRow label="Download backup" hint="Everything on this server: sessions, graph, flashcards, settings, uploads and provider keys. Keep it somewhere private.">
 				<Button asChild variant="outline" size="sm"><a href="/api/backup" download data-testid="backup-download">Download</a></Button>
 			</SettingsRow>
-			<SettingsRow label="Restore backup" hint="Only on a fresh server (no sessions yet), so nothing is overwritten. Use it once to bring your desktop data here.">
+			<SettingsRow label="Restore backup" hint="Only on a fresh server (no sessions yet), so nothing is overwritten. Use it to bring your desktop data here, or a downloaded or off-site copy onto a new server.">
 				<Button variant="outline" size="sm" disabled={busy} onClick={() => picker.current?.click()} data-testid="backup-restore">Choose file…</Button>
 			</SettingsRow>
 			<input ref={picker} type="file" accept=".zip,application/zip" hidden data-testid="backup-restore-input"
