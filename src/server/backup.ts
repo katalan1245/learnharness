@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Unzip, UnzipInflate, Zip, ZipDeflate } from "fflate";
 import { AUTH_FILE, LEDGER_FILES, PATHS } from "../../config.ts";
-import { cloudMode } from "./cloud-auth.ts";
+import { cloudMode, pluginInstallRefusal } from "./cloud-auth.ts";
 import { apiRequestRefusal, CLOUD_SIGN_IN_REQUIRED } from "./desktop-access.ts";
 
 export const BACKUP_MANIFEST = "learnharness-backup.json";
@@ -27,6 +27,13 @@ export const BACKUP_FORMAT = 1;
 export const CREDENTIAL_FILES = ["chatgpt-credentials.json", "github-copilot-credentials.json", "xai-credentials.json"] as const;
 export const MAX_RESTORE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 8 * 1024 * 1024 * 1024;
+
+/** With accounts, a friend's process gets LH_RESTORE_MAX_MB (their storage
+ *  limit), so a restore can't fill the disk everyone shares. */
+function restoreLimitBytes(fallback: number, env: Env = process.env): number {
+	const mb = Number(env.LH_RESTORE_MAX_MB);
+	return Number.isFinite(mb) && mb > 0 ? Math.min(fallback, mb * 1024 * 1024) : fallback;
+}
 const MAX_ENTRIES = 200_000;
 /** Exit code that makes "restart on failure" policies bring the server back. */
 export const RESTART_EXIT_CODE = 75;
@@ -202,7 +209,7 @@ export async function extract(zipFile: string, staging: string): Promise<{ manif
 			if (failure) return;
 			if (error) { failure = new RestoreError("The backup file is damaged."); fs.closeSync(fd); return; }
 			expanded += chunk.byteLength;
-			if (expanded > MAX_EXPANDED_BYTES) { failure = new RestoreError("This backup expands to more than the server allows."); fs.closeSync(fd); return; }
+			if (expanded > restoreLimitBytes(MAX_EXPANDED_BYTES)) { failure = new RestoreError("This backup expands to more than the server allows."); fs.closeSync(fd); return; }
 			fs.writeSync(fd, chunk);
 			if (final) fs.closeSync(fd);
 		};
@@ -252,7 +259,7 @@ export async function handleBackupRestore(request: Request, options: RestoreOpti
 	fs.mkdirSync(/* turbopackIgnore: true */ work, { recursive: true, mode: 0o700 });
 	try {
 		const zipFile = path.join(/* turbopackIgnore: true */ work, "backup.zip");
-		await receiveBody(request, zipFile, options.maxBytes ?? MAX_RESTORE_BYTES);
+		await receiveBody(request, zipFile, options.maxBytes ?? restoreLimitBytes(MAX_RESTORE_BYTES, env));
 		const staging = path.join(/* turbopackIgnore: true */ work, "staging");
 		const { manifest, files } = await extract(zipFile, staging);
 		if (!manifest) throw new RestoreError("Not a LearnHarness backup (no learnharness-backup.json).");
@@ -263,7 +270,9 @@ export async function handleBackupRestore(request: Request, options: RestoreOpti
 		const stagedData = path.join(/* turbopackIgnore: true */ staging, "data");
 		fs.mkdirSync(/* turbopackIgnore: true */ paths.data, { recursive: true });
 		if (fs.existsSync(/* turbopackIgnore: true */ stagedData)) {
-			for (const child of fs.readdirSync(/* turbopackIgnore: true */ stagedData)) replace(path.join(/* turbopackIgnore: true */ stagedData, child), path.join(/* turbopackIgnore: true */ paths.data, child));
+			// With accounts, only the admin may bring community plugins (code) onto the server.
+			const skipPlugins = pluginInstallRefusal(request, env) !== null;
+			for (const child of fs.readdirSync(/* turbopackIgnore: true */ stagedData)) if (!(skipPlugins && child === "plugins")) replace(path.join(/* turbopackIgnore: true */ stagedData, child), path.join(/* turbopackIgnore: true */ paths.data, child));
 		}
 		for (const name of ["auth.json", ...CREDENTIAL_FILES]) {
 			const staged = path.join(/* turbopackIgnore: true */ staging, "top", name);
