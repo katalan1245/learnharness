@@ -170,6 +170,8 @@ describe("off-site", () => {
 		assert.equal(c.prefix, "users/u1/");
 		assert.equal(c.region, "auto");
 		assert.match(offsiteConfig({ ...full, LH_BACKUP_PREFIX: "../x" }) as string, /\.\./);
+		assert.equal((offsiteConfig({ ...full, LH_BACKUP_S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com" }) as OffsiteConfig).region, "us-west-004");
+		assert.equal((offsiteConfig({ ...full, LH_BACKUP_S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com", LH_BACKUP_S3_REGION: "x" }) as OffsiteConfig).region, "x");
 	});
 
 	it("signs like AWS's published Signature V4 example", () => {

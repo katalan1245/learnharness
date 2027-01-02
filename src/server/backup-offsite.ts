@@ -1,12 +1,12 @@
 /**
  * Off-site copies of the daily backup (docs/backups.md): an upload to any
- * S3-compatible storage (Cloudflare R2, Backblaze B2, AWS S3, MinIO…).
+ * S3-compatible storage (Backblaze B2, Cloudflare R2, AWS S3, MinIO…).
  *
  * Configured only by the server's environment, never in the repo:
- *   LH_BACKUP_S3_ENDPOINT    https://<account>.r2.cloudflarestorage.com (or any S3 endpoint)
+ *   LH_BACKUP_S3_ENDPOINT    e.g. https://s3.us-west-004.backblazeb2.com (or any S3 endpoint)
  *   LH_BACKUP_S3_BUCKET      bucket name
  *   LH_BACKUP_S3_ACCESS_KEY_ID / LH_BACKUP_S3_SECRET_ACCESS_KEY
- *   LH_BACKUP_S3_REGION      optional, default "auto" (R2); e.g. "us-east-1" for AWS
+ *   LH_BACKUP_S3_REGION      optional: read from a B2 endpoint, else "auto" (R2); e.g. "us-east-1" for AWS
  *   LH_BACKUP_PREFIX         optional key prefix, e.g. "users/<id>/" per account
  *   LH_BACKUP_PASSPHRASE     required: off-site copies are always encrypted
  *   LH_BACKUP_OFFSITE_KEEP   copies kept there per account, default 14 (older ones are deleted)
@@ -59,7 +59,8 @@ export function offsiteConfig(env: Env = process.env): OffsiteConfig | string | 
 		bucket: bucket!,
 		accessKeyId: accessKeyId!,
 		secretAccessKey: secretAccessKey!,
-		region: env.LH_BACKUP_S3_REGION?.trim() || "auto",
+		// Backblaze B2 names its region in the endpoint (s3.us-west-004.backblazeb2.com).
+		region: env.LH_BACKUP_S3_REGION?.trim() || /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/.exec(url.hostname)?.[1] || "auto",
 		prefix,
 		passphrase: env.LH_BACKUP_PASSPHRASE!,
 	};
