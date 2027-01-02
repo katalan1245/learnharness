@@ -100,6 +100,27 @@ export function verifyGateToken(token: string | undefined | null, env: Env = pro
 	return matches(sign(parts.slice(0, 3).join("."), hmacKey(env, `gate:${(env.LH_PASSWORD_HASH ?? "").trim()}`)), parts[3]!);
 }
 
+const ACCOUNT_GATE_VERSION = "ga1";
+
+/** The site password pass for a device of an account that joined with a pass link. It is
+ *  tied to that account: removing the account (or the flag) ends it. */
+export function createAccountGateToken(account: { id: string; createdAt: string }, env: Env = process.env, now: number = Date.now()): string {
+	const expires = Math.floor(now / 1000) + SESSION_MAX_AGE_SECONDS;
+	const payload = `${ACCOUNT_GATE_VERSION}.${account.id}.${expires}.${randomBytes(9).toString("base64url")}`;
+	return `${payload}.${sign(payload, hmacKey(env, `gate-account:${account.id}:${account.createdAt}`))}`;
+}
+
+export function verifyAccountGateToken(token: string | undefined | null, store: AccountsStore, env: Env = process.env, now: number = Date.now()): boolean {
+	if (!token || token.length > 512) return false;
+	const parts = token.split(".");
+	if (parts.length !== 5 || parts[0] !== ACCOUNT_GATE_VERSION) return false;
+	const expires = Number(parts[2]);
+	if (!Number.isSafeInteger(expires) || expires * 1000 <= now) return false;
+	const account = store.byId(parts[1]!);
+	if (!account || account.skipsSitePassword !== true) return false;
+	return matches(sign(parts.slice(0, 4).join("."), hmacKey(env, `gate-account:${account.id}:${account.createdAt}`)), parts[4]!);
+}
+
 export function gateCookie(token: string, secure: boolean): string {
 	return `${GATE_COOKIE}=${token}; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }

@@ -45,7 +45,7 @@ import {
 import { ChildManager, accountsRoot, type ChildAccount } from "./children.ts";
 import { HARD_CEILING, SMALL_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
 import { alwaysPublic, gatePage } from "./gate-page.ts";
-import { GATE_COOKIE, cookieValue, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
+import { GATE_COOKIE, cookieValue, createAccountGateToken, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountGateToken, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
 
 type Env = Record<string, string | undefined>;
 const MAX_BODY_BYTES = 8 * 1024;
@@ -126,7 +126,7 @@ function readForm(req: http.IncomingMessage): Promise<URLSearchParams> {
 const PAGE_HEADERS = {
 	"Content-Type": "text/html; charset=utf-8",
 	"Cache-Control": "no-store",
-	"Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'",
+	"Content-Security-Policy": "default-src 'none'; connect-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'",
 	"X-Frame-Options": "DENY",
 	// Not no-referrer: with it, browsers send "Origin: null" on the page's own form, which the
 	// cross-site check below must refuse.
@@ -180,7 +180,10 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	function gatePassed(request: Request, who: SignedIn | null = signedIn(request)): boolean {
 		if (who) return true;
 		const cookies = request.headers.get("cookie");
-		if (verifyGateToken(cookieValue(cookies, GATE_COOKIE), env)) return true;
+		const gate = cookieValue(cookies, GATE_COOKIE);
+		if (verifyGateToken(gate, env)) return true;
+		// A device of a friend who joined with a link that skips the site password.
+		if (verifyAccountGateToken(gate, store, env)) return true;
 		const old = sessionCookieValue(cookies);
 		return !!old && old.startsWith("v1.") && verifySessionToken(old, env);
 	}
@@ -268,10 +271,25 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (wait > 0) { req.resume(); return sendPage(res, 429, gatePage("Too many attempts. Try again later."), { "Retry-After": String(wait) }); }
 		const form = await readForm(req);
 		const password = form.get("password") ?? "";
+		const username = (form.get("username") ?? "").trim().toLowerCase();
 		const rawHash = form.get("hash") ?? "";
 		const hash = /^#[A-Za-z0-9_-]{1,128}$/.test(rawHash) ? rawHash : "";
 		const path = safeNextPath(form.get("next"));
 		const nextPath = path.startsWith("/api/") ? "/" : path;
+		if (username) {
+			// Friends who joined with a pass link sign in here with their own password.
+			const account = store.byUsername(username);
+			const ok = !!password && password.length <= MAX_PASSWORD_LENGTH && await checkPassword(password, account?.skipsSitePassword ? account.passwordHash : undefined);
+			if (!ok || !account) {
+				limiter.recordFailure(key);
+				return sendPage(res, 401, gatePage("Wrong username or password.", { next: nextPath, hash, own: true }));
+			}
+			limiter.recordSuccess(key);
+			const secure = requestIsHttps(request, env);
+			res.writeHead(303, { Location: nextPath + hash, "Cache-Control": "no-store", "Set-Cookie": [cookieFor(request, account.id, account.passwordHash), gateCookie(createAccountGateToken(account, env), secure)] });
+			res.end();
+			return;
+		}
 		if (!password || password.length > MAX_PASSWORD_LENGTH || !(await checkPassword(password, env.LH_PASSWORD_HASH))) {
 			limiter.recordFailure(key);
 			return sendPage(res, 401, gatePage("Wrong password.", { next: nextPath, hash }));
@@ -285,19 +303,24 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	// ─── Invite and reset links ───────────────────────────────────────────
 
 	async function invite(req: http.IncomingMessage, res: http.ServerResponse, request: Request): Promise<void> {
-		if (!gatePassed(request)) return send(res, 401, { error: "Enter the site password first." });
+		const passed = gatePassed(request);
 		const key = `invite:${loginClientKey(request, env)}`;
 		const wait = limiter.retryAfter(key);
-		if (wait > 0) return send(res, 429, { error: "Too many attempts. Try again later." }, { "Retry-After": String(wait) });
+		if (wait > 0) { req.resume(); return send(res, 429, { error: "Too many attempts. Try again later." }, { "Retry-After": String(wait) }); }
 		const body = await readJson(req);
 		const link = store.findLink(body.token);
+		// Without the site password, only a pass invite works; anything else looks the same.
+		if (!passed && !(link?.kind === "invite" && link.skipSitePassword === true)) {
+			if (!link) limiter.recordFailure(key);
+			return send(res, 401, { error: "Enter the site password first." });
+		}
 		if (!link) {
 			limiter.recordFailure(key);
 			return send(res, 404, { error: "This link has expired or was already used. Ask for a new one." });
 		}
 		const username = link.kind === "reset" ? store.byId(link.accountId ?? "")?.username : undefined;
 		// Without a password this is the page asking what the link is for.
-		if (body.password === undefined) return send(res, 200, { kind: link.kind, ...(username ? { username } : {}) });
+		if (body.password === undefined) return send(res, 200, { kind: link.kind, ...(username ? { username } : {}), ...(link.skipSitePassword ? { skipSitePassword: true } : {}) });
 		const password = checkNewPassword(body.password);
 		if ("error" in password) return send(res, 400, { error: password.error });
 		const hash = await hashPassword(password.password);
@@ -312,7 +335,10 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if ("error" in account) return send(res, 409, { error: account.error });
 		limiter.recordSuccess(key);
 		console.log(`[front door] ${link.kind === "invite" ? "New account" : "New password for"} ${account.username}.`);
-		send(res, 200, { ok: true, username: account.username }, { "Set-Cookie": cookieFor(request, account.id, account.passwordHash) });
+		const cookies = [cookieFor(request, account.id, account.passwordHash)];
+		// This device keeps skipping the site password, for as long as the account exists.
+		if (account.skipsSitePassword) cookies.push(gateCookie(createAccountGateToken(account, env), requestIsHttps(request, env)));
+		send(res, 200, { ok: true, username: account.username }, { "Set-Cookie": cookies });
 	}
 
 	// ─── Accounts API ─────────────────────────────────────────────────────
@@ -394,8 +420,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			});
 		}
 		if (parts.length === 1 && parts[0] === "invites" && method === "POST") {
+			const body = await readJson(req);
+			const skipSitePassword = body.skipSitePassword === true;
+			if (skipSitePassword && !who.owner) return send(res, 403, { error: "Only the owner can make a link that skips the site password." });
 			if (store.list().length >= maxAccounts(env)) return send(res, 409, { error: `This server allows ${maxAccounts(env)} accounts besides yours (LH_MAX_ACCOUNTS).` });
-			const { token, link } = store.createLink("invite");
+			const { token, link } = store.createLink("invite", undefined, { skipSitePassword });
 			return send(res, 200, { link, url: linkUrl(request, token) });
 		}
 		if (parts.length === 2 && parts[0] === "links" && method === "DELETE") {
@@ -557,6 +586,8 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		}
 		if (pathname === "/api/auth/site" && method === "POST") return siteForm(req, res, request);
 		if (pathname === "/api/auth/login" && method === "POST") return login(req, res, request);
+		// Checks the site password itself: a link that skips it works without.
+		if (pathname === "/api/auth/invite" && method === "POST") return invite(req, res, request);
 		// Everything else waits for the site password: pages, scripts, the sign-in page, the API.
 		const who = signedIn(request);
 		const gate = gatePassed(request, who);
@@ -567,7 +598,6 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			return send(res, 401, { error: "Enter the site password first." });
 		}
 		if (pathname === "/api/auth/logout" && method === "POST") return logout(res, request);
-		if (pathname === "/api/auth/invite" && method === "POST") return invite(req, res, request);
 		if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return send(res, 404, { error: "Not found." });
 		if (pathname === "/api/accounts" || pathname.startsWith("/api/accounts/")) return accountsApi(req, res, request, pathname);
 		// Only the front door talks to these (children.ts).
