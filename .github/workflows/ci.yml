@@ -50,6 +50,9 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      # Electron fetches its binary on first use, not at npm ci; fetch it here
+      # so no test pays for the download inside its own timeout.
+      - run: node node_modules/electron/install.js
       - run: npm run plugins:setup
       # Same command as `npm test`, with the shard flag before the file list
       # (after it, node passes the flag to the tests instead).
