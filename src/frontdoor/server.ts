@@ -10,6 +10,7 @@
  * exactly as the single-user server did.
  */
 import http from "node:http";
+import path from "node:path";
 import type { Duplex } from "node:stream";
 import {
 	ACCOUNT_ADMIN_HEADER,
@@ -43,6 +44,7 @@ import {
 	type Account,
 } from "./accounts.ts";
 import { ChildManager, accountsRoot, type ChildAccount } from "./children.ts";
+import { diskUse, type OffsiteSync } from "./offsite.ts";
 import { HARD_CEILING, SMALL_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
 import { alwaysPublic, gatePage } from "./gate-page.ts";
 import { GATE_COOKIE, cookieValue, createAccountGateToken, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountGateToken, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
@@ -59,6 +61,8 @@ export interface FrontDoorOptions {
 	children: ChildManager;
 	limiter?: LoginRateLimiter;
 	storage?: StorageMeter;
+	/** Sends every account's backups off-site (offsite.ts); the People page shows when. */
+	offsite?: OffsiteSync;
 }
 
 class HttpError extends Error {
@@ -150,6 +154,22 @@ function sendPage(res: http.ServerResponse, status: number, html: string, header
 function normalizedPath(url: string | undefined): string {
 	const pathname = (url ?? "/").split("?")[0]!.split("#")[0]!;
 	return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+/** Whether the app would route this URL to one of its internal routes, the
+ *  way Next reads the path: percent-decoded (again, against double encoding),
+ *  backslashes as slashes, repeated slashes and dot segments collapsed. A path
+ *  that doesn't decode counts as internal, so it is refused. */
+export function internalPath(url: string | undefined): boolean {
+	let pathname = (url ?? "/").split("?")[0]!.split("#")[0]!;
+	for (let i = 0; i < 3; i++) {
+		let decoded: string;
+		try { decoded = decodeURIComponent(pathname); } catch { return true; }
+		if (decoded === pathname) break;
+		pathname = decoded;
+	}
+	const collapsed = path.posix.normalize(`/${pathname.replace(/\\/g, "/")}`).replace(/\/+$/, "").toLowerCase();
+	return collapsed === "/api/internal" || collapsed.startsWith("/api/internal/");
 }
 
 export function createFrontDoor(options: FrontDoorOptions): http.Server {
@@ -409,13 +429,18 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		};
 
 		if (parts.length === 0 && method === "GET") {
+			const disk = diskUse(accountsRoot(env));
+			const sentOffsite = (id: string) => options.offsite?.status(id) ?? {};
 			return send(res, 200, {
+				disk: disk && { totalMB: mb(disk.totalBytes), usedMB: mb(disk.usedBytes), freeMB: mb(disk.freeBytes), warn: disk.warn },
+				offsite: (() => { const config = options.offsite?.config(); return config ? (typeof config === "string" ? { state: "misconfigured", error: config } : { state: "set-up", bucket: config.bucket }) : { state: "not-set-up" }; })(),
+				ownerOffsite: sentOffsite(ADMIN_ID),
 				admin: { username: store.ownerUsername() },
 				owner: { username: store.ownerUsername() },
 				you: { id: who.id, owner: who.owner },
 				maxAccounts: maxAccounts(env),
 				storageLimitMB: mb(storageLimitBytes(env)),
-				accounts: store.list().map((account) => ({ id: account.id, username: account.username, createdAt: account.createdAt, admin: account.admin === true, running: children.running(account.id), storageMB: mb(storage.used(folderOf(account.id))) })),
+				accounts: store.list().map((account) => ({ id: account.id, username: account.username, createdAt: account.createdAt, admin: account.admin === true, running: children.running(account.id), storageMB: mb(storage.used(folderOf(account.id))), offsite: sentOffsite(account.id) })),
 				links: store.openLinks().map((link) => ({ ...link, username: link.accountId ? store.byId(link.accountId)?.username : undefined })),
 			});
 		}
@@ -600,7 +625,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return send(res, 404, { error: "Not found." });
 		if (pathname === "/api/accounts" || pathname.startsWith("/api/accounts/")) return accountsApi(req, res, request, pathname);
 		// Only the front door talks to these (children.ts).
-		if (pathname === "/api/internal" || pathname.startsWith("/api/internal/")) return send(res, 404, { error: "Not found." });
+		if (internalPath(req.url)) return send(res, 404, { error: "Not found." });
 		return forward(req, res, request, who, gate);
 	}
 

@@ -8,6 +8,7 @@ import path from "node:path";
 import { cloudConfigError } from "../server/cloud-auth.ts";
 import { AccountsStore } from "./accounts.ts";
 import { ChildManager, accountsRoot, prepareVolume, separateUsers } from "./children.ts";
+import { OffsiteSync } from "./offsite.ts";
 import { createFrontDoor } from "./server.ts";
 
 const env = process.env;
@@ -40,7 +41,13 @@ children.startIdleTimer();
 // The admin's process starts right away, so reminders and the health check work from boot.
 children.ensure({ id: "admin", username: store.ownerUsername() }).catch((error) => console.error("[front door]", error));
 
-const server = createFrontDoor({ env, store, children });
+// Every account's copies go off-site from here, so no account's process holds the keys.
+const offsite = new OffsiteSync({ env, accounts: () => store.list().map((account) => ({ id: account.id, username: account.username, uid: account.uid })) });
+const offsiteSetup = offsite.config();
+console.log(`[front door] Off-site backups: ${offsiteSetup === null ? "not set up" : typeof offsiteSetup === "string" ? offsiteSetup : `every account, to ${offsiteSetup.bucket}`}.`);
+offsite.start();
+
+const server = createFrontDoor({ env, store, children, offsite });
 const port = Number(env.PORT) || 3000;
 const host = env.HOSTNAME || "0.0.0.0";
 server.listen(port, host, () => console.log(`[front door] Listening on http://${host}:${port}`));
@@ -52,6 +59,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 		stopping = true;
 		console.log(`[front door] ${signal}: stopping every account's process.`);
 		server.close();
+		offsite.stop();
 		children.closeAll().finally(() => process.exit(0));
 	});
 }

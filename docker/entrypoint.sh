@@ -5,12 +5,19 @@ set -eu
 mkdir -p /data/data /data/home /data/users /data/shares
 # Hosting platforms often mount a fresh volume owned by root.
 if [ "$(id -u)" = "0" ]; then
-	for dir in /data /data/data /data/home /data/users /data/shares; do
-		if [ "$(stat -c %U "$dir")" != "node" ]; then
-			chown -R node:node /data
-			break
-		fi
+	# The owner's own folders belong to "node" (friends' folders are the front door's job).
+	for dir in /data/data /data/home; do
+		if [ "$(stat -c %U "$dir")" != "node" ]; then chown -R node:node "$dir"; fi
 	done
+	# The top of the volume is root's, and the node group may add files there. The sticky bit
+	# means only a file's owner may rename or delete it, so the owner's server can't move
+	# root's accounts.json, users/ or backup reports (src/frontdoor/children.ts keeps it so).
+	if [ "$(stat -c '%U:%G %a' /data)" != "root:node 1775" ]; then
+		chown root:node /data
+		chmod 1775 /data
+	fi
+	# Everyone's shared courses; as the front door sets it.
+	chmod 1777 /data/shares
 fi
 
 # Accounts are on by default (docs/accounts.md); LH_ACCOUNTS=off is the

@@ -147,7 +147,7 @@ describe("sign-in cookies", () => {
 describe("an account's process", () => {
 	const serverEnv = {
 		PATH: "/usr/bin", LH_PASSWORD_HASH: "hash", LH_SESSION_SECRET: SECRET, CLAUDE_CODE_OAUTH_TOKEN: "claude-token",
-		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b", LH_BACKUP_DIR: "/data/backups", LH_BACKUP_PASSPHRASE: "p", LH_BACKUP_KEEP: "2", LH_ADMIN_PASSWORD_HASH: "h",
+		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b", LH_BACKUP_S3_SECRET_ACCESS_KEY: "s3-secret", LH_BACKUP_DIR: "/data/backups", LH_BACKUP_PASSPHRASE: "p", LH_BACKUP_KEEP: "2", LH_ADMIN_PASSWORD_HASH: "h",
 		LH_DATA_DIR: "/data/data", LH_AUTH_FILE: "/data/auth.json", HOME: "/data/home", LH_ACCOUNTS_ROOT: "/data",
 	};
 
@@ -160,8 +160,10 @@ describe("an account's process", () => {
 		assert.equal(env.LH_DATA_DIR, "/data/users/abcdef123456/data");
 		assert.equal(env.LH_AUTH_FILE, "/data/users/abcdef123456/auth.json");
 		assert.equal(env.HOME, "/data/users/abcdef123456/home");
-		assert.equal(env.LH_BACKUP_PREFIX, "users/abcdef123456/");
-		assert.equal(env.LH_BACKUP_S3_BUCKET, undefined, "off-site keys stay with the owner");
+		assert.equal(env.LH_BACKUP_PREFIX, undefined);
+		assert.equal(env.LH_BACKUP_S3_BUCKET, undefined, "off-site keys stay in the front door");
+		assert.equal(env.LH_BACKUP_OFFSITE, "front-door");
+		assert.equal(env.LH_BACKUP_OFFSITE_REPORT, "/data/offsite-reports/abcdef123456.json");
 		assert.equal(env.LH_BACKUP_PASSPHRASE, undefined);
 		assert.equal(env.LH_BACKUP_KEEP, "2");
 		assert.equal(env.LH_RESTORE_MAX_MB, "300");
@@ -180,7 +182,9 @@ describe("an account's process", () => {
 		assert.equal(env.LH_SESSION_SECRET, undefined);
 		assert.deepEqual(accountPaths({ id: ADMIN_ID, username: "raz" }, serverEnv), { data: "/data/data", authFile: "/data/auth.json", home: "/data/home" });
 		assert.equal(env.LH_BACKUP_PREFIX, undefined);
-		assert.equal(env.LH_BACKUP_PASSPHRASE, "p", "the owner keeps off-site backups");
+		assert.equal(env.LH_BACKUP_PASSPHRASE, undefined, "the owner's process is like any other: the front door sends its copies");
+		assert.equal(env.LH_BACKUP_S3_SECRET_ACCESS_KEY, undefined);
+		assert.equal(env.LH_BACKUP_OFFSITE, "front-door");
 		assert.equal(env.LH_ADMIN_PASSWORD_HASH, undefined);
 	});
 
@@ -223,7 +227,7 @@ describe("the front door", () => {
 		store = new AccountsStore(root, env);
 		store.ensureStarted();
 		prepareVolume(env);
-		children = new ChildManager({ env, serverScript: path.resolve("tests/fixtures/frontdoor/echo-server.mjs"), log: () => {} });
+		children = new ChildManager({ env, serverScript: path.resolve("tests/fixtures/frontdoor/echo-server.mjs"), log: (l) => { if (process.env.DEBUG_FD) console.error(l); } });
 		server = createFrontDoor({ env, store, children, limiter: new LoginRateLimiter(), storage: meter });
 		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 		base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -307,8 +311,11 @@ describe("the front door", () => {
 
 		// Friends can't manage accounts.
 		assert.equal((await fetch(`${base}/api/accounts`, { headers: { cookie: friendCookie } })).status, 403);
-		const list = await (await fetch(`${base}/api/accounts`, { headers: { cookie: adminCookie } })).json() as { accounts: { username: string }[] };
+		const list = await (await fetch(`${base}/api/accounts`, { headers: { cookie: adminCookie } })).json() as { accounts: { username: string; offsite: object }[]; disk: { totalMB: number; freeMB: number; warn: boolean } | null; offsite: { state: string } };
 		assert.deepEqual(list.accounts.map((a) => a.username), ["dana"]);
+		assert.ok(list.disk && list.disk.totalMB > 0 && typeof list.disk.warn === "boolean", "the People page shows the disk");
+		assert.equal(list.offsite.state, "not-set-up");
+		assert.deepEqual(list.accounts[0]!.offsite, {});
 	});
 
 	it("shows only the site-password page without the site password, at every address", async () => {
@@ -579,12 +586,17 @@ describe("the front door", () => {
 		assert.equal(await call("/api/accounts", "GET", danaCookie), 403);
 	});
 
-	it("pauses an idle friend's process but never the admin's", async () => {
+	it("pauses an idle friend's process but never the admin's", async (t) => {
 		const dana = store.byUsername("dana")!;
 		assert.ok(children.running(dana.id));
+		const printed: string[] = [];
+		const write = process.stdout.write.bind(process.stdout);
+		t.mock.method(process.stdout, "write", (chunk: string | Uint8Array, ...rest: unknown[]) => { printed.push(String(chunk)); return (write as (...a: unknown[]) => boolean)(chunk, ...rest); });
 		const stopped = await children.sweep(Date.now() + 21 * 60_000);
 		assert.ok(stopped.includes(dana.id));
 		assert.ok(!stopped.includes(ADMIN_ID));
 		assert.equal(children.running(dana.id), false);
+		// It asked for a copy first, signed in as dana (handlePauseBackup decides whether one is due).
+		assert.ok(printed.some((line) => line.includes("[dana] pause backup for dana")), printed.join(""));
 	});
 });

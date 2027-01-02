@@ -16,6 +16,8 @@ export interface BackupOverview {
 	copies: BackupCopyView[];
 	status: { lastAttemptAt?: string; lastSuccessAt?: string; lastError?: string; offsite?: { lastAt?: string; lastError?: string } };
 	offsite: { state: "not-set-up" } | { state: "misconfigured"; error: string } | { state: "set-up"; host: string; bucket: string };
+	/** With accounts: the newest copy waits for the server's next off-site pass (a few minutes). */
+	offsitePending?: boolean;
 }
 
 const KIND_LABEL: Record<BackupCopyView["kind"], string> = { daily: "Daily", manual: "Manual", "before-restore": "Before restore" };
@@ -39,6 +41,7 @@ export function offsiteLine(view: BackupOverview): { text: string; error: boolea
 	if (view.offsite.state === "misconfigured") return { text: view.offsite.error, error: true };
 	const last = view.status.offsite;
 	if (last?.lastError) return { text: `Off-site upload failed: ${last.lastError}`, error: true };
+	if (view.offsitePending) return { text: `The newest copy goes to ${view.offsite.bucket}, encrypted, within a few minutes.${last?.lastAt ? ` The last one went ${lowerFirst(formatWhen(last.lastAt))}.` : ""}`, error: false };
 	if (last?.lastAt) return { text: `Encrypted copy sent to ${view.offsite.bucket} ${lowerFirst(formatWhen(last.lastAt))}. The newest ${view.offsiteKeep} are kept there.`, error: false };
 	return { text: `Off-site storage is set up (${view.offsite.bucket}). The next backup is sent there, encrypted.`, error: false };
 }

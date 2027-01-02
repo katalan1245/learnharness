@@ -160,11 +160,18 @@ Each process needs memory: plan on roughly 0.5 to 1 GB for each person using it 
 same time, and grow the volume as people add papers.
 
 **Settings → Data → Download backup** saves only the signed-in person's own data. Daily
-copies work the same way: each friend's stay in their own folder (and count toward their
-storage limit). Off-site copies are made for the owner only: the off-site keys and the
-backup passphrase are never given to friends' processes, because anyone holding them could
-read the owner's copies. To keep everyone's data off-site too, back up the whole `/data`
-volume. A friend can restore at most their storage limit.
+copies work the same way for everyone: each person's stay in their own folder (a friend's
+count toward their storage limit), and a friend's process also makes one when it pauses,
+unless it made one in the last 6 hours. When off-site storage is set up, every account's
+newest copy goes to the bucket, encrypted, within a few minutes, under `users/<id>/`, and
+the accounts file and the study groups go to `accounts/` whenever they change. The owner's account is treated
+like any other. The front door does the uploads, so no account's process, the owner's
+included, ever holds the storage keys or the passphrase. See [Backups](backups.md).
+
+**Settings → People** shows how full the server's disk is, and warns when it is 80% full
+or has less than 100 MB left. Each person's row says when their last off-site copy went.
+
+A friend can restore at most their storage limit.
 
 ### Variables
 
