@@ -18,7 +18,7 @@ env:
 
 jobs:
   quality:
-    name: Typecheck, tests, lint
+    name: Typecheck, lint
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -30,19 +30,40 @@ jobs:
       - run: npm ci
       - run: npm run plugins:setup
       - run: npm run typecheck
-      - run: npm test
       - run: python3 -B -m unittest discover -s tests/skills -v
       - run: npm run lint
+
+  # The unit tests took ~10 minutes in one job (549 files, 4 cores), so they
+  # run as 4 parallel shards. Every test file still runs, in exactly one shard.
+  tests:
+    name: Tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup
+      # Same command as `npm test`, with the shard flag before the file list
+      # (after it, node passes the flag to the tests instead).
+      - run: NODE_ENV=test npx tsx --test --test-shard=${{ matrix.shard }}/4 tests/*.test.ts tests/*.test.tsx
 
   standalone:
     name: Standalone (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
+        # No Mac here: GitHub's free Apple Silicon runners were rarely free,
+        # so the job sat in the queue and was cancelled. The release
+        # workflow still builds and checks the Mac app.
         include:
-          # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
-          - os: macos-15
-            platform: mac-arm64
           - os: windows-2025
             platform: windows-x64
           - os: ubuntu-24.04
