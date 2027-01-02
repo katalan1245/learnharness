@@ -39,11 +39,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # GitHub's free Apple Silicon runners are often full, so the Mac job
-        # waited in the queue until it was cancelled on almost every run.
-        # The Mac build now runs only when CI is started by hand
-        # (Actions > CI > Run workflow). Releases still build the Mac app.
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"os":"macos-15","platform":"mac-arm64"},{"os":"windows-2025","platform":"windows-x64"},{"os":"ubuntu-24.04","platform":"linux-x64"}]' || '[{"os":"windows-2025","platform":"windows-x64"},{"os":"ubuntu-24.04","platform":"linux-x64"}]') }}
+        # No Mac here: GitHub's free Apple Silicon runners were rarely free,
+        # so the job sat in the queue and was cancelled. The release
+        # workflow still builds and checks the Mac app.
+        include:
+          - os: windows-2025
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -63,9 +66,6 @@ jobs:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
       - run: npm run build
-        env:
-          # Next's type check ran out of memory on the 7 GB macOS runner.
-          NODE_OPTIONS: --max-old-space-size=5120
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
       # Plan map labels fit their boxes in real Chrome, in any font (#671).
