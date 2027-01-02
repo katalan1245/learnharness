@@ -85,4 +85,4 @@ export { CLEAR_CONFIRMATION, CLEARED_FOLDERS, clearLearningData, dataCounts, han
 export { threeSource } from "../agent/animation-library.ts";
 export { handleProgressGet, handleStudyHeartbeat } from "./progress.ts";
 export { handleStudyPlanDelete, handleStudyPlanGet, handleStudyPlanPut } from "./study-plan.ts";
-export { handleRemindersGet, handleReminderDeviceLookup, handleReminderDeviceSave, handleReminderDeviceDelete, handleReminderTest } from "./reminders.ts";
+export { handleRemindersGet, handleReminderDeviceLookup, handleReminderDeviceSave, handleReminderDeviceDelete, handleReminderTest, handleScheduledReminderAdd, handleScheduledReminderDelete } from "./reminders.ts";

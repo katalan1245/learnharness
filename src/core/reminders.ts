@@ -137,3 +137,24 @@ export function weeklyMessage(week: WeeklySummary): ReminderMessage | null {
 		tag: "lh-weekly",
 	};
 }
+
+/** How late a scheduled reminder may still go (after a server restart, say).
+ *  Later than this it is dropped: a reminder hours late is noise. */
+export const SCHEDULED_GRACE_MINUTES = 60;
+
+/**
+ * A one-off reminder the learner scheduled. It goes on any day (no back-off,
+ * no "already studied" rule: the learner asked for it). With a note, the note
+ * is the title and the usual reminder is the body; without one, it says what
+ * the daily reminder would say, or just "Time to study".
+ */
+export function scheduledMessage(id: string, note: string, daily: ReminderMessage | null): ReminderMessage {
+	const tag = `lh-scheduled-${id}`;
+	const text = note.trim();
+	if (text) {
+		const body = daily ? [daily.title, daily.body].filter(Boolean).join("\n") : "Your scheduled reminder.";
+		return { title: text, body, url: daily?.url ?? "/progress", tag };
+	}
+	if (daily) return { ...daily, tag };
+	return { title: "Time to study", body: "Your scheduled reminder.", url: "/progress", tag };
+}

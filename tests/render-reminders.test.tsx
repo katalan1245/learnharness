@@ -6,7 +6,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { applicationServerKey, deviceLabel, reminderSupport, RemindersPanel, type SupportProbe } from "../components/settings/reminders-section.tsx";
+import { applicationServerKey, isReminderAdmin, deviceLabel, reminderSupport, RemindersPanel, type SupportProbe } from "../components/settings/reminders-section.tsx";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15";
@@ -66,6 +66,21 @@ describe("RemindersPanel", () => {
 		assert.match(html, /On for iPhone · Europe\/Paris/);
 		assert.match(html, /type="time"[^>]*value="07:45"/);
 		assert.match(html, /data-testid="reminders-test"/);
+	});
+	it("on: schedule a reminder, with the quick buttons and the list to cancel", () => {
+		const html = panel({ device: { id: "d", time: "19:00", timeZone: "UTC", label: "iPhone", scheduled: [{ id: "s1", at: "2027-01-06T10:05:00.000Z", note: "Exam prep" }] } });
+		for (const id of ["reminders-schedule-at", "reminders-schedule-note", "reminders-schedule-add", "reminders-schedule-in-1", "reminders-scheduled-list"]) assert.match(html, new RegExp(`data-testid="${id}"`));
+		assert.match(html, /Exam prep/);
+		assert.match(html, />Cancel</);
+		assert.doesNotMatch(panel({ device: { id: "d", time: "19:00", timeZone: "UTC", label: "iPhone" } }), /reminders-scheduled-list/, "no list when none are scheduled");
+	});
+	it("Send test is for the admin only", () => {
+		const on = { device: { id: "d", time: "19:00", timeZone: "UTC", label: "iPhone" } };
+		assert.doesNotMatch(panel({ ...on, showTest: false }), /reminders-test"/);
+		assert.match(panel({ ...on, showTest: true }), /reminders-test"/);
+		assert.equal(isReminderAdmin({}), true, "single-user server");
+		assert.equal(isReminderAdmin({ lhAccount: "raz", lhAccountAdmin: "1" }), true);
+		assert.equal(isReminderAdmin({ lhAccount: "friend" }), false);
 	});
 	it("the desktop app points to the iPhone", () => {
 		assert.match(panel({ support: "desktop-app" }), /Reminders go to your iPhone/);

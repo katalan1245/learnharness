@@ -41,6 +41,19 @@ then tap **Turn on reminders** again.
   twice a week; after that, once a week. One day of studying puts them back to daily.
 - On Sundays, at the same time, a weekly summary. It doesn't count toward the back-off.
 
+### Schedule a reminder
+
+Under **Schedule a reminder** in Settings → Reminders you can set one reminder for any date and time,
+on top of the daily one. Pick the date and time (two minutes from now by default), add a note if you like,
+and tap **Schedule**, or tap **In 1 min**, **In 5 min** or **In 1 hour**. It's the quickest way to check
+that a real scheduled notification reaches your phone.
+
+- With a note, the note is the title and the usual reminder (cards due, next lesson) is the text.
+- It goes even on days you've studied, and doesn't count toward the back-off.
+- It can arrive up to a minute late. Pending ones are listed with **Cancel**. One that's more than an hour
+  late (the server was down) is dropped.
+- Up to 20 at a time, at most a year ahead.
+
 ### Server setup
 
 Reminders use web push. The server needs three variables: `LH_VAPID_PUBLIC_KEY`, `LH_VAPID_PRIVATE_KEY` and
