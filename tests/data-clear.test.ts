@@ -38,6 +38,9 @@ function seed() {
 	write("uploads/u2/.big.pdf.part", "partial");
 	write("papers/p1.json");
 	write("debug/provider-events/chat_a.jsonl");
+	write("progress/study-time.json");
+	write("video-notes/chat_a.json");
+	write("reminders/devices.json");
 	write("settings.json", '{"version":1}');
 	write("prompts/system-prompt.md", "custom");
 	write("themes/mine.json");
@@ -72,7 +75,7 @@ describe("clear all data", () => {
 			assert.deepEqual(left, folder === "graph" ? ["render-settings.json"] : [], folder);
 		}
 		assert.equal(fs.readFileSync(path.join(data, "graph/render-settings.json"), "utf8"), '{"labels":"always"}');
-		for (const kept of ["settings.json", "prompts/system-prompt.md", "themes/mine.json", "plugins/x/manifest.json", "core-plugin-data/x.json"]) {
+		for (const kept of ["settings.json", "prompts/system-prompt.md", "themes/mine.json", "plugins/x/manifest.json", "core-plugin-data/x.json", "reminders/devices.json"]) {
 			assert.ok(fs.existsSync(path.join(data, kept)), kept);
 		}
 		assert.equal(fs.readFileSync(authFile, "utf8"), '{"OPENAI_API_KEY":"k"}');
