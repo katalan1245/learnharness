@@ -141,7 +141,7 @@ export function courseSharePackage(course: Course, from?: string, now: Date = ne
 						title: l.title,
 						goal: l.goal,
 						kind: l.kind,
-						prereqs: l.prereqs.filter((p) => lessonIds.has(p)).map(mapId),
+						prereqs: l.prereqs.filter((p) => lessonIds.has(p)).map((p) => mapId(p)),
 						estMinutes: l.estMinutes,
 						...(l.exercises ? { exercises: l.exercises } : {}),
 						resources: l.resources.map((r) => ({ type: r.type, title: r.title, url: r.url, ...(r.why ? { why: r.why } : {}) })),

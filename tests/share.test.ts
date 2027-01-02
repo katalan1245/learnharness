@@ -117,7 +117,8 @@ describe("what travels", () => {
 		const shared = pkg.kind === "course" ? pkg.course : null;
 		const ids = shared!.modules.flatMap((m) => [m.id, ...m.lessons.map((l) => l.id)]);
 		assert.equal(new Set(ids).size, ids.length);
-		assert.deepEqual(shared!.modules[0]!.lessons.map((l) => l.prereqs.length), [0, 1, 2]);
+		const [first, second, check] = shared!.modules[0]!.lessons;
+		assert.deepEqual([first!.prereqs, second!.prereqs, check!.prereqs], [[], [first!.id], [first!.id, second!.id]]);
 		const made = await act({ action: "create", kind: "course", id: course.id }, raz());
 		assert.equal(made.status, 201);
 		const { link } = await made.json() as { link: { code: string } };
