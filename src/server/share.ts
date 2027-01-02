@@ -148,14 +148,20 @@ async function packageFor(kind: unknown, id: unknown, options: ShareOptions): Pr
 		if (!course) throw new ShareError(404, "Course not found.");
 		const pkg = courseSharePackage(course, accountName(env));
 		if (!pkg) throw new ShareError(409, "This course has no plan yet. Finish planning it first.");
-		return { pkg, sourceId: course.id };
+		// Whatever can be shared must open: the package passes the same check
+		// the friend's side runs.
+		const checked = checkSharePackage(pkg);
+		if (!checked.ok) throw new ShareError(409, `This course can't be shared as it is. ${checked.error}`);
+		return { pkg: checked.pkg, sourceId: course.id };
 	}
 	if (kind === "deck") {
 		if (typeof id !== "string" || !id || id.length > 100) throw new ShareError(404, "Deck not found.");
 		const pkg = deckSharePackage(await flashcardsState(options.call ?? defaultCall), id, accountName(env));
 		if (!pkg) throw new ShareError(404, "Deck not found.");
 		if (pkg.kind === "deck" && pkg.deck.cards.length === 0) throw new ShareError(409, "This deck has no cards to share yet.");
-		return { pkg, sourceId: id };
+		const checked = checkSharePackage(pkg);
+		if (!checked.ok) throw new ShareError(409, `This deck can't be shared as it is. ${checked.error}`);
+		return { pkg: checked.pkg, sourceId: id };
 	}
 	throw new ShareError(400, "kind must be course or deck");
 }

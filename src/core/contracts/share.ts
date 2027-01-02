@@ -90,10 +90,35 @@ export interface ShareSummary {
 
 const clip = (value: string, max: number) => value.trim().slice(0, max);
 
+const SHARE_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Ids the plan checks accept (lowercase letters, digits, dashes, at most
+ *  40). Plans the app writes already qualify; records made or edited by hand
+ *  may not, so sharing maps any other id to a valid, unique one. */
+function idMapper(): (id: string, key?: string) => string {
+	const map = new Map<string, string>(), taken = new Set<string>();
+	return (id: string, key: string = id) => {
+		const known = map.get(key);
+		if (known) return known;
+		let base = SHARE_ID_RE.test(id) && id.length <= COURSE_LIMITS.idLength ? id
+			: id.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z0-9]+/, "").replace(/-+$/, "").slice(0, COURSE_LIMITS.idLength - 4) || "item";
+		if (!SHARE_ID_RE.test(base)) base = "item";
+		let next = base;
+		for (let n = 2; taken.has(next); n++) next = `${base.slice(0, COURSE_LIMITS.idLength - String(n).length - 1)}-${n}`;
+		map.set(key, next); taken.add(next);
+		return next;
+	};
+}
+
 /** A course's plan as a share package. Progress and personal intake fields
  *  stay behind. */
 export function courseSharePackage(course: Course, from?: string, now: Date = new Date()): SharePackage | null {
 	if (!course.plan || course.plan.modules.length === 0) return null;
+	// Lesson ids first, so prerequisites map the same way; module ids share the namespace.
+	const mapId = idMapper();
+	const kept = course.plan.modules.map((m) => m.lessons.filter((l) => l.status !== "skipped" && !l.id.startsWith("fix-")));
+	for (const lessons of kept) for (const l of lessons) mapId(l.id);
+	const lessonIds = new Set(kept.flat().map((l) => l.id));
 	return {
 		format: SHARE_FORMAT,
 		version: SHARE_VERSION,
@@ -104,20 +129,19 @@ export function courseSharePackage(course: Course, from?: string, now: Date = ne
 			title: course.title,
 			summary: course.plan.summary,
 			goal: course.intake?.goal || course.subject,
-			modules: course.plan.modules.map((m) => ({
-				id: m.id,
+			modules: course.plan.modules.map((m, mi) => ({
+				id: mapId(m.id, `\u0000module:${m.id}`),
 				title: m.title,
 				goal: m.goal,
-				lessons: m.lessons
-					// Skipped lessons were dropped from the sharer's path; fix
-					// lessons are about the sharer's own misses.
-					.filter((l) => l.status !== "skipped" && !l.id.startsWith("fix-"))
+				// Skipped lessons were dropped from the sharer's path; fix
+				// lessons are about the sharer's own misses.
+				lessons: kept[mi]!
 					.map((l) => ({
-						id: l.id,
+						id: mapId(l.id),
 						title: l.title,
 						goal: l.goal,
 						kind: l.kind,
-						prereqs: [...l.prereqs],
+						prereqs: l.prereqs.filter((p) => lessonIds.has(p)).map(mapId),
 						estMinutes: l.estMinutes,
 						...(l.exercises ? { exercises: l.exercises } : {}),
 						resources: l.resources.map((r) => ({ type: r.type, title: r.title, url: r.url, ...(r.why ? { why: r.why } : {}) })),

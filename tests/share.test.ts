@@ -101,6 +101,40 @@ describe("what travels", () => {
 		assert.doesNotMatch(JSON.stringify(pkg), /schedule|review|latestRating|propositionIds/);
 	});
 
+	it("a course with ids the plan checks don't allow still shares and opens", async () => {
+		// Hand-made or hand-edited records can carry ids like "l_1" (the app's
+		// own plans never do); sharing maps them to valid, unique ids.
+		const course = razCourse();
+		const lessons = course.plan!.modules.flatMap((m) => m.lessons);
+		const rename = new Map([["dot-product", "Dot_Product"], ["multi-head", "dot-product"], ["attention-check", "check_1"], ["build", "a".repeat(60)]]);
+		for (const l of lessons) { l.id = rename.get(l.id) ?? l.id; l.prereqs = l.prereqs.map((p) => rename.get(p) ?? p); }
+		course.plan!.modules[0]!.id = "Module_A";
+		course.plan!.modules[1]!.id = "check_1";
+		const { writeCourse } = await import("../src/store/courses.ts");
+		writeCourse(course, razRoot);
+		const pkg = courseSharePackage(course)!;
+		assert.ok(checkSharePackage(pkg).ok, JSON.stringify(checkSharePackage(pkg)));
+		const shared = pkg.kind === "course" ? pkg.course : null;
+		const ids = shared!.modules.flatMap((m) => [m.id, ...m.lessons.map((l) => l.id)]);
+		assert.equal(new Set(ids).size, ids.length);
+		assert.deepEqual(shared!.modules[0]!.lessons.map((l) => l.prereqs.length), [0, 1, 2]);
+		const made = await act({ action: "create", kind: "course", id: course.id }, raz());
+		assert.equal(made.status, 201);
+		const { link } = await made.json() as { link: { code: string } };
+		assert.equal((await handleShareGet(link.code, friend())).status, 200);
+		assert.equal((await act({ action: "import", code: link.code }, friend())).status, 201);
+	});
+
+	it("refuses to make a link that wouldn't open", async () => {
+		const course = razCourse();
+		course.plan!.modules[0]!.lessons[0]!.resources[0]!.url = "ftp://example.com/paper.pdf";
+		const { writeCourse } = await import("../src/store/courses.ts");
+		writeCourse(course, razRoot);
+		const res = await act({ action: "create", kind: "course", id: course.id }, raz());
+		assert.equal(res.status, 409);
+		assert.match(((await res.json()) as { error: string }).error, /can't be shared as it is/);
+	});
+
 	it("re-checks untrusted files field by field and drops unknown fields", () => {
 		const pkg = courseSharePackage(razCourse())!;
 		const tampered = JSON.parse(JSON.stringify(pkg)) as Record<string, any>;
