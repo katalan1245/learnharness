@@ -19,6 +19,8 @@ import {
 	isReminderTime,
 	isSunday,
 	reminderWindowOpen,
+	SCHEDULED_GRACE_MINUTES,
+	scheduledMessage,
 	weeklyMessage,
 	type NextLesson,
 	type ReminderMessage,
@@ -28,8 +30,11 @@ import {
 	findReminderDevice,
 	listReminderDevices,
 	markReminderDevice,
+	addScheduledReminder,
 	removeReminderDevice,
+	removeScheduledReminder,
 	saveReminderDevice,
+	takeDueScheduled,
 	type PushSubscriptionJSON,
 	type ReminderDevice,
 } from "../store/reminders.ts";
@@ -86,6 +91,13 @@ export function nextLessonForReminder(dataRoot?: string): NextLesson | null {
 	return course?.next ? { courseId: course.id, courseTitle: course.title, lessonId: course.next.lessonId, title: course.next.title } : null;
 }
 
+/** What the daily reminder would say right now (null when nothing is due). */
+function dailyContent(now: number, timeZone: string, flashcardsEnabled: boolean, dataRoot?: string): ReminderMessage | null {
+	const progress = progressPayload({ now, timeZone, flashcardsEnabled, dataRoot });
+	const cards = progress.flashcards ? { due: progress.flashcards.due, minutes: progress.flashcards.dueMinutes } : null;
+	return dailyMessage(cards, nextLessonForReminder(dataRoot));
+}
+
 // ─── The scheduler ───────────────────────────────────────────────────────────
 
 export interface TickDeps {
@@ -95,7 +107,7 @@ export interface TickDeps {
 	dataRoot?: string;
 }
 
-export interface TickReport { deviceId: string; kind: "daily" | "weekly"; outcome: PushOutcome | "skipped"; reason?: string }
+export interface TickReport { deviceId: string; kind: "daily" | "weekly" | "scheduled"; outcome: PushOutcome | "skipped"; reason?: string }
 
 /**
  * One scheduler pass: for each device whose reminder time has come today
@@ -108,12 +120,25 @@ export async function runReminderTick({ now, send, flashcardsEnabled, dataRoot }
 	const study = readStudyTime(dataRoot);
 	for (const device of listReminderDevices(dataRoot)) {
 		const today = dayKeyIn(now, device.timeZone);
-		if (!reminderWindowOpen(minuteOfDayIn(now, device.timeZone), device.time)) continue;
+		let gone = false;
 		const deliver = async (kind: TickReport["kind"], message: ReminderMessage) => {
 			const outcome = await send(device.subscription, message);
-			if (outcome === "gone") removeReminderDevice(device.subscription.endpoint, dataRoot);
+			if (outcome === "gone") { gone = true; removeReminderDevice(device.subscription.endpoint, dataRoot); }
 			reports.push({ deviceId: device.id, kind, outcome });
 		};
+
+		// One-off reminders the learner scheduled: at their own time, any day.
+		for (const due of takeDueScheduled(device.id, now, dataRoot)) {
+			if (gone) break;
+			if (now - Date.parse(due.at) > SCHEDULED_GRACE_MINUTES * 60_000) {
+				reports.push({ deviceId: device.id, kind: "scheduled", outcome: "skipped", reason: "too-late" });
+				continue;
+			}
+			await deliver("scheduled", scheduledMessage(due.id, due.note, dailyContent(now, device.timeZone, flashcardsEnabled, dataRoot)));
+		}
+		if (gone) continue;
+
+		if (!reminderWindowOpen(minuteOfDayIn(now, device.timeZone), device.time)) continue;
 
 		if (device.lastCheckedDay !== today) {
 			markReminderDevice(device.id, { lastCheckedDay: today }, dataRoot);
@@ -121,9 +146,7 @@ export async function runReminderTick({ now, send, flashcardsEnabled, dataRoot }
 			if (!decision.send) {
 				reports.push({ deviceId: device.id, kind: "daily", outcome: "skipped", reason: decision.reason });
 			} else {
-				const progress = progressPayload({ now, timeZone: device.timeZone, flashcardsEnabled, dataRoot });
-				const cards = progress.flashcards ? { due: progress.flashcards.due, minutes: progress.flashcards.dueMinutes } : null;
-				const message = dailyMessage(cards, nextLessonForReminder(dataRoot));
+				const message = dailyContent(now, device.timeZone, flashcardsEnabled, dataRoot);
 				if (!message) reports.push({ deviceId: device.id, kind: "daily", outcome: "skipped", reason: "nothing-due" });
 				else {
 					markReminderDevice(device.id, { lastSentDay: today }, dataRoot);
@@ -171,7 +194,7 @@ export function startReminderScheduler(): void {
 
 /** What a device sees of its own record (never the keys). */
 function deviceView(d: ReminderDevice) {
-	return { id: d.id, time: d.time, timeZone: d.timeZone, label: d.label };
+	return { id: d.id, time: d.time, timeZone: d.timeZone, label: d.label, scheduled: (d.scheduled ?? []).map(({ id, at, note }) => ({ id, at, note })) };
 }
 
 async function bodyOf(request: Request): Promise<Record<string, unknown> | null> {
@@ -233,4 +256,24 @@ export async function handleReminderTest(request: Request, sender?: PushSender):
 	}
 	if (outcome === "failed") return json({ error: "The push service didn't accept the notification. Try again later." }, 502);
 	return json({ ok: true });
+}
+
+/** POST /api/reminders/scheduled — { endpoint, at, note? }: a one-off reminder
+ *  to this device at `at` (an ISO time). */
+export async function handleScheduledReminderAdd(request: Request): Promise<Response> {
+	if (!vapidConfig()) return json({ error: "Push isn't set up on this server." }, 409);
+	const body = await bodyOf(request);
+	if (typeof body?.endpoint !== "string") return json({ error: "endpoint is required." }, 400);
+	const result = addScheduledReminder({ endpoint: body.endpoint, at: body.at, note: body.note, now: Date.now() });
+	if (!result.ok) return json({ error: result.error }, result.status);
+	return json({ device: deviceView(result.device) });
+}
+
+/** DELETE /api/reminders/scheduled — { endpoint, id }: cancel one. */
+export async function handleScheduledReminderDelete(request: Request): Promise<Response> {
+	const body = await bodyOf(request);
+	if (typeof body?.endpoint !== "string" || typeof body.id !== "string") return json({ error: "endpoint and id are required." }, 400);
+	removeScheduledReminder(body.endpoint, body.id);
+	const device = findReminderDevice(body.endpoint);
+	return json({ device: device ? deviceView(device) : null });
 }
