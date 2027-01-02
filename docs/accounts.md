@@ -52,6 +52,25 @@ password saved in the app.
 3. They open it, enter the site password, choose a username and a password (8 characters or more), and are signed in.
    On an iPhone they can then add the site to the Home Screen as usual ([iPhone](iphone.md)).
 
+### An invite that skips the site password (owner)
+
+**Settings → People → Invite without the site password → Make link** makes a link your
+friend can use without knowing the site password:
+
+- It works **once** and for **24 hours**. Whoever opens it first can join, so send it only
+  to them, in a private chat. A chat app's link preview doesn't use it up: the secret part
+  is after the `#`, which previews never send, and nothing happens until the form is sent.
+- Opening it shows only the sign-up form. Nothing else opens until they've made their
+  account.
+- The device they join on gets a pass tied to their account, so it keeps skipping the site
+  password, even after signing out. Removing their account ends the pass.
+- On another device, or in the iPhone Home Screen app (which keeps its own cookies, apart
+  from Safari), they tap **Joined with a personal link? Sign in with your username** on the
+  site password page and sign in with their own username and password.
+- Because these accounts can be signed in to without the site password, their password
+  needs 12 characters or more.
+- Accounts from normal invites, and admins' invites, still need the site password.
+
 Open links are listed under **People**, where you can cancel one. The server allows 10
 accounts besides yours; `LH_MAX_ACCOUNTS` changes that.
 

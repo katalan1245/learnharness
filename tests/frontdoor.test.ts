@@ -463,6 +463,60 @@ describe("the front door", () => {
 		assert.equal((await put("raz", renamed)).status, 200);
 	});
 
+	it("lets the owner make a one-time invite that skips the site password, tied to the new account", async () => {
+		const owner = await signIn("raz", "admin own password");
+		const noGate = (body: object) => post("/api/auth/invite", body);
+		// Only the owner makes one.
+		const dana = store.byUsername("dana")!;
+		store.setAdmin(dana.id, true);
+		assert.equal((await post("/api/accounts/invites", { skipSitePassword: true }, await signIn("dana", "dana password"))).response.status, 403);
+		store.setAdmin(dana.id, false);
+		const made = await post("/api/accounts/invites", { skipSitePassword: true }, owner);
+		assert.equal(made.response.status, 200);
+		const link = made.body.link as { createdAt: string; expiresAt: string; skipSitePassword: boolean };
+		assert.equal(link.skipSitePassword, true);
+		assert.equal(Date.parse(link.expiresAt) - Date.parse(link.createdAt), 24 * 60 * 60 * 1000);
+		const token = String(made.body.url).split("#")[1]!;
+		// A normal invite, or a made-up token, still needs the site password; they look the same.
+		const normal = String((await post("/api/accounts/invites", {}, owner)).body.url).split("#")[1]!;
+		assert.equal((await noGate({ token: normal })).response.status, 401);
+		assert.equal((await noGate({ token: "x".repeat(32) })).response.status, 401);
+		// A chat app's preview only loads the page: nothing is used, no cookie is set.
+		const preview = await fetch(`${base}/invite`);
+		assert.match(await preview.text(), /Site password/);
+		assert.equal(preview.headers.get("set-cookie"), null);
+		const info = await noGate({ token });
+		assert.equal(info.response.status, 200);
+		assert.equal(info.body.skipSitePassword, true);
+		assert.equal(info.cookie, undefined, "asking what the link is sets nothing");
+		assert.equal((await noGate({ token, username: "noa", password: "short pass" })).response.status, 400, "12 characters for these accounts");
+		// Joining gives this device the account and a pass tied to it.
+		const joined = await fetch(`${base}/api/auth/invite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, username: "noa", password: "noa password" }) });
+		assert.equal(joined.status, 200);
+		const cookies = joined.headers.getSetCookie().map((c) => c.split(";")[0]!);
+		const pass = cookies.find((c) => c.startsWith("lh_gate=ga1."))!;
+		assert.ok(pass);
+		assert.ok(cookies.some((c) => c.startsWith("lh_session=v2.")));
+		assert.equal((await noGate({ token, username: "noa2", password: "noa password" })).response.status, 401, "the link works once");
+		// After signing out, the pass still opens the site on this device, but not anyone's account.
+		const page = await (await fetch(`${base}/login`, { headers: { cookie: pass } })).json() as { headers: Record<string, string> };
+		assert.equal(page.headers[GATE_HEADER], "1");
+		assert.equal(page.headers[ACCOUNT_NAME_HEADER], undefined, "the pass alone is not a sign-in");
+		// On a new device (or the iPhone Home Screen) noa signs in on the site password page.
+		const form = { "Content-Type": "application/x-www-form-urlencoded" };
+		const own = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=noa&password=noa+password&next=/" });
+		assert.equal(own.status, 303);
+		assert.ok(own.headers.getSetCookie().some((c) => c.startsWith("lh_gate=ga1.")));
+		const wrong = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=noa&password=nope+nope+nope&next=/" });
+		assert.equal(wrong.status, 401);
+		const regular = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: form, body: "username=dana&password=dana+password&next=/" });
+		assert.equal(regular.status, 401, "accounts from normal invites still need the site password");
+		// Removing the account ends the pass.
+		const noa = store.byUsername("noa")!;
+		assert.equal((await fetch(`${base}/api/accounts/${noa.id}`, { method: "DELETE", headers: { cookie: owner } })).status, 200);
+		assert.match(await (await fetch(`${base}/login`, { headers: { cookie: pass } })).text(), /Site password/);
+	});
+
 	it("runs each friend's process as its own system user when it can", async (t) => {
 		if (process.getuid?.() !== 0) { t.skip("needs root"); return; }
 		const danaCookie = await signIn("dana", "dana password");
