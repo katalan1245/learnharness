@@ -14,7 +14,9 @@ off the server every day.
   disk as your data. They protect you from mistakes and bad updates, but not from losing the disk.
 - Each copy is read back in full right after it is written, and every file is checked against
   its checksum. A copy that fails the check is thrown away and the backup counts as failed.
-- The newest 7 copies are kept, and at most 150 MB in all. The newest copy is always kept.
+- Server disks are small (Railway's is 500 MB), so only the newest 3 copies are kept there, at
+  most 60 MB in all. The newest copy is always kept, and a backup is skipped when the disk is
+  nearly full. For a longer history, set up off-site copies (below).
 - If off-site storage is set up (below), the same copy is encrypted with your passphrase
   and uploaded. The newest 14 copies are kept there.
 - If a backup fails, the server tries again an hour later, and **Settings → Data** shows the error.
@@ -97,8 +99,8 @@ Set these in the server's environment (Railway → Variables). All are optional.
 | --- | --- | --- |
 | `LH_BACKUP` | on | `off` stops the automatic backups. **Back up now** still works. |
 | `LH_BACKUP_EVERY_HOURS` | 24 | Time between automatic backups. |
-| `LH_BACKUP_KEEP` | 7 | Copies kept on the server. |
-| `LH_BACKUP_MAX_MB` | 150 | Total size of the copies kept on the server. |
+| `LH_BACKUP_KEEP` | 3 | Copies kept on the server. |
+| `LH_BACKUP_MAX_MB` | 60 | Total size of the copies kept on the server. |
 | `LH_BACKUP_DIR` | `backups` beside the data folder | Another folder for the copies. It can't be inside the data folder. |
 | `LH_BACKUP_OFFSITE_KEEP` | 14 | Copies kept in off-site storage (older ones are deleted). |
 | `LH_BACKUP_S3_REGION` | from a Backblaze endpoint, else `auto` | Region for off-site storage. `auto` is right for R2. |

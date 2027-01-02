@@ -13,8 +13,8 @@
  * Settings (server environment):
  *   LH_BACKUP=off            no automatic backups (Back up now still works)
  *   LH_BACKUP_EVERY_HOURS    default 24
- *   LH_BACKUP_KEEP           copies kept on the server, default 7
- *   LH_BACKUP_MAX_MB         total size kept on the server, default 150
+ *   LH_BACKUP_KEEP           copies kept on the server, default 3
+ *   LH_BACKUP_MAX_MB         total size kept on the server, default 60
  *   LH_BACKUP_OFFSITE_KEEP   copies kept off-site, default 14
  *   LH_BACKUP_DIR            another folder for the copies (not inside the data folder)
  *
@@ -76,8 +76,8 @@ export function backupSettings(env: Env = process.env): BackupSettings {
 	return {
 		auto: !/^(off|0|false|no)$/i.test(env.LH_BACKUP?.trim() ?? ""),
 		everyHours: positive(env.LH_BACKUP_EVERY_HOURS, 24, 24 * 30),
-		keep: Math.floor(positive(env.LH_BACKUP_KEEP, 7, 365)),
-		maxBytes: positive(env.LH_BACKUP_MAX_MB, 150, 1024 * 1024) * 1024 * 1024,
+		keep: Math.floor(positive(env.LH_BACKUP_KEEP, 3, 365)),
+		maxBytes: positive(env.LH_BACKUP_MAX_MB, 60, 1024 * 1024) * 1024 * 1024,
 		offsiteKeep: Math.floor(positive(env.LH_BACKUP_OFFSITE_KEEP, 14, 365)),
 	};
 }

@@ -58,10 +58,10 @@ const get = (url: string) => new Request(`http://lh.example.com${url}`, { header
 
 describe("settings and names", () => {
 	it("reads defaults and limits", () => {
-		assert.deepEqual(backupSettings({}), { auto: true, everyHours: 24, keep: 7, maxBytes: 150 * 1024 * 1024, offsiteKeep: 14 });
+		assert.deepEqual(backupSettings({}), { auto: true, everyHours: 24, keep: 3, maxBytes: 60 * 1024 * 1024, offsiteKeep: 14 });
 		assert.equal(backupSettings({ LH_BACKUP: "off" }).auto, false);
 		assert.equal(backupSettings({ LH_BACKUP_KEEP: "3", LH_BACKUP_MAX_MB: "x" }).keep, 3);
-		assert.equal(backupSettings({ LH_BACKUP_MAX_MB: "-1" }).maxBytes, 150 * 1024 * 1024);
+		assert.equal(backupSettings({ LH_BACKUP_MAX_MB: "-1" }).maxBytes, 60 * 1024 * 1024);
 	});
 
 	it("puts copies beside the data folder, one folder per account", () => {
