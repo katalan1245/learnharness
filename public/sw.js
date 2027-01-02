@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
 	let message = {};
 	try { message = event.data ? event.data.json() : {}; } catch { message = { title: event.data ? event.data.text() : "" }; }
 	const title = typeof message.title === "string" && message.title ? message.title : "LearnHarness";
-	const url = typeof message.url === "string" && message.url.startsWith("/") && !message.url.startsWith("//") ? message.url : "/";
+	const url = typeof message.url === "string" && message.url.startsWith("/") && !/^\/[\/\\]/.test(message.url) ? message.url : "/";
 	event.waitUntil(self.registration.showNotification(title, {
 		body: typeof message.body === "string" ? message.body : "",
 		tag: typeof message.tag === "string" ? message.tag : undefined,
@@ -24,7 +24,9 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
 	event.notification.close();
-	const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+	const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+	// Only ever open a page of this app.
+	const url = target.origin === self.location.origin ? target.href : new URL("/", self.location.origin).href;
 	event.waitUntil((async () => {
 		const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 		for (const client of windows) {
