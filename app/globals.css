@@ -133,13 +133,10 @@
      card    — --card, raised surfaces
      glow    — the accent at low alpha, for halos and selected states */
 :root {
-	/* The bottom safe area as the app may use it. Normally the home
-	   indicator's inset. On iOS 26 the Home Screen app's viewport can end a
-	   status bar's height above the screen bottom, already clear of the home
-	   indicator; components/phone/viewport-gap.tsx measures that gap into
-	   --lh-vp-gap, so bars sit on the viewport's bottom instead of adding the
-	   inset again above an empty band. */
-	--lh-safe-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--lh-vp-gap, 0px)));
+	/* The bottom safe area (the home indicator's inset, 0 elsewhere). One
+	   name for every bottom padding, so a future iOS workaround has one place
+	   to change. */
+	--lh-safe-bottom: env(safe-area-inset-bottom, 0px);
 	--lh-frame: color-mix(in oklab, var(--background) 62%, black);
 	--lh-hairline: color-mix(in oklab, var(--border) 70%, transparent);
 	--lh-edge-light: rgb(255 255 255 / 0.06);

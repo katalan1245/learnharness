@@ -13,6 +13,10 @@ There is nothing to install from the App Store.
 3. Open LearnHarness from the Home Screen icon from now on. It opens full screen, without Safari's
    bars, and it is the only way to get [reminders](progress-and-reminders.md#daily-reminders-on-the-iphone).
 
+If the app was added before January 2027, remove its icon and add it again once. The status bar
+setting changed, and iOS only reads it when the app is added. After that the tab bar sits at the bottom
+edge. Sign in again and turn reminders back on in **Settings → Reminders**.
+
 Everything lives on the server, so the phone, the desktop app and any browser show the same
 sessions, courses, papers, cards and settings at the same time.
 

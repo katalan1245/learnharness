@@ -10,7 +10,6 @@ import { ServerEventsProvider } from "@/components/server-events";
 import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { RecordingSign } from "@/components/recording-sign";
-import { PhoneViewportGap } from "@/components/phone/viewport-gap";
 import { PluginsProvider } from "@/components/plugins";
 import { cloudMode, readThemeBoot, requestAccount, requestAuthenticated } from "@/src/server";
 
@@ -34,9 +33,12 @@ const fontVars = [inter, mono, jetbrains, grotesk, newsreader, nunito, jakarta, 
 export const metadata: Metadata = {
 	title: "Learning Harness",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
-	// iPhone home-screen app: full screen, the app's background under a
-	// translucent status bar (safe-area padding in globals.css keeps content clear).
-	appleWebApp: { capable: true, title: "LearnHarness", statusBarStyle: "black-translucent" },
+	// iPhone home-screen app: an opaque black status bar. With
+	// "black-translucent" iOS 26 (iPhone 17) ends the app a status
+	// bar's height above the screen bottom and draws nothing there, so the tab
+	// bar floated over an empty band. iOS reads this once, when the app is
+	// added to the Home Screen: remove and re-add the icon after changing it.
+	appleWebApp: { capable: true, title: "LearnHarness", statusBarStyle: "black" },
 	// Next emits only mobile-web-app-capable; iOS before 16.4 reads the Apple name.
 	other: { "apple-mobile-web-app-capable": "yes" },
 };
@@ -97,8 +99,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<UpdateBanner />
 			{/* Dictation: a Stop in reach when the composer's own is hidden. */}
 			<RecordingSign />
-			{/* iOS 26 Home Screen app: the viewport can stop short of the screen bottom. */}
-			<PhoneViewportGap />
 		</body>
 		</html>
 	);
