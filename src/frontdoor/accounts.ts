@@ -20,6 +20,8 @@ import { writeFileAtomicSync } from "../store/atomic-write.ts";
 
 export const ADMIN_ID = "admin";
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** A link that also skips the site password lasts a day. */
+export const PASS_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_MAX_ACCOUNTS = 10;
 /** Friends' processes run as system users from here up (children.ts). */
 export const FIRST_ACCOUNT_UID = 20001;
@@ -36,6 +38,9 @@ export interface Account {
 	admin?: boolean;
 	/** The system user the account's process runs as, when the front door runs as root. */
 	uid?: number;
+	/** Joined with a link that skips the site password: their devices get a pass tied to
+	 *  this account, and they may sign in on the site password page with their own password. */
+	skipsSitePassword?: boolean;
 }
 
 /** kind "invite" makes a new account; kind "reset" sets a new password on `accountId`. */
@@ -44,6 +49,8 @@ export interface AccountLink {
 	kind: "invite" | "reset";
 	tokenHash: string;
 	accountId?: string;
+	/** An invite made by the owner that works without the site password (24 hours). */
+	skipSitePassword?: boolean;
 	createdAt: string;
 	expiresAt: string;
 }
@@ -78,6 +85,8 @@ export function checkUsername(raw: unknown): { username: string } | { error: str
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
+/** Accounts from a link that skips the site password face the open internet. */
+export const PASS_ACCOUNT_MIN_PASSWORD = 12;
 export const MAX_PASSWORD_LENGTH = 1024;
 
 export function checkNewPassword(raw: unknown): { password: string } | { error: string } {
@@ -219,7 +228,7 @@ export class AccountsStore {
 	}
 
 	/** Makes a link and returns its plain token, which is not kept. */
-	createLink(kind: "invite" | "reset", accountId?: string): { token: string; link: Omit<AccountLink, "tokenHash"> } {
+	createLink(kind: "invite" | "reset", accountId?: string, options: { skipSitePassword?: boolean } = {}): { token: string; link: Omit<AccountLink, "tokenHash"> } {
 		return this.update((data) => {
 			if (kind === "reset" && !data.accounts.some((account) => account.id === accountId)) throw new Error("No such account.");
 			if (kind === "reset") data.links = data.links.filter((link) => !(link.kind === "reset" && link.accountId === accountId));
@@ -230,8 +239,9 @@ export class AccountsStore {
 				kind,
 				tokenHash: hashToken(token),
 				...(kind === "reset" ? { accountId } : {}),
+				...(kind === "invite" && options.skipSitePassword ? { skipSitePassword: true } : {}),
 				createdAt: createdAt.toISOString(),
-				expiresAt: new Date(createdAt.getTime() + INVITE_TTL_MS).toISOString(),
+				expiresAt: new Date(createdAt.getTime() + (kind === "invite" && options.skipSitePassword ? PASS_INVITE_TTL_MS : INVITE_TTL_MS)).toISOString(),
 			};
 			data.links.push(link);
 			const { tokenHash: _tokenHash, ...shown } = link;
@@ -268,7 +278,7 @@ export class AccountsStore {
 			let id: string;
 			do { id = randomBytes(8).toString("hex").slice(0, 12); } while (data.accounts.some((account) => account.id === id) || id === ADMIN_ID);
 			const uid = Math.max(FIRST_ACCOUNT_UID - 1, ...data.accounts.map((entry) => entry.uid ?? 0)) + 1;
-			const account: Account = { id, username, passwordHash, createdAt: new Date(this.now()).toISOString(), uid };
+			const account: Account = { id, username, passwordHash, createdAt: new Date(this.now()).toISOString(), uid, ...(link.skipSitePassword === true ? { skipsSitePassword: true } : {}) };
 			data.accounts.push(account);
 			data.links = data.links.filter((entry) => entry !== link);
 			return account;
