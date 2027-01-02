@@ -43,6 +43,7 @@ import {
 	type Account,
 } from "./accounts.ts";
 import { ChildManager, accountsRoot, type ChildAccount } from "./children.ts";
+import { GroupsStore, createGroupsApi } from "./groups.ts";
 import { HARD_CEILING, SMALL_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
 import { alwaysPublic, gatePage } from "./gate-page.ts";
 import { GATE_COOKIE, cookieValue, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
@@ -59,6 +60,7 @@ export interface FrontDoorOptions {
 	children: ChildManager;
 	limiter?: LoginRateLimiter;
 	storage?: StorageMeter;
+	groups?: GroupsStore;
 }
 
 class HttpError extends Error {
@@ -166,6 +168,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	};
 	const folderOf = (id: string) => accountFolder(accountsRoot(env), id);
 	const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
+	const groupsApi = createGroupsApi({
+		groups: options.groups ?? new GroupsStore(accountsRoot(env)),
+		accounts: store,
+		bridge: (account, action, body, callOptions) => children.call(account, `/api/internal/groups/${action}`, body, callOptions),
+	});
 
 	function signedIn(request: Request): SignedIn | null {
 		try {
@@ -440,6 +447,18 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		send(res, 404, { error: "Not found." });
 	}
 
+	// ─── Study groups (groups.ts) ─────────────────────────────────────────
+
+	async function groupsRoute(req: http.IncomingMessage, res: http.ServerResponse, request: Request, pathname: string): Promise<void> {
+		const who = signedIn(request);
+		if (!who) { req.resume(); return send(res, 401, { error: "Sign in to continue." }); }
+		const method = (req.method ?? "GET").toUpperCase();
+		const body = READ_METHODS.has(method) || method === "DELETE" ? (req.resume(), {}) : await readJson(req);
+		const parts = pathname.split("/").slice(3).map((part) => { try { return decodeURIComponent(part); } catch { return ""; } });
+		const answer = await groupsApi.handle({ method, parts, body, who: { id: who.id, username: who.username }, origin: effectiveOrigin(request, env) ?? undefined });
+		send(res, answer.status, answer.body);
+	}
+
 	// ─── Forwarding ───────────────────────────────────────────────────────
 
 	function forwardHeaders(req: http.IncomingMessage, request: Request): http.OutgoingHttpHeaders {
@@ -570,6 +589,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (pathname === "/api/auth/invite" && method === "POST") return invite(req, res, request);
 		if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return send(res, 404, { error: "Not found." });
 		if (pathname === "/api/accounts" || pathname.startsWith("/api/accounts/")) return accountsApi(req, res, request, pathname);
+		if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) return groupsRoute(req, res, request, pathname);
 		// Only the front door talks to these (children.ts).
 		if (pathname === "/api/internal" || pathname.startsWith("/api/internal/")) return send(res, 404, { error: "Not found." });
 		return forward(req, res, request, who, gate);

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightIcon, LibraryIcon, PlayIcon, PlusIcon, Share2Icon } from "lucide-react";
+import { ArrowRightIcon, LibraryIcon, PlayIcon, PlusIcon, Share2Icon, UsersIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
 import { courseOpeningPrompt, createCourse, useCourses } from "./course-client";
 import { formatMinutes } from "./lesson-kind";
+import { useAccountsOn } from "@/components/groups/group-client";
 
 /**
  * The Courses list (docs/archive/courses-plan.md): the phone's Courses tab and the
@@ -36,6 +37,7 @@ export function CoursesScreen({ phone = false }: { phone?: boolean }) {
 		}
 	};
 
+	const accountsOn = useAccountsOn();
 	const active = courses?.filter((c) => c.status !== "finished").length ?? 0;
 	return (
 		<div data-testid="courses-screen" className={cn("relative flex h-full min-w-0 flex-1 flex-col bg-background", !phone && "w-full")}>
@@ -49,6 +51,12 @@ export function CoursesScreen({ phone = false }: { phone?: boolean }) {
 				</div>
 				{!creating && (
 					<div className="mb-1 flex shrink-0 items-center gap-2">
+					{accountsOn && (
+						<button type="button" data-testid="courses-together" aria-label="Study together" onClick={() => router.push("/groups")}
+							className={cn("lh-btn-quiet flex shrink-0 items-center gap-1.5 font-medium active:scale-95", phone ? "size-9 justify-center rounded-full" : "h-9 rounded-lg px-3 text-[13px]")}>
+							<UsersIcon className="size-4 text-muted-foreground" />{!phone && "Study together"}
+						</button>
+					)}
 					<button type="button" data-testid="courses-sharing" aria-label="Sharing" onClick={() => router.push("/share")}
 						className={cn("lh-btn-quiet flex shrink-0 items-center gap-1.5 font-medium active:scale-95", phone ? "size-9 justify-center rounded-full" : "h-9 rounded-lg px-3 text-[13px]")}>
 						<Share2Icon className="size-4 text-muted-foreground" />{!phone && "Sharing"}

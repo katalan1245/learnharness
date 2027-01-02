@@ -95,6 +95,8 @@ export interface Exam {
 	result?: ExamResult;
 	/** The Flashcards deck the missed questions went into, once made. */
 	deckId?: string;
+	/** A study group's exam (docs/study-together.md): the same questions as the friend who posted it. */
+	group?: { groupId: string; groupName: string; by: string; examId: string };
 	/** Model spend for writing and marking, in dollars (when the provider reports it). */
 	cost?: number;
 }

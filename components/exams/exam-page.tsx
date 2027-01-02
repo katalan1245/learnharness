@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, FlagIcon, Layers3Icon, LoaderCircleIcon, RotateCcwIcon, TargetIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { examTimeLeft, formatClock, isAnswered, type Exam, type ExamQuestion, type QuestionGrade, type WeakSpot } from "@/src/core";
+import { EXAM_QUESTION_COUNTS, examTimeLeft, formatClock, isAnswered, type Exam, type ExamQuestion, type QuestionGrade, type WeakSpot } from "@/src/core";
 import { HostMarkdown } from "@/components/host-markdown";
 import { usePhone } from "@/components/phone/use-phone";
 import { useServerEvent } from "@/components/server-events";
@@ -57,6 +57,11 @@ export function ExamPage({ id }: { id: string }) {
 			<div data-status={exam.status} data-testid="exam-body" className={cn("font-sans", phone ? "px-4 pt-4 pb-[calc(24px+env(safe-area-inset-bottom))]" : "px-8 pt-14 pb-12")}>
 				<p className="lh-caption">{sourceLabel(exam.source)} exam · {exam.questionCount} questions · {exam.minutes} min</p>
 				{!phone && <h1 className="mt-1 font-title text-[30px] leading-tight">{exam.source.title}</h1>}
+				{exam.group && (
+					<p data-testid="exam-group" className="mt-1.5 text-[13px] text-muted-foreground">
+						From {exam.group.by || "a friend"} in <button type="button" onClick={() => router.push(`/groups/${encodeURIComponent(exam.group!.groupId)}`)} className="font-medium text-foreground underline-offset-2 hover:underline">{exam.group.groupName || "your study group"}</button>. If you share exam scores, the group sees your score once it's marked.
+					</p>
+				)}
 				{actionError && <p role="alert" className="mt-3 text-sm text-destructive">{actionError}</p>}
 
 				{exam.status === "generating" && <Waiting title={`Your tutor is writing ${exam.questionCount} questions…`} hint="This takes about a minute. You can leave this page; it carries on." />}
@@ -94,7 +99,7 @@ export function ExamPage({ id }: { id: string }) {
 						onCards={() => run({ action: "cards" })}
 						onAgain={async () => {
 							setBusy(true);
-							try { const next = await createExam(exam.source, exam.questionCount, exam.minutes); router.push(`/exams/${next.id}`); }
+							try { const next = await createExam(exam.source, EXAM_QUESTION_COUNTS.find((n) => n >= exam.questionCount) ?? 20, exam.minutes); router.push(`/exams/${next.id}`); }
 							catch (e) { setActionError(e instanceof Error ? e.message : "Couldn't start a new exam."); setBusy(false); }
 						}} />
 				)}
