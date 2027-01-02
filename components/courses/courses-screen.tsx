@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightIcon, LibraryIcon, PlayIcon, PlusIcon } from "lucide-react";
+import { ArrowRightIcon, LibraryIcon, PlayIcon, PlusIcon, Share2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { stashOpeningPrompt } from "@/components/opening-prompt";
 import { courseOpeningPrompt, createCourse, useCourses } from "./course-client";
@@ -48,10 +48,16 @@ export function CoursesScreen({ phone = false }: { phone?: boolean }) {
 					{!phone && courses && courses.length > 0 && <p className="mt-1.5 text-[14px] text-muted-foreground">{active} in progress · multi-week plans built around what you already know</p>}
 				</div>
 				{!creating && (
+					<div className="mb-1 flex shrink-0 items-center gap-2">
+					<button type="button" data-testid="courses-sharing" aria-label="Sharing" onClick={() => router.push("/share")}
+						className={cn("lh-btn-quiet flex shrink-0 items-center gap-1.5 font-medium active:scale-95", phone ? "size-9 justify-center rounded-full" : "h-9 rounded-lg px-3 text-[13px]")}>
+						<Share2Icon className="size-4 text-muted-foreground" />{!phone && "Sharing"}
+					</button>
 					<button type="button" data-testid="new-course" onClick={() => setCreating(true)}
-						className={cn("lh-btn-accent mb-1 flex shrink-0 items-center gap-1.5 font-medium active:scale-95", phone ? "h-9 rounded-full px-3.5 text-[14px]" : "h-9 rounded-lg px-3.5 text-[13px]")}>
+						className={cn("lh-btn-accent flex shrink-0 items-center gap-1.5 font-medium active:scale-95", phone ? "h-9 rounded-full px-3.5 text-[14px]" : "h-9 rounded-lg px-3.5 text-[13px]")}>
 						<PlusIcon className="size-4" strokeWidth={2.25} /> New course
 					</button>
+					</div>
 				)}
 			</div>
 			</div>
