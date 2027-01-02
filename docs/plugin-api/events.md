@@ -53,6 +53,9 @@ export interface ServerEvents {
     "courses-changed": {
         courseId: string;
     };
+    "exams-changed": {
+        examId?: string;
+    };
     "sources-changed": Record<string, never>;
     "subscriptions-changed": Record<string, never>;
     "record-changed": {
@@ -88,6 +91,8 @@ export interface ServerEvents {
 - ["chats-changed"](#serverevents-chats-changed)
 - ["courses-changed"](#serverevents-courses-changed)
 - ["courses-changed".courseId](#serverevents-courses-changedcourseid)
+- ["exams-changed"](#serverevents-exams-changed)
+- ["exams-changed".examId](#serverevents-exams-changedexamid)
 - ["sources-changed"](#serverevents-sources-changed)
 - ["subscriptions-changed"](#serverevents-subscriptions-changed)
 - ["record-changed"](#serverevents-record-changed)
@@ -185,6 +190,22 @@ A course changed (plan written, started, lesson opened/done).
 
 ```ts
 courseId: string;
+```
+
+### ServerEvents "exams-changed"
+
+An exam or the weak-spot list changed (written, answered, graded).
+
+```ts
+"exams-changed": {
+    examId?: string;
+};
+```
+
+### ServerEvents "exams-changed".examId
+
+```ts
+examId?: string;
 ```
 
 ### ServerEvents "sources-changed"
