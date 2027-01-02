@@ -1,12 +1,41 @@
 /*
- * LearnHarness service worker: PUSH ONLY (docs/night-plan.md, group B).
- * It shows the daily reminders and the Sunday summary, and opens the right
- * page on a tap. It has no fetch handler and caches nothing: every page and
- * API request goes to the server exactly as without a service worker.
+ * LearnHarness service worker.
+ * - Push (docs/night-plan.md, group B): it shows the daily reminders and the
+ *   Sunday summary, and opens the right page on a tap.
+ * - Offline review (docs/offline-review.md): when a page can't be loaded
+ *   (no connection, or the server is restarting), it shows the offline review
+ *   page that the app saved in the "lh-offline-v1" cache. It caches nothing
+ *   itself, and every request that the server answers goes through untouched:
+ *   only page loads and the offline page's own files are looked at.
  */
+const OFFLINE_CACHE = "lh-offline-v1";
+const OFFLINE_PAGE = "/offline/review.html";
+// Railway answers these while a deploy restarts the server.
+const UNAVAILABLE = new Set([502, 503, 504]);
 
 self.addEventListener("install", () => { self.skipWaiting(); });
 self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); });
+
+async function fromCache(path) {
+	const cache = await caches.open(OFFLINE_CACHE);
+	return (await cache.match(path, { ignoreSearch: true })) || null;
+}
+
+self.addEventListener("fetch", (event) => {
+	const request = event.request;
+	if (request.method !== "GET") return;
+	const url = new URL(request.url);
+	if (url.origin !== self.location.origin) return;
+	const page = request.mode === "navigate";
+	if (!page && !url.pathname.startsWith("/offline/")) return;
+	event.respondWith((async () => {
+		let response;
+		try { response = await fetch(request); } catch { response = null; }
+		if (response && !UNAVAILABLE.has(response.status)) return response;
+		const saved = await fromCache(page ? OFFLINE_PAGE : url.pathname);
+		return saved || response || Response.error();
+	})());
+});
 
 self.addEventListener("push", (event) => {
 	let message = {};

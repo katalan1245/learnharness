@@ -17,6 +17,8 @@ If the app was added before January 2027, remove its icon and add it again once.
 setting changed, and iOS only reads it when the app is added. After that the tab bar sits at the bottom
 edge. Sign in again and turn reminders back on in **Settings → Reminders**.
 
+Without a connection the app opens [offline card review](offline-review.md) instead of an error.
+
 Everything lives on the server, so the phone, the desktop app and any browser show the same
 sessions, courses, papers, cards and settings at the same time.
 

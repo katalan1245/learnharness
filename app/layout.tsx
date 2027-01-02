@@ -11,6 +11,7 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { RecordingSign } from "@/components/recording-sign";
 import { PluginsProvider } from "@/components/plugins";
+import { OfflineReviewSignedOut, OfflineReviewSync } from "@/components/offline-review-sync";
 import { cloudMode, readThemeBoot, requestAccount, requestAuthenticated } from "@/src/server";
 
 // The Sleek fonts (the default look and every color preset): Inter with its
@@ -63,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	if (cloudMode() && !requestAuthenticated(signedInRequest)) {
 		return (
 			<html lang="en" className={`${theme.mode} ${fontVars}`} style={vars as React.CSSProperties} suppressHydrationWarning>
-				<body className="min-h-dvh antialiased">{children}</body>
+				<body className="min-h-dvh antialiased">{children}<OfflineReviewSignedOut /></body>
 			</html>
 		);
 	}
@@ -99,6 +100,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<UpdateBanner />
 			{/* Dictation: a Stop in reach when the composer's own is hidden. */}
 			<RecordingSign />
+			{/* Offline card review (docs/offline-review.md): the web app only. */}
+			{cloudMode() && <OfflineReviewSync />}
 		</body>
 		</html>
 	);

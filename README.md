@@ -39,6 +39,7 @@ Instead of just giving you an explanation, it uses your answers and thinking to 
 - **Progress.** Study time across devices, streaks, a 12-week calendar, cards reviewed, lessons finished and the topics that grew most. ([guide](docs/progress-and-reminders.md))
 - **Daily backups.** The server copies your sessions, papers and cards every day, can send an encrypted copy to free cloud storage, and puts any copy back from Settings. ([guide](docs/backups.md))
 - **Daily reminders on the iPhone.** One push a day with the cards due and the next lesson, which backs off when you're busy and skips days you've already studied. ([guide](docs/progress-and-reminders.md#daily-reminders-on-the-iphone))
+- **Review cards offline.** Due cards stay on the phone, so you can review them without a connection; the ratings send when you're back online. ([guide](docs/offline-review.md))
 - **Shortcuts you can change**, with one-key bindings and moving between panels by keyboard. ([guide](docs/keyboard.md))
 
 <p align="center">

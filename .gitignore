@@ -16,6 +16,8 @@ real-data-extraction/
 dist/
 # Generated offline authoring-skill download (dev/build preparation).
 /public/plugin-authoring/
+# Generated offline review page (scripts/build-offline-review.mjs).
+/public/offline/
 
 # Generated app-owned plugin packages and transactional staging.
 /core-plugins/

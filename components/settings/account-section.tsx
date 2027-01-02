@@ -233,6 +233,11 @@ export function AccountSection() {
 
 	async function signOut() {
 		setSigningOut(true);
+		// Cards saved for offline review belong to this account: send its
+		// offline ratings and clear them from the device first.
+		const { beforeSignOut } = await import("@/components/offline-review/store.ts");
+		const go = await beforeSignOut((waiting) => window.confirm(`${waiting} ${waiting === 1 ? "card review" : "card reviews"} made offline haven't reached LearnHarness yet. Sign out anyway and lose ${waiting === 1 ? "it" : "them"}?`)).catch(() => true);
+		if (!go) { setSigningOut(false); return; }
 		await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 		window.location.replace("/login");
 	}
