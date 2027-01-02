@@ -214,7 +214,7 @@ describe("push setup and HTTP", () => {
 			const saved = await server.handleReminderDeviceSave(new Request("http://x", { method: "PUT", body: JSON.stringify({ subscription: sub(9), timeZone: "Europe/Paris", time: "07:45", label: "iPhone" }) }));
 			assert.equal(saved.status, 200);
 			const view = (await saved.json() as { device: Record<string, unknown> }).device;
-			assert.deepEqual(Object.keys(view).sort(), ["id", "label", "time", "timeZone"], "keys never go back to the client");
+			assert.deepEqual(Object.keys(view).sort(), ["id", "label", "scheduled", "time", "timeZone"], "keys never go back to the client");
 			const lookup = await server.handleReminderDeviceLookup(new Request("http://x", { method: "POST", body: JSON.stringify({ endpoint: sub(9).endpoint }) }));
 			assert.equal((await lookup.json() as { device: { time: string } }).device.time, "07:45");
 			const bad = await server.handleReminderDeviceSave(new Request("http://x", { method: "PUT", body: JSON.stringify({ subscription: sub(9), timeZone: "UTC", time: "7pm" }) }));
@@ -247,3 +247,83 @@ function fake(outcome: "sent" | "gone" | "failed" = "sent") {
 	const sent: Array<{ endpoint: string; message: Message }> = [];
 	return { sent, send: async (s: { endpoint: string }, message: Message) => { sent.push({ endpoint: s.endpoint, message }); return outcome; } };
 }
+
+describe("scheduled (one-off) reminders", () => {
+	beforeEach(() => fs.rmSync(store.remindersFile(), { force: true }));
+	const now = Date.parse("2027-01-06T10:00:00Z");
+	const fake = (outcome: "sent" | "gone" | "failed" = "sent") => {
+		const sent: Message[] = [];
+		return { sent, send: async (_s: { endpoint: string }, message: Message) => { sent.push(message); return outcome; } };
+	};
+
+	it("the message: the note as the title, else what the daily reminder says, else 'Time to study'", () => {
+		const daily = { title: "3 cards due · about 2 min", body: "Next lesson: A (B)", url: "/plugins/flashcards/library", tag: "lh-daily" };
+		assert.deepEqual(r.scheduledMessage("x", " Exam prep ", daily), { title: "Exam prep", body: "3 cards due · about 2 min\nNext lesson: A (B)", url: "/plugins/flashcards/library", tag: "lh-scheduled-x" });
+		assert.deepEqual(r.scheduledMessage("x", "", daily), { ...daily, tag: "lh-scheduled-x" });
+		assert.equal(r.scheduledMessage("x", "", null).title, "Time to study");
+	});
+
+	it("store: adds in time order, refuses bad times and unknown devices, cancels", () => {
+		store.saveReminderDevice({ subscription: sub(1), timeZone: "UTC", today: "2027-01-06" });
+		const e = sub(1).endpoint;
+		assert.equal(store.addScheduledReminder({ endpoint: sub(9).endpoint, at: "2027-01-06T11:00:00Z", now }, undefined).ok, false);
+		for (const at of ["nope", "2027-01-06T09:00:00Z", "2029-01-01T00:00:00Z", 5]) assert.equal(store.addScheduledReminder({ endpoint: e, at, now }).ok, false, String(at));
+		const late = store.addScheduledReminder({ endpoint: e, at: "2027-01-06T12:00:00Z", note: "later", now });
+		const soon = store.addScheduledReminder({ endpoint: e, at: "2027-01-06T10:05:00+00:00", now });
+		assert.ok(late.ok && soon.ok);
+		const d = store.findReminderDevice(e)!;
+		assert.deepEqual(d.scheduled!.map((s) => [s.at, s.note]), [["2027-01-06T10:05:00.000Z", ""], ["2027-01-06T12:00:00.000Z", "later"]]);
+		assert.ok(store.removeScheduledReminder(e, late.ok ? late.reminder.id : ""));
+		assert.equal(store.findReminderDevice(e)!.scheduled!.length, 1);
+		// Re-saving the device (a new time) keeps its scheduled reminders.
+		store.saveReminderDevice({ subscription: sub(1), timeZone: "UTC", time: "08:00", today: "2027-01-06" });
+		assert.equal(store.findReminderDevice(e)!.scheduled!.length, 1);
+	});
+
+	it("scheduler: sends once at its time, any day (even a studied one), drops one hours late", async () => {
+		writeStudy({ "2027-01-06": 900 });
+		fs.rmSync(path.join(root, "courses"), { recursive: true, force: true });
+		store.saveReminderDevice({ subscription: sub(2), timeZone: "UTC", today: "2027-01-06" });
+		const e = sub(2).endpoint;
+		store.addScheduledReminder({ endpoint: e, at: "2027-01-06T10:02:00Z", note: "Test me", now });
+		store.addScheduledReminder({ endpoint: e, at: "2027-01-06T10:03:00Z", now });
+		const a = fake();
+		await server.runReminderTick({ now: now + 60_000, send: a.send, flashcardsEnabled: false });
+		assert.equal(a.sent.length, 0, "not yet");
+		await server.runReminderTick({ now: now + 2 * 60_000 + 5_000, send: a.send, flashcardsEnabled: false });
+		assert.deepEqual(a.sent.map((m) => m.title), ["Test me"]);
+		await server.runReminderTick({ now: now + 2 * 60_000 + 30_000, send: a.send, flashcardsEnabled: false });
+		assert.equal(a.sent.length, 1, "sent once");
+		// The server was down for two hours: the second one is dropped, not sent late.
+		const reports = await server.runReminderTick({ now: now + 2 * 60 * 60_000, send: a.send, flashcardsEnabled: false });
+		assert.equal(a.sent.length, 1);
+		assert.deepEqual(reports.filter((x) => x.kind === "scheduled").map((x) => x.reason), ["too-late"]);
+		assert.equal(store.findReminderDevice(e)!.scheduled, undefined);
+	});
+
+	it("HTTP: schedule and cancel through the handlers; push must be set up", async () => {
+		store.saveReminderDevice({ subscription: sub(3), timeZone: "UTC", today: "2027-01-06" });
+		const e = sub(3).endpoint;
+		const req = (method: string, body: object) => new Request("http://x/api/reminders/scheduled", { method, body: JSON.stringify(body) });
+		const at = new Date(Date.now() + 10 * 60_000).toISOString();
+		assert.equal((await server.handleScheduledReminderAdd(req("POST", { endpoint: e, at }))).status, 409);
+		const keys = webpush.generateVAPIDKeys(); // throwaway
+		process.env.LH_VAPID_PUBLIC_KEY = keys.publicKey;
+		process.env.LH_VAPID_PRIVATE_KEY = keys.privateKey;
+		process.env.LH_VAPID_SUBJECT = "mailto:test@example.com";
+		try {
+			const added = await server.handleScheduledReminderAdd(req("POST", { endpoint: e, at, note: "hi" }));
+			assert.equal(added.status, 200);
+			const { device } = await added.json() as { device: { scheduled: Array<{ id: string; note: string }> } };
+			assert.equal(device.scheduled[0]!.note, "hi");
+			assert.equal(JSON.stringify(device).includes("p256dh"), false, "no keys in the view");
+			assert.equal((await server.handleScheduledReminderAdd(req("POST", { endpoint: e, at: "2020-01-01T00:00:00Z" }))).status, 400);
+			const cancelled = await server.handleScheduledReminderDelete(req("DELETE", { endpoint: e, id: device.scheduled[0]!.id }));
+			assert.deepEqual(((await cancelled.json()) as { device: { scheduled: unknown[] } }).device.scheduled, []);
+		} finally {
+			delete process.env.LH_VAPID_PUBLIC_KEY;
+			delete process.env.LH_VAPID_PRIVATE_KEY;
+			delete process.env.LH_VAPID_SUBJECT;
+		}
+	});
+});

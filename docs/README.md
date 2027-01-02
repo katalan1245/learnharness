@@ -4,6 +4,7 @@
 
 - [Getting started](getting-started.md) — connections, models, sessions, dictation, files, and notes imports.
 - [Cloud server](cloud-deploy.md) — run one always-on server that your phone and PC share, and connect the desktop app to it.
+- [Backups](backups.md) — daily copies, restoring one, and encrypted off-site copies on free storage such as Backblaze B2.
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
 - [Sharing](sharing.md) — send a friend a course or card deck to copy into their own account.
