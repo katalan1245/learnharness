@@ -95,7 +95,7 @@ export function SpendingPanel({ summary, error, busy, onSaveLimit }: {
 				<div className="flex flex-col gap-1.5" data-testid="spending-meter">
 					<div className="h-2 overflow-hidden rounded-full bg-foreground/10" role="meter" aria-label="Share of monthly limit used"
 						aria-valuemin={0} aria-valuemax={summary.limit} aria-valuenow={Math.min(summary.dollars, summary.limit)}>
-						<div className={`h-full rounded-full ${summary.state === "reached" ? "bg-destructive" : summary.state === "near" ? "bg-amber-500" : "bg-primary"}`}
+						<div className={`h-full rounded-full ${summary.state === "reached" ? "bg-error" : summary.state === "near" ? "bg-warning" : "bg-primary"}`}
 							style={{ width: `${Math.max(share * 100, summary.dollars > 0 ? 2 : 0)}%` }} />
 					</div>
 					<p data-testid="spending-state" className={summary.state === "reached" ? "text-xs font-medium text-error" : "text-xs text-muted-foreground"}>
