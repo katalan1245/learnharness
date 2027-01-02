@@ -2,11 +2,18 @@
 
 This is a maintainer reference. For installation and normal use, start with [Getting started](getting-started.md).
 
+## This fork's release process
+
+- **What a release is for.** On first launch a packaged app asks for the site's address and remembers it (`userData/server.json`; no address is built into this public repository or the installers), so the window is the website: site changes reach desktop users without a release. Cut a release only when something under `electron/`, `electron-builder.yml` or the Electron version changes, not for site changes. If the site moves, people change it in LearnHarness → Connect to Server….
+- **Who runs it.** Claude, not Raz. Steps: bump `version` in `package.json` and `package-lock.json` in a PR, merge it, push the tag `v<version>` on that main commit, wait for **Desktop release** (gates, three OS builds, Verify draft release), then publish the draft with `gh api -X PATCH repos/katalan1245/learnharness/releases/<id> -f tag_name=v<version> -F draft=false`.
+- **Where updates come from.** Only this fork: `publish` in `electron-builder.yml` and `RELEASES_URL` in `electron/update-policy.cjs` name `katalan1245/learnharness`, and the repository must stay public for the anonymous update check. The original project's startup announcements (`learnharness.ai`) are switched off (`STARTUP_MESSAGES_ENABLED` in `electron/startup-messages.cjs`).
+- **Signing.** None, and nothing is bought: Windows shows a SmartScreen warning on a manual install, and the Mac app is ad-hoc signed and never notarized (it shows a download link instead of updating itself). The Signing secrets section below is the original project's and doesn't apply here.
+
 ## Platforms and prerequisites
 
 | Platform | Release runner | Packages | In-app update |
 | --- | --- | --- | --- |
-| macOS, Apple Silicon | `macos-26` arm64 | Signed/notarized DMG + ZIP | ZIP through Squirrel.Mac |
+| macOS, Apple Silicon | `macos-26` arm64 | Ad-hoc signed DMG + ZIP (not notarized) | ZIP through Squirrel.Mac |
 | Windows, x64 | `windows-2025` | Unsigned per-user NSIS installer | NSIS |
 | Linux, x64 | `ubuntu-24.04` | AppImage + `.deb` | AppImage replacement; `.deb` through dpkg/apt, with elevation if needed |
 
@@ -56,7 +63,7 @@ npx electron-builder --linux --x64 --publish never # Linux
 [Desktop release](../.github/workflows/release.yml) has two modes:
 
 - **Manual dispatch:** unsigned rehearsal installers retained as workflow artifacts for seven days. No signing secrets, release creation, or publication. macOS notarization is skipped; these are not production installers.
-- **Matching `v<package.json version>` tag:** gates, one shared draft-preparation job, three OS packaging/upload jobs, then read-only draft verification. Published/ambiguous existing releases fail preparation; same-ref runs serialize rather than cancelling uploads. macOS must sign/notarize. **The workflow never publishes the draft.**
+- **Matching `v<package.json version>` tag:** gates, one shared draft-preparation job, three OS packaging/upload jobs, then read-only draft verification. Published/ambiguous existing releases fail preparation; same-ref runs serialize rather than cancelling uploads. macOS is ad-hoc signed only. **The workflow never publishes the draft.**
 
 ### Draft verification
 

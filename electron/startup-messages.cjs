@@ -3,6 +3,9 @@ const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
 const FEED_URL = "https://learnharness.ai/startup-messages.json";
+// Off in this fork: the feed is the original project's website, and its
+// announcements (new versions, downloads) are about the original app.
+const STARTUP_MESSAGES_ENABLED = false;
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
 const STARTUP_WINDOW_MS = 3000;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/;
@@ -192,4 +195,4 @@ function startMessages(win, store, appVersion, { fetchImpl = globalThis.fetch, w
 	};
 }
 
-module.exports = { dismissalStore, selectMessage, startMessages };
+module.exports = { STARTUP_MESSAGES_ENABLED, dismissalStore, selectMessage, startMessages };

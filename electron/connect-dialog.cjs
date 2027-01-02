@@ -10,18 +10,22 @@ const { parseServerUrl } = require("./server-target.cjs");
 
 let open = null;
 
-function openConnectDialog({ BrowserWindow, ipcMain, parent, current, onConnect }) {
+/**
+ * firstRun: the fresh-install question. Cancel becomes "Use this PC only"
+ * (onLocal), and the page shows first-launch wording.
+ */
+function openConnectDialog({ BrowserWindow, ipcMain, parent, current, onConnect, firstRun = false, onLocal }) {
 	if (open && !open.isDestroyed()) { open.focus(); return open; }
 	const win = new BrowserWindow({
 		parent: parent && !parent.isDestroyed() ? parent : undefined,
 		modal: Boolean(parent && !parent.isDestroyed()),
 		width: 460,
-		height: 300,
+		height: firstRun ? 340 : 300,
 		resizable: false,
 		minimizable: false,
 		maximizable: false,
 		fullscreenable: false,
-		title: "Connect to Server",
+		title: firstRun ? "Welcome to LearnHarness" : "Connect to Server",
 		autoHideMenuBar: true,
 		show: false,
 		webPreferences: {
@@ -42,7 +46,11 @@ function openConnectDialog({ BrowserWindow, ipcMain, parent, current, onConnect 
 		onConnect(parsed.origin);
 		return { ok: true };
 	};
-	const cancelHandler = (event) => { if (fromDialog(event)) win.close(); };
+	const cancelHandler = (event) => {
+		if (!fromDialog(event)) return;
+		win.close();
+		if (firstRun) onLocal?.();
+	};
 	ipcMain.handle("lh:connect:current", currentHandler);
 	ipcMain.handle("lh:connect:submit", submitHandler);
 	ipcMain.on("lh:connect:cancel", cancelHandler);
@@ -56,7 +64,7 @@ function openConnectDialog({ BrowserWindow, ipcMain, parent, current, onConnect 
 	win.webContents.on("will-navigate", (event) => event.preventDefault());
 	win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 	win.once("ready-to-show", () => win.show());
-	void win.loadFile(path.join(__dirname, "connect.html"));
+	void win.loadFile(path.join(__dirname, "connect.html"), firstRun ? { query: { first: "1" } } : undefined);
 	return win;
 }
 

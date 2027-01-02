@@ -7,6 +7,7 @@
 - [Accounts](accounts.md) — invite friends to your server, each with their own private sessions.
 - [Backups](backups.md) — daily copies, restoring one, and encrypted off-site copies on free storage such as Backblaze B2.
 - [The iPhone app](iphone.md) — the Home Screen app, sideways layout and Focus mode.
+- [LearnHarness on Windows](windows.md) — install the site from Edge or Chrome, or the Windows app, and how it updates.
 - [Courses](courses.md) — plan and run a whole course, with checkpoints and a capstone.
 - [Sharing](sharing.md) — send a friend a course or card deck to copy into their own account.
 - [Papers](papers.md) — read PDFs with highlights, notes, Make card and search inside papers.
