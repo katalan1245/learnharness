@@ -90,20 +90,28 @@ export function TopBar({
 		const Mutation = element.ownerDocument.defaultView?.MutationObserver;
 		const mutations = rail && Mutation ? new Mutation(() => { observeRailChildren(); measure(); }) : null;
 		if (rail) mutations?.observe(rail, { childList: true });
+		// A scroll moves the header only when the scrolled box holds it.
+		// The chat's own scroller does not, so reading layout on each of
+		// its scroll events (a phone sends them every frame) is skipped.
+		const onScroll = (event: Event) => {
+			const target = event.target;
+			if (target instanceof Node && target !== element.ownerDocument && !target.contains(element)) return;
+			measure();
+		};
 		window.addEventListener("resize", measure);
-		window.addEventListener("scroll", measure, true);
+		window.addEventListener("scroll", onScroll, true);
 		const offZoom = window.lh?.onZoom?.(measure);
 		return () => {
 			observer?.disconnect(); mutations?.disconnect(); offZoom?.();
 			window.removeEventListener("resize", measure);
-			window.removeEventListener("scroll", measure, true);
+			window.removeEventListener("scroll", onScroll, true);
 		};
 	}, [sidebarToggle, hasCompanionReveal]);
 	return (
 		<header
 			ref={header}
 			onMouseDown={onMouseDown}
-			className={`${drag ? "lh-drag " : ""}${sidebarToggle ? "" : "lh-native-window-clearance "}lh-wco-gutter flex h-15 shrink-0 select-none items-center gap-3 border-b border-[var(--lh-hairline)] phone-land:h-11 px-4${companionReveal ? " w-full min-w-0 max-w-full" : ""}`}
+			className={`${drag ? "lh-drag " : ""}${sidebarToggle ? "" : "lh-native-window-clearance "}lh-wco-gutter flex h-15 shrink-0 select-none items-center gap-3 max-md:gap-1.5 border-b border-[var(--lh-hairline)] phone-land:h-11 px-4${companionReveal ? " w-full min-w-0 max-w-full" : ""}`}
 		>
 			{companionReveal ? <>
 				<div ref={flow} data-top-bar-flow="" className="contents">{sidebarToggle && <SidebarToggle />}{children}</div>

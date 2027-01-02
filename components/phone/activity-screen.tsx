@@ -22,7 +22,7 @@ export function PhoneActivityScreen() {
 				</button>
 				<h1 className="font-title text-[32px] leading-tight tracking-tight">Activity</h1>
 			</div>
-			<div className="min-h-0 flex-1 overflow-y-auto pb-[calc(70px+env(safe-area-inset-bottom))] phone-land:pb-4">
+			<div className="min-h-0 flex-1 overflow-y-auto pb-[calc(70px+var(--lh-safe-bottom))] phone-land:pb-4">
 				<section data-testid="phone-progress" aria-labelledby="phone-progress-title" className="px-4 pb-5">
 					<h2 id="phone-progress-title" className="mb-2.5 px-1 font-sans text-[20px] font-semibold tracking-[-0.01em]">Progress</h2>
 					<ProgressSection phone />

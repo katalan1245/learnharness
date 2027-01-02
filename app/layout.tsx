@@ -10,16 +10,18 @@ import { ServerEventsProvider } from "@/components/server-events";
 import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { RecordingSign } from "@/components/recording-sign";
+import { PhoneViewportGap } from "@/components/phone/viewport-gap";
 import { PluginsProvider } from "@/components/plugins";
 import { cloudMode, readThemeBoot, requestAccount, requestAuthenticated } from "@/src/server";
 
 // The Sleek fonts (the default look and every color preset): Inter with its
 // optical-size axis for titles, chrome and prose, Geist Mono for code, key
 // hints and numbers. JetBrains Mono is the Editorial/Friendly code face and
-// a selectable reading font.
+// a selectable reading font. It is not preloaded: Sleek never uses it, so
+// preloading cost every cold load 40 KB; a look that uses it fetches it.
 const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", preload: false });
 // The other looks' fonts (core/themes.ts EDITORIAL_FONTS, FRIENDLY_FONTS).
 // Not preloaded: a browser downloads them only when a look uses them.
 const grotesk = Schibsted_Grotesk({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-schibsted", preload: false });
@@ -95,6 +97,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<UpdateBanner />
 			{/* Dictation: a Stop in reach when the composer's own is hidden. */}
 			<RecordingSign />
+			{/* iOS 26 Home Screen app: the viewport can stop short of the screen bottom. */}
+			<PhoneViewportGap />
 		</body>
 		</html>
 	);
