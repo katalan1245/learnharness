@@ -633,11 +633,13 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 	const pathname = usePathname();
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
+	// The papers list under the search is the phone's Papers chip; on the PC
+	// the sidebar's Papers button opens the /papers page instead.
 	// Going to a place (Graph, Courses or Progress) closes the papers list, so only
 	// that place reads as selected. The clicks close it too, for a click
 	// on the page you are already on.
 	useEffect(() => {
-		if (pathname === "/" || pathname.startsWith("/courses") || pathname.startsWith("/progress") || pathname.startsWith("/exams")) setPapersView(false);
+		if (pathname === "/" || pathname.startsWith("/courses") || pathname.startsWith("/papers") || pathname.startsWith("/progress") || pathname.startsWith("/exams")) setPapersView(false);
 	}, [pathname]);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
@@ -1173,7 +1175,7 @@ function SessionsSidebar({ phone = false }: { phone?: boolean }) {
 					<SidebarNavItem icon={NetworkIcon} label="Knowledge graph" active={pathname === "/" && !papersView} onClick={() => { setPapersView(false); router.push("/"); }} action="jump-graph" />
 					<SidebarNavItem testid="sidebar-courses" icon={LibraryIcon} label="Courses" active={pathname.startsWith("/courses") && !papersView} onClick={() => { setPapersView(false); router.push("/courses"); }} />
 					{papersAvailable && (
-						<SidebarNavItem testid="kind-filter-papers" icon={FileTextIcon} label="Papers" active={papersView} onClick={() => setPapersView((v) => !v)} />
+						<SidebarNavItem testid="sidebar-papers" icon={FileTextIcon} label="Papers" active={pathname.startsWith("/papers") && !papersView} onClick={() => { setPapersView(false); router.push("/papers"); }} />
 					)}
 					<SidebarNavItem testid="sidebar-progress" icon={TrendingUpIcon} label="Progress" active={pathname.startsWith("/progress") && !papersView} onClick={() => { setPapersView(false); router.push("/progress"); }} />
 					<SidebarNavItem testid="sidebar-exams" icon={ClipboardCheckIcon} label="Exams" active={pathname.startsWith("/exams") && !papersView} onClick={() => { setPapersView(false); router.push("/exams"); }} />

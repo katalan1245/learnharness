@@ -10,7 +10,8 @@ desktop app connected to the server).
 ## Opening a paper
 
 - Tap a PDF chip in a lesson, or open **Papers** in the sidebar (the **Papers** chip on the iPhone's
-  Sessions screen) for every PDF across your sessions, newest first.
+  Sessions screen) for every PDF across your sessions, newest first. On a computer Papers is a page
+  of its own, with a search box that also looks inside the papers.
 - On a computer the paper opens as a tab in the right panel, so it can sit beside a demo or the
   Drawing Pad (see [Panels](panels.md)). On the iPhone it opens full screen, or in the left dock
   sideways.
