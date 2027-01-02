@@ -148,6 +148,12 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	const limiter = options.limiter ?? new LoginRateLimiter();
 	const admin = (): ChildAccount => ({ id: ADMIN_ID, username: adminUsername(env) });
 	const storage = options.storage ?? new StorageMeter();
+	// Bytes of a friend's writes still streaming, so parallel writes share one room.
+	const inFlight = new Map<string, number>();
+	const addInFlight = (id: string, bytes: number) => {
+		const next = (inFlight.get(id) ?? 0) + bytes;
+		if (next > 0) inFlight.set(id, next); else inFlight.delete(id);
+	};
 	const folderOf = (id: string) => accountFolder(accountsRoot(env), id);
 	const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
@@ -418,10 +424,17 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		const method = (req.method ?? "GET").toUpperCase();
 		let budget = Infinity;
 		let full = "";
+		let ceiling = Infinity;
+		let disk = 0;
+		let counted = 0;
+		let cut = false; // stopped or finished: later chunks are not counted
+		const friendId = who?.id ?? "";
 		if (who && !who.owner && limit > 0 && !READ_METHODS.has(method) && method !== "DELETE") {
 			const folder = folderOf(who.id);
 			storage.forget(folder);
-			const used = storage.used(folder);
+			disk = storage.used(folder);
+			const used = disk + (inFlight.get(who.id) ?? 0);
+			ceiling = limit * HARD_CEILING;
 			const length = Number(req.headers["content-length"] ?? 0) || 0;
 			full = `Your storage is full (${mb(used)} of ${mb(limit)} MB). Delete papers or sessions you don't need, or ask the owner for more room.`;
 			budget = used >= limit * HARD_CEILING ? 0 : Math.max(limit - used, SMALL_WRITE_BYTES);
@@ -429,7 +442,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				req.resume();
 				return send(res, 507, { error: full });
 			}
-			res.on("close", () => storage.forget(folder));
+			res.on("close", () => { cut = true; addInFlight(who.id, -counted); counted = 0; storage.forget(folder); });
 		}
 		const child = await children.ensure(account);
 		const headers = forwardHeaders(req, request);
@@ -466,9 +479,13 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			if (budget === Infinity) { req.pipe(upstream); return; }
 			let sent = 0;
 			req.on("data", (chunk: Buffer) => {
+				if (cut) return;
 				sent += chunk.length;
-				if (sent > budget) {
+				counted += chunk.length;
+				addInFlight(friendId, chunk.length);
+				if (sent > budget || disk + (inFlight.get(friendId) ?? 0) > ceiling) {
 					// Over the limit mid-stream: stop before the rest reaches the disk.
+					cut = true;
 					req.unpipe(upstream);
 					upstream.destroy();
 					if (!res.headersSent) send(res, 507, { error: full }); else res.destroy();
@@ -477,7 +494,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				}
 				if (!upstream.write(chunk)) { req.pause(); upstream.once("drain", () => req.resume()); }
 			});
-			req.on("end", () => { if (sent <= budget) upstream.end(); });
+			req.on("end", () => { if (!upstream.destroyed) upstream.end(); });
 		});
 	}
 

@@ -371,6 +371,16 @@ describe("the front door", () => {
 			req.end();
 		});
 		assert.equal(streamed, 507);
+		// Writes at the same time share the room that's left.
+		const url = new URL(base);
+		const first = http.request({ host: url.hostname, port: url.port, path: "/api/uploads", method: "PUT", headers: { cookie, "Content-Type": "application/octet-stream", "Transfer-Encoding": "chunked" } });
+		const firstDone = new Promise<number>((resolve) => { first.on("response", (res) => { res.resume(); resolve(res.statusCode ?? 0); }); first.on("error", () => resolve(-1)); });
+		for (let i = 0; i < 6; i++) first.write(Buffer.alloc(64 * 1024));
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		assert.equal((await put(Buffer.alloc(300 * 1024))).status, 507, "the room the first write is using is taken");
+		first.end();
+		assert.equal(await firstDone, 200);
+		assert.equal((await put(Buffer.alloc(300 * 1024))).status, 200, "the room is back once the first write ends");
 		fs.rmSync(path.join(folder, "big.bin"));
 	});
 
