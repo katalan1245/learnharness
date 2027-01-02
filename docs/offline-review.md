@@ -44,6 +44,13 @@ On a computer, Space shows the answer and 1 to 4 rate the card.
   the unsent ratings wait until the same account signs in again. If a different account signs in on
   that device, they are discarded.
 
+- The offline page needs no password, because it has to open without a connection. So anyone holding
+  the phone can read the saved cards, even after the account is removed or the site password changes,
+  until the phone is online again and reaches the sign-in page. A copy that hasn't been refreshed for
+  2 weeks loses its cards by itself; unsent ratings stay.
+- The cards are removed on the app's sign-in page, not on the site-password page. If the site password
+  cookie runs out first, the copy stays until someone signs in or out (or the 2 weeks pass).
+
 ## For whoever runs the server
 
 - The offline page is built by `npm run offline:build` (part of `npm run build`) into `public/offline/`.

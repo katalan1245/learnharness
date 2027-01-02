@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as scheduler from "../plugins/flashcards/src/scheduler.cjs";
-import { forgetCards, merge, type Pack, type Saved } from "../components/offline-review/store.ts";
+import { expireOld, forgetCards, merge, type Pack, type Saved } from "../components/offline-review/store.ts";
 import { chooseCue, dueNow, nextDue, rateOnDevice } from "../components/offline-review/review.ts";
 
 const NOW = Date.parse("2027-01-02T10:00:00Z");
@@ -81,4 +81,14 @@ test("the service worker keeps push and only falls back for page loads", () => {
 	assert.match(sw, /request\.method !== "GET"\) return/);
 	assert.match(sw, /request\.mode === "navigate"/);
 	assert.doesNotMatch(sw, /cache\.put|cache\.add/, "the service worker itself saves nothing");
+});
+
+test("a copy that hasn't synced for two weeks loses its card text", () => {
+	const fresh: Saved = { account: "a1", pack: pack(), pending: [], syncedAt: NOW };
+	assert.equal(expireOld(fresh, NOW + 13 * 86400000), fresh);
+	assert.equal(expireOld(fresh, NOW + 15 * 86400000), null);
+	const waiting = rateOnDevice(fresh, "p1", "c1", 3, NOW, "r1");
+	const old = expireOld(waiting, NOW + 15 * 86400000)!;
+	assert.equal(old.pack, null);
+	assert.equal(old.pending.length, 1, "unsent ratings stay");
 });

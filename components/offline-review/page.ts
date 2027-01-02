@@ -7,7 +7,7 @@
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { math, mathHtml } from "micromark-extension-math";
-import { readSaved, syncNow, updateSaved, type PackCue, type PackProposition, type Saved } from "./store.ts";
+import { expireOld, readSaved, syncNow, updateSaved, type PackCue, type PackProposition, type Saved } from "./store.ts";
 import { chooseCue, dueCounts, dueNow, interval, intervals, nextDue, rateOnDevice, type Rating } from "./review.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -67,7 +67,7 @@ function next() {
 	const pack = saved?.pack;
 	if (!pack) {
 		stage.append(el("p", "empty", saved?.pending.length
-			? "You signed out on this device, so its cards were removed. Your reviews will send when you sign in again."
+			? "The cards were removed from this device (you signed out, or it hasn't been online for 2 weeks). Your reviews will send when you sign in again."
 			: "No cards are saved on this device yet. Open LearnHarness once while you're online, and your due cards will be kept here for next time."));
 		status(); decks(); return;
 	}
@@ -157,7 +157,7 @@ async function start() {
 	window.addEventListener("offline", status);
 	document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && navigator.onLine) void sync(); });
 	setInterval(() => { if (navigator.onLine && saved?.pending.length) void sync(); }, 60000);
-	try { saved = await readSaved(); } catch { lastError = "This browser can't keep cards offline."; }
+	try { saved = await updateSaved((current) => expireOld(current, Date.now())); } catch { lastError = "This browser can't keep cards offline."; }
 	next();
 	if (navigator.onLine) void sync();
 }

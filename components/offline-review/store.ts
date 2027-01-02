@@ -56,6 +56,16 @@ export function merge(current: Saved | null, fresh: Pack, acknowledged: Readonly
 	};
 }
 
+/** A copy that hasn't reached the server for this long loses its card text,
+ *  so a lost phone or a removed account doesn't keep the cards readable. */
+export const MAX_COPY_AGE_MS = 14 * 86_400_000;
+
+export function expireOld(current: Saved | null, now: number): Saved | null {
+	if (!current?.pack) return current;
+	const since = current.syncedAt ?? current.pack.generatedAt;
+	return now - since > MAX_COPY_AGE_MS ? forgetCards(current) : current;
+}
+
 /** Signed out: the cards go; ratings not yet sent stay for the same account. */
 export function forgetCards(current: Saved | null): Saved | null {
 	if (!current || !current.pending.length) return null;
