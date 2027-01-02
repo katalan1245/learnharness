@@ -85,6 +85,8 @@ export function checkUsername(raw: unknown): { username: string } | { error: str
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
+/** Accounts from a link that skips the site password face the open internet. */
+export const PASS_ACCOUNT_MIN_PASSWORD = 12;
 export const MAX_PASSWORD_LENGTH = 1024;
 
 export function checkNewPassword(raw: unknown): { password: string } | { error: string } {

@@ -36,6 +36,7 @@ import {
 	ADMIN_ID,
 	AccountsStore,
 	MAX_PASSWORD_LENGTH,
+	PASS_ACCOUNT_MIN_PASSWORD,
 	accountFolder,
 	checkNewPassword,
 	checkUsername,
@@ -323,6 +324,8 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (body.password === undefined) return send(res, 200, { kind: link.kind, ...(username ? { username } : {}), ...(link.skipSitePassword ? { skipSitePassword: true } : {}) });
 		const password = checkNewPassword(body.password);
 		if ("error" in password) return send(res, 400, { error: password.error });
+		// These accounts can be signed in to without the site password, so they get a longer one.
+		if (link.skipSitePassword && password.password.length < PASS_ACCOUNT_MIN_PASSWORD) return send(res, 400, { error: `Use at least ${PASS_ACCOUNT_MIN_PASSWORD} characters.` });
 		const hash = await hashPassword(password.password);
 		let account: Account | { error: string };
 		if (link.kind === "invite") {

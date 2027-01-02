@@ -489,6 +489,7 @@ describe("the front door", () => {
 		assert.equal(info.response.status, 200);
 		assert.equal(info.body.skipSitePassword, true);
 		assert.equal(info.cookie, undefined, "asking what the link is sets nothing");
+		assert.equal((await noGate({ token, username: "noa", password: "short pass" })).response.status, 400, "12 characters for these accounts");
 		// Joining gives this device the account and a pass tied to it.
 		const joined = await fetch(`${base}/api/auth/invite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, username: "noa", password: "noa password" }) });
 		assert.equal(joined.status, 200);

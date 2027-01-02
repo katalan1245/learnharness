@@ -67,6 +67,8 @@ friend can use without knowing the site password:
 - On another device, or in the iPhone Home Screen app (which keeps its own cookies, apart
   from Safari), they tap **Joined with a personal link? Sign in with your username** on the
   site password page and sign in with their own username and password.
+- Because these accounts can be signed in to without the site password, their password
+  needs 12 characters or more.
 - Accounts from normal invites, and admins' invites, still need the site password.
 
 Open links are listed under **People**, where you can cancel one. The server allows 10

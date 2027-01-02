@@ -54,7 +54,7 @@ __ERROR__
 <h1>Join LearnHarness</h1>
 <p class="note">Choose a username and a password. Your sessions are private to you, and this device won't need the site password.</p>
 <input type="text" name="username" autocomplete="username" placeholder="Username" aria-label="Username" autocapitalize="none" required>
-<input type="password" name="password" autocomplete="new-password" placeholder="Password (8 characters or more)" aria-label="Password" required>
+<input type="password" name="password" autocomplete="new-password" placeholder="Password (12 characters or more)" aria-label="Password" required>
 <input type="password" name="again" autocomplete="new-password" placeholder="Password again" aria-label="Password again" required>
 <p role="alert" id="join-error" hidden></p>
 <button type="submit">Create account</button>
