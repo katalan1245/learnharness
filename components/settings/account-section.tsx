@@ -106,7 +106,7 @@ export function PeopleSection() {
 								// Under the name rather than beside it, so a phone keeps the details readable.
 								<div className="-mt-1 flex flex-wrap gap-2" data-testid={`account-actions-${account.username}`}>
 									<Button size="sm" variant="outline" onClick={() => void setAdmin(account.id, !account.admin)}>{account.admin ? "Remove admin" : "Make admin"}</Button>
-									<Button size="sm" variant="outline" onClick={() => void reset(account.id)}>Reset password</Button>
+									{state.you.owner && <Button size="sm" variant="outline" onClick={() => void reset(account.id)}>Reset password</Button>}
 									<Button size="sm" variant="outline" onClick={() => setConfirmRemove(account.id)} data-testid={`account-remove-${account.username}`}>Remove</Button>
 								</div>
 							)}
@@ -123,7 +123,7 @@ export function PeopleSection() {
 						</div>
 					);
 				})}
-				{state && !state.you.owner && <p className="text-xs text-muted-foreground">As an admin you can invite people, make them admins, and reset or remove regular accounts. Only {state.owner.username}, the owner, can change another admin's account.</p>}
+				{state && !state.you.owner && <p className="text-xs text-muted-foreground">As an admin you can invite people, make them admins, and remove regular accounts. Only {state.owner.username}, the owner, can reset passwords or change another admin's account.</p>}
 				{state && state.links.length > 0 && state.links.map((link) => (
 					<SettingsRow key={link.id} label={link.kind === "invite" ? "Open invite link" : `Password reset for ${link.username ?? "?"}`} hint={`Works until ${day(link.expiresAt)}`}>
 						<Button size="sm" variant="ghost" onClick={() => void revoke(link.id)}>Cancel link</Button>

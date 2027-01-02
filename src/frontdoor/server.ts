@@ -375,7 +375,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		}
 
 		// Admins manage people: they see everyone, invite, and remove or promote regular accounts.
-		// Only the owner removes, demotes or resets another admin, and nobody touches the owner.
+		// Only the owner resets passwords or removes or demotes an admin, and nobody touches the owner.
 		if (!who.admin) return send(res, 403, { error: "Only admins manage accounts." });
 		const ownerOnlyFor = (id: string): string | undefined => {
 			if (id === ADMIN_ID) return "Nobody can change the owner's account.";
@@ -405,8 +405,8 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			if (parts[0] === ADMIN_ID) return send(res, 403, { error: "Nobody can change the owner's account." });
 			if (!store.byId(parts[0]!)) return send(res, 404, { error: "No such account." });
 			if (parts[0] === who.id) return send(res, 409, { error: "Change your own password under Password." });
-			const refused = ownerOnlyFor(parts[0]!);
-			if (refused) return send(res, 403, { error: refused });
+			// A reset link opens the account it resets, so only the owner makes them.
+			if (!who.owner) return send(res, 403, { error: "Only the owner can reset a password." });
 			const { token, link } = store.createLink("reset", parts[0]);
 			return send(res, 200, { link, url: linkUrl(request, token) });
 		}

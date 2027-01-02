@@ -502,7 +502,7 @@ describe("the front door", () => {
 		// Any admin may promote; once lee is an admin, only the owner can touch lee.
 		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", danaCookie, { admin: true }), 200);
 		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", danaCookie, { admin: false }), 403, "only the owner demotes an admin");
-		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 403, "only the owner resets an admin's password");
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 403, "only the owner resets passwords");
 		assert.equal(await call(`/api/accounts/${lee.id}`, "DELETE", danaCookie), 403, "only the owner removes an admin");
 		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", danaCookie, { admin: false }), 409, "not your own role");
 		assert.equal(await call(`/api/accounts/${dana.id}`, "DELETE", danaCookie), 409, "not your own account");
@@ -511,9 +511,10 @@ describe("the front door", () => {
 		assert.equal(await call("/api/accounts/admin/reset", "POST", danaCookie, {}), 403);
 		assert.equal(await call("/api/accounts/admin", "DELETE", danaCookie), 403);
 		assert.equal(await call("/api/accounts/admin", "DELETE", owner), 409, "nobody removes the owner");
-		// The owner demotes lee; dana can now reset lee's password.
+		// The owner demotes lee. A reset link opens the account, so even for a regular account only the owner makes one.
 		assert.equal(await call(`/api/accounts/${lee.id}/admin`, "PUT", owner, { admin: false }), 200);
-		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 200);
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", danaCookie, {}), 403);
+		assert.equal(await call(`/api/accounts/${lee.id}/reset`, "POST", owner, {}), 200);
 		// Losing the role takes effect at once, on the same cookie.
 		assert.equal(await call(`/api/accounts/${dana.id}/admin`, "PUT", owner, { admin: false }), 200);
 		assert.equal(store.byId(dana.id)?.admin, undefined);

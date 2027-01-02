@@ -83,10 +83,10 @@ has no limit. The volume is shared, so keep the limits below its size.
 
 **Settings → People** lists everyone, for the owner and for admins. There:
 
-- The owner and any admin can invite people, make a regular account an admin, and reset
-  the password of or remove a regular account.
-- Only the owner can take the admin role away, reset an admin's password or remove an
-  admin. Nobody can change or remove the owner, and nobody changes their own role.
+- The owner and any admin can invite people, make a regular account an admin, and remove
+  a regular account.
+- Only the owner resets passwords (a reset link opens the account it's for), takes the
+  admin role away, or removes an admin. Nobody can change or remove the owner, and nobody changes their own role.
 - Admins also see settings meant for whoever runs the server, such as sending a test
   reminder. Only the owner installs plugins.
 
