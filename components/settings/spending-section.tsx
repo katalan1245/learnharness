@@ -125,7 +125,7 @@ export function SpendingPanel({ summary, error, busy, onSaveLimit }: {
 			{(summary.unpricedCalls > 0 || summary.subscriptionCalls > 0) && (
 				<div className={note} data-testid="spending-unknown">
 					{summary.unpricedCalls > 0 && <p>{summary.unpricedCalls} {summary.unpricedCalls === 1 ? "request" : "requests"} used a model with no known price, so {summary.unpricedCalls === 1 ? "it isn't" : "they aren't"} in the total. Check that provider&apos;s own usage page.</p>}
-					{summary.subscriptionCalls > 0 && <p>{summary.subscriptionCalls} {summary.subscriptionCalls === 1 ? "request" : "requests"} went through a subscription (like a ChatGPT or Claude plan), which has no per-request charge. The limit doesn&apos;t pause those.</p>}
+					{summary.subscriptionCalls > 0 && <p>{summary.subscriptionCalls} {summary.subscriptionCalls === 1 ? "request" : "requests"} went through a subscription or a signed-in CLI (like a ChatGPT plan or Claude Code), which has no per-request charge here. The limit doesn&apos;t pause those.</p>}
 				</div>
 			)}
 
@@ -149,7 +149,7 @@ export function SpendingPanel({ summary, error, busy, onSaveLimit }: {
 						<div key={m.model} className="flex items-baseline justify-between gap-3 text-[13px]">
 							<span className="min-w-0 truncate text-foreground">{modelLabel(m.model)}</span>
 							<span className="shrink-0 tabular-nums text-muted-foreground">
-								{m.subscription ? "subscription" : m.dollars === null ? "unknown price" : formatUsd(m.dollars)} · {m.calls} {m.calls === 1 ? "request" : "requests"}
+								{m.subscription ? "own plan" : m.dollars === null ? "unknown price" : formatUsd(m.dollars)} · {m.calls} {m.calls === 1 ? "request" : "requests"}
 							</span>
 						</div>
 					))}

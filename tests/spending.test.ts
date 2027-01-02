@@ -81,7 +81,7 @@ describe("ledger and limit", () => {
 		assert.equal(s.unpricedCalls, 1);
 		assert.equal(s.subscriptionCalls, 1);
 		assert.ok(Math.abs(s.dollars - 2 * dollarsOf(1_000_000, 100_000)) < 1e-9);
-		assert.equal(s.byModel[0].model, PRICED);
+		assert.equal(s.byModel[0]?.model, PRICED);
 		assert.equal(s.byModel.find((m) => m.model === UNKNOWN)?.dollars, null);
 		assert.equal(s.byModel.find((m) => m.model === SUB)?.subscription, true);
 		assert.equal(s.state, "off");
@@ -118,6 +118,9 @@ describe("ledger and limit", () => {
 		assert.match(message ?? "", /Settings → AI spending/);
 		assert.notEqual(server.spendingRefusal(UNKNOWN), null);
 		assert.equal(server.spendingRefusal(SUB), null);
+		assert.equal(server.spendingRefusal("claude-code:claude-sonnet-5-6"), null, "Claude Code is billed by its own sign-in");
+		server.recordSpend("claude-code:claude-sonnet-5-6", { ...usage(1000, 100), cacheWrite: 500, cacheWrite1h: 500 });
+		assert.equal(server.spendingSummary({ lessons: false }).subscriptionCalls, 1);
 		assert.equal(server.spendingSummary({ lessons: false }).state, "reached");
 		server.saveLimit(null, null);
 		assert.equal(server.spendingRefusal(PRICED), null);
@@ -210,6 +213,6 @@ describe("counting begins", () => {
 		assert.equal(s.pricedCalls, 1);
 		assert.ok(s.countingSince);
 		assert.equal(s.lessons[0]?.title, "Fourier series");
-		assert.ok(Math.abs(s.lessons[0].dollars - dollarsOf(1_000_000, 0)) < 1e-9);
+		assert.ok(Math.abs(s.lessons[0]!.dollars - dollarsOf(1_000_000, 0)) < 1e-9);
 	});
 });

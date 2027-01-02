@@ -21,6 +21,8 @@ import { PATHS } from "../../config.ts";
 import { installSpendMeter, type SpendMeter } from "../agent/spend-meter.ts";
 import type { CallUsage } from "../core/contracts.ts";
 import { isSubscriptionModel } from "../core/prices.ts";
+import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
+import { ANTIGRAVITY_PROVIDER } from "../core/contracts/antigravity.ts";
 import {
 	limitReachedMessage, limitState, monthKeyIn, nextMonthStart, parseMonthlyLimit,
 	type MonthKey, type SpendingLessonRow, type SpendingModelRow, type SpendingSummary,
@@ -73,11 +75,20 @@ function previousMonth(month: MonthKey): MonthKey {
 	return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
+/** Billed by its own plan or CLI sign-in (ChatGPT plan, Claude Code, …): no
+ *  per-request charge here, and the limit never pauses it. Claude Code's
+ *  token counts (with its one-hour cache writes) are kept, but not priced:
+ *  with a subscription login nothing is charged per request. */
+export function ownBilling(model: string): boolean {
+	const provider = model.slice(0, Math.max(0, model.indexOf(":")));
+	return isSubscriptionModel(model) || provider === CLAUDE_CODE_PROVIDER || provider === ANTIGRAVITY_PROVIDER;
+}
+
 function toCall(row: LedgerRow): CallUsage {
 	return { inputTokens: row.in, outputTokens: row.out, cacheReadTokens: row.cr, cacheWriteTokens: row.cw, cacheWrite1hTokens: row.cw1h, reasoningTokens: 0 };
 }
 function price(row: LedgerRow): PricedRow {
-	const subscription = isSubscriptionModel(row.model);
+	const subscription = ownBilling(row.model);
 	return { ms: Date.parse(row.at), model: row.model, subscription, dollars: subscription ? null : callCost(toCall(row), row.model) };
 }
 
@@ -174,7 +185,7 @@ export function monthDollars(root: string = PATHS.data, now = Date.now()): numbe
 
 /** Why a request to `model` must wait, or null. Subscriptions have no per-request charge, so they keep working. */
 export function spendingRefusal(model: string, root: string = PATHS.data, now = Date.now()): string | null {
-	if (isSubscriptionModel(model)) return null;
+	if (ownBilling(model)) return null;
 	const limit = readLimit(root).monthlyUsd;
 	if (limit === null) return null;
 	const zone = spendingTimeZone(root);
@@ -260,7 +271,7 @@ function lessonRows(start: number, end: number): SpendingLessonRow[] {
 		let any = false;
 		for (const turn of chat.turns) {
 			const ms = Date.parse(turn.at);
-			if (!(ms >= start && ms < end) || isSubscriptionModel(turn.model)) continue;
+			if (!(ms >= start && ms < end) || ownBilling(turn.model)) continue;
 			any = true;
 			let turnDollars = 0;
 			let known = turn.steps.length > 0;

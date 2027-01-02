@@ -19,7 +19,9 @@ own spending. Each person pays for their own API keys, so there's no shared tota
 - **By model:** the estimate and the number of requests for each model.
 - **Unknown amounts**, said plainly: a model with no known price (for example your own
   [custom endpoint](custom-providers.md)) is counted as a request but not in dollars, and requests
-  through a subscription (a ChatGPT plan, Claude Code and the like) have no per-request charge.
+  through a subscription or a signed-in CLI (a ChatGPT plan, [Claude Code](claude-code.md), Antigravity and the
+  like) have no per-request charge here. Their token counts, including Claude Code's prompt-cache
+  writes, are kept but not priced.
 
 Web search and dictation are billed by their own services and aren't counted.
 
@@ -36,7 +38,8 @@ Once the month's estimate reaches the limit:
 - A new lesson message shows *You've reached your monthly AI spending limit…* instead of an answer.
   Nothing you typed is lost.
 - Helpers, exams, the graph and plugins stop at their next request and show the same message.
-- Subscription models keep working, because they don't cost anything per request.
+- Subscription and CLI models (ChatGPT plan, Claude Code, Antigravity) keep working, because they
+  aren't charged per request here.
 
 A request that started under the limit finishes, so the month can end up a little over the limit.
 Requests to a model with no known price aren't in the estimate, so the limit can't see them; they are
