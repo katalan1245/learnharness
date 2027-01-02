@@ -129,8 +129,19 @@ const PAGE_HEADERS = {
 	"Cache-Control": "no-store",
 	"Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'",
 	"X-Frame-Options": "DENY",
-	"Referrer-Policy": "no-referrer",
+	// Not no-referrer: with it, browsers send "Origin: null" on the page's own form, which the
+	// cross-site check below must refuse.
+	"Referrer-Policy": "same-origin",
 };
+
+const CROSS_SITE = "Cross-site requests are not allowed.";
+
+/** The browser is opening a page (a link or a form), not calling the API from a script. */
+function wantsPage(req: http.IncomingMessage): boolean {
+	const mode = req.headers["sec-fetch-mode"];
+	if (typeof mode === "string") return mode === "navigate";
+	return (req.headers["accept"] ?? "").includes("text/html");
+}
 
 function sendPage(res: http.ServerResponse, status: number, html: string, headers: Record<string, string> = {}): void {
 	res.writeHead(status, { ...PAGE_HEADERS, "Content-Length": Buffer.byteLength(html), ...headers });
@@ -181,8 +192,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (!READ_METHODS.has(request.method.toUpperCase())) {
 			const site = request.headers.get("sec-fetch-site");
 			const origin = request.headers.get("origin");
-			if ((site !== null && site !== "same-origin") || (origin !== null && origin !== effectiveOrigin(request, env))) {
-				return "Cross-site requests are not allowed.";
+			// "null" is what a browser sends for a form on a page with a strict referrer policy (an
+			// older copy of the site password page); it counts only when the browser also says same-origin.
+			const originOk = origin === null || origin === effectiveOrigin(request, env) || (origin === "null" && site === "same-origin");
+			if ((site !== null && site !== "same-origin") || !originOk) {
+				return CROSS_SITE;
 			}
 		}
 	}
@@ -255,13 +269,16 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (wait > 0) { req.resume(); return sendPage(res, 429, gatePage("Too many attempts. Try again later."), { "Retry-After": String(wait) }); }
 		const form = await readForm(req);
 		const password = form.get("password") ?? "";
+		const rawHash = form.get("hash") ?? "";
+		const hash = /^#[A-Za-z0-9_-]{1,128}$/.test(rawHash) ? rawHash : "";
+		const path = safeNextPath(form.get("next"));
+		const nextPath = path.startsWith("/api/") ? "/" : path;
 		if (!password || password.length > MAX_PASSWORD_LENGTH || !(await checkPassword(password, env.LH_PASSWORD_HASH))) {
 			limiter.recordFailure(key);
-			return sendPage(res, 401, gatePage("Wrong password."));
+			return sendPage(res, 401, gatePage("Wrong password.", { next: nextPath, hash }));
 		}
 		limiter.recordSuccess(key);
-		const hash = form.get("hash") ?? "";
-		const next = safeNextPath(form.get("next")) + (/^#[A-Za-z0-9_-]{1,128}$/.test(hash) ? hash : "");
+		const next = nextPath + hash;
 		res.writeHead(303, { Location: next, "Cache-Control": "no-store", "Set-Cookie": gateCookie(createGateToken(env), requestIsHttps(request, env)) });
 		res.end();
 	}
@@ -503,7 +520,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		const method = (req.method ?? "GET").toUpperCase();
 		const pathname = normalizedPath(req.url);
 		const refused = refusal(request);
-		if (refused) return send(res, 403, { error: refused });
+		if (refused) {
+			// A page, not JSON, when the browser is opening a page (a form sent from the site password page).
+			if (wantsPage(req)) { req.resume(); return sendPage(res, 403, gatePage(refused === CROSS_SITE ? "That didn't come from this site. Enter the site password here." : refused)); }
+			return send(res, 403, { error: refused });
+		}
 		if (pathname === "/api/auth/site" && method === "POST") return siteForm(req, res, request);
 		if (pathname === "/api/auth/login" && method === "POST") return login(req, res, request);
 		// Everything else waits for the site password: pages, scripts, the sign-in page, the API.
