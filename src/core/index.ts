@@ -122,3 +122,5 @@ export { ANIMATION_RUNTIME, buildAnimationDocument, scriptSafe, type AnimationMo
 export * from "./study-time.ts";
 // reminders.ts (night plan, group B): daily reminder timing, back-off and wording. Pure, browser-safe.
 export * from "./reminders.ts";
+// study-plan.ts: a goal and a date, spread over study days around real progress. Pure, browser-safe.
+export * from "./study-plan.ts";

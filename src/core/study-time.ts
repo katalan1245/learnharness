@@ -14,6 +14,8 @@
  * Browser-safe: no node builtins.
  */
 
+import type { StudyPlanView } from "./study-plan.ts";
+
 /** Seconds a day needs to count toward the streak (10 minutes). */
 export const STREAK_DAY_SECONDS = 10 * 60;
 /** Input within this window keeps the clock running. */
@@ -226,6 +228,8 @@ export interface ProgressPayload {
 	lessonsFinishedThisWeek: number;
 	topics: ProgressTopic[];
 	week: WeeklySummary;
+	/** The study plan (docs/study-plan.md), null when none is set. */
+	studyPlan?: StudyPlanView | null;
 }
 
 /** Seconds a due card takes, for "about N min" (12 cards → about 6 min). */

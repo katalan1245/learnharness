@@ -31,5 +31,6 @@ Plans written for this fork, in the order they were made. Each one was approved 
 | [Animations](animations-plan.md) | 2026-12-18: the teacher's animation tool. |
 | [Redesign](redesign-plan.md) | 2026-12-19: the Sleek layout and the six looks. |
 | [Night build](night-plan.md) | 2027-01-01: side panels and upstream features, reminders, Progress, and paper and video tools. |
+| [Study plan](study-plan-plan.md) | 2027-01-02: a goal and a date spread over study days, on Progress. |
 
 The substantive text is retained, with archive notices and navigation repairs. References to missing design notes or a private Obsidian vault are historical citations, not bundled documentation or permission to access private sources. Do not use archived cleanup/data-wipe instructions on current user profiles.

@@ -30,6 +30,7 @@ import { listCourses, readCourse } from "../store/courses.ts";
 import { addStudyTime, readStudyTime } from "../store/study-time.ts";
 import { flashcardReviewsByDay, flashcardsDue, readFlashcardsRecord } from "./flashcard-stats.ts";
 import { graphView } from "./graph.ts";
+import { studyPlanView } from "./study-plan.ts";
 
 const TOP_TOPICS = 5;
 
@@ -152,6 +153,7 @@ export function progressPayload(options: ProgressOptions = {}): ProgressPayload 
 		lessonsFinishedThisWeek,
 		topics,
 		week,
+		studyPlan: studyPlanView({ now, timeZone, dataRoot: options.dataRoot, cardsDue: flashcards ? { due: flashcards.due, minutes: flashcards.dueMinutes } : null }),
 	};
 }
 

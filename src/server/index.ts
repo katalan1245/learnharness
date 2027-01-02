@@ -86,4 +86,5 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 export { CLEAR_CONFIRMATION, CLEARED_FOLDERS, clearLearningData, dataCounts, handleDataClear, handleDataCounts, type DataCounts } from "./data-clear.ts";
 export { threeSource } from "../agent/animation-library.ts";
 export { handleProgressGet, handleStudyHeartbeat } from "./progress.ts";
+export { handleStudyPlanDelete, handleStudyPlanGet, handleStudyPlanPut } from "./study-plan.ts";
 export { handleRemindersGet, handleReminderDeviceLookup, handleReminderDeviceSave, handleReminderDeviceDelete, handleReminderTest, handleScheduledReminderAdd, handleScheduledReminderDelete } from "./reminders.ts";

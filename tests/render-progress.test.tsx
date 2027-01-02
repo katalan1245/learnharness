@@ -86,3 +86,47 @@ describe("ProgressView", () => {
 		assert.match(render(payload(), false), /grid gap-3 grid-cols-4/);
 	});
 });
+
+describe("StudyPlanCard", async () => {
+	const { buildStudyPlan } = await import("../src/core/study-plan.ts");
+	const { StudyPlanCard } = await import("../components/progress/study-plan-card.tsx");
+	const plan = buildStudyPlan({
+		settings: { version: 1, goal: "Ready for the interview", courseIds: ["course_a"], targetDate: "2027-01-10", studyDays: [0, 1, 2, 3, 4], startDay: "2027-01-04", createdAt: "", updatedAt: "" },
+		today: "2027-01-04",
+		courses: [{ id: "course_a", title: "Transformers", status: "active", lessons: [
+			{ id: "l1", title: "Dot products", kind: "teach", estMinutes: 30, status: "done", doneDay: "2027-01-04" },
+			{ id: "l2", title: "Softmax", kind: "teach", estMinutes: 30, status: "todo" },
+			{ id: "l3", title: "Multi-head attention", kind: "teach", estMinutes: 30, status: "todo" },
+		] }],
+		cardsDue: { due: 12, minutes: 6 },
+		weakSpots: [{ id: "w1", title: "Softmax scaling", examId: "e1", foundAt: "2027-01-03T10:00:00Z" }],
+	});
+
+	it("offers to make a plan when there is none", () => {
+		const t = text(renderToStaticMarkup(<StudyPlanCard plan={null} />));
+		assert.match(t, /Study plan/);
+		assert.match(t, /Make a study plan/);
+	});
+
+	it("shows the goal, state, today and the next days", () => {
+		const html = renderToStaticMarkup(<StudyPlanCard plan={plan} />);
+		const t = text(html);
+		assert.match(t, /Ready for the interview/);
+		assert.match(t, /On track/);
+		assert.match(t, /2 lessons left · about 18 min a study day/);
+		assert.match(t, /Today Dot products Transformers · 30 min/);
+		assert.match(t, /Weak spot: Softmax scaling/);
+		assert.match(t, /Review 12 cards about 6 min/);
+		assert.match(t, /Tomorrow Softmax/);
+		assert.match(t, /Day off/); // Saturday
+		assert.match(html, /href="\/courses\/course_a\?lesson=l1"/);
+		assert.match(html, /href="\/exams\/e1"/);
+		assert.match(html, /href="\/plugins\/flashcards\/library"/);
+		assert.match(html, /data-done="true"/);
+	});
+
+	it("sits at the top of Progress", () => {
+		const html = render(payload({ studyPlan: plan }));
+		assert.ok(html.indexOf('data-testid="study-plan"') < html.indexOf('data-testid="progress-streak"'));
+	});
+});
