@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import { cloudConfigError } from "../server/cloud-auth.ts";
-import { AccountsStore, adminUsername } from "./accounts.ts";
+import { AccountsStore } from "./accounts.ts";
 import { ChildManager, accountsRoot, prepareVolume, separateUsers } from "./children.ts";
 import { createFrontDoor } from "./server.ts";
 
@@ -22,10 +22,10 @@ const store = new AccountsStore(root, env);
 try {
 	store.ensureStarted();
 	const count = store.list().length;
-	if (store.byUsername(adminUsername(env))) {
-		console.error(`[front door] A friend's account is also named "${adminUsername(env)}" (LH_ADMIN_USERNAME). Sign-in with that name always means the owner; rename one of them.`);
+	if (store.byUsername(store.ownerUsername())) {
+		console.error(`[front door] A friend's account is also named "${store.ownerUsername()}" (LH_ADMIN_USERNAME). Sign-in with that name always means the owner; rename one of them.`);
 	}
-	console.log(`[front door] ${count} account${count === 1 ? "" : "s"} besides the admin (${adminUsername(env)}) in ${store.file}.`);
+	console.log(`[front door] ${count} account${count === 1 ? "" : "s"} besides the admin (${store.ownerUsername()}) in ${store.file}.`);
 } catch (error) {
 	console.error(`[front door] Cannot read ${store.file}. Fix or move it; nobody can sign in until then.`, error);
 	process.exit(1);
@@ -38,7 +38,7 @@ const serverScript = path.resolve(env.LH_SERVER_SCRIPT || path.join(path.dirname
 const children = new ChildManager({ env, serverScript });
 children.startIdleTimer();
 // The admin's process starts right away, so reminders and the health check work from boot.
-children.ensure({ id: "admin", username: adminUsername(env) }).catch((error) => console.error("[front door]", error));
+children.ensure({ id: "admin", username: store.ownerUsername() }).catch((error) => console.error("[front door]", error));
 
 const server = createFrontDoor({ env, store, children });
 const port = Number(env.PORT) || 3000;

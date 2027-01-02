@@ -110,8 +110,43 @@ function AdminAccounts() {
 	);
 }
 
-function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?: () => void }) {
+function OwnerUsername({ username, onSaved }: { username: string; onSaved: (name: string) => void }) {
+	const [open, setOpen] = useState(false);
+	const [name, setName] = useState(username);
+	const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+	const [busy, setBusy] = useState(false);
+
+	async function save() {
+		setBusy(true);
+		try {
+			const saved = await api<{ username: string }>("/api/accounts/me/username", { method: "PUT", body: JSON.stringify({ username: name }) });
+			setMessage({ ok: true, text: `Saved. Sign in as ${saved.username} from now on.` });
+			setOpen(false);
+			onSaved(saved.username);
+		} catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+		setBusy(false);
+	}
+
+	return (
+		<div className="flex flex-col gap-2">
+			<SettingsRow label="Username" hint={`You sign in as ${username}.`}>
+				<Button size="sm" variant="outline" onClick={() => { setOpen(!open); setName(username); setMessage(null); }} data-testid="account-username-change">{open ? "Cancel" : "Change…"}</Button>
+			</SettingsRow>
+			{open && (
+				<form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+					<Input autoComplete="username" aria-label="New username" value={name} onChange={(e) => setName(e.target.value)} />
+					<Button type="submit" size="sm" disabled={busy || !name.trim() || name.trim().toLowerCase() === username}>{busy ? "Saving…" : "Save username"}</Button>
+				</form>
+			)}
+			{message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-muted-foreground" : "text-sm text-error"}>{message.text}</p>}
+		</div>
+	);
+}
+
+function ChangePassword({ first = false, username = "", onSaved }: { first?: boolean; username?: string; onSaved?: (name?: string) => void }) {
 	const [open, setOpen] = useState(first);
+	// "admin" is only the starting name: ask for a real one.
+	const [name, setName] = useState(username === "admin" ? "" : username);
 	const [current, setCurrent] = useState("");
 	const [next, setNext] = useState("");
 	const [confirm, setConfirm] = useState("");
@@ -122,10 +157,11 @@ function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?:
 		if (next !== confirm) { setMessage({ ok: false, text: "The two new passwords are different." }); return; }
 		setBusy(true);
 		try {
-			await api("/api/accounts/me/password", { method: "POST", body: JSON.stringify({ current, next }) });
-			setMessage({ ok: true, text: first ? "Saved. Sign in with your username and this password from now on." : "Password changed. Your other devices are signed out." });
+			await api("/api/accounts/me/password", { method: "POST", body: JSON.stringify(first ? { username: name, next } : { current, next }) });
+			const chosen = name.trim().toLowerCase();
+			setMessage({ ok: true, text: first ? `Saved. On other devices, enter the site password, then sign in as ${chosen} with this password.` : "Password changed. Your other devices are signed out." });
 			setOpen(false); setCurrent(""); setNext(""); setConfirm("");
-			onSaved?.();
+			onSaved?.(first ? chosen : undefined);
 		} catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
 		setBusy(false);
 	}
@@ -133,7 +169,13 @@ function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?:
 	return (
 		<div className="flex flex-col gap-2">
 			{first
-				? <p className="text-sm" data-testid="account-admin-password-needed">Set your own admin password now. The site password opens the site for your friends too, so it no longer signs you in as the admin. Until you set this, only devices that were signed in before accounts can get in as you.</p>
+				? (
+					<div className="flex flex-col gap-1 text-sm" data-testid="account-admin-password-needed">
+						<p className="font-medium">This is your account.</p>
+						<p>All your sessions, papers and cards are already here, and you're the owner: you use the app like everyone else, and you also decide who gets an account. Choose a username and a password so you can sign in to it on other devices.</p>
+						<p className="text-muted-foreground">The site password only opens the site. Your friends will know it too, so it doesn't sign anyone in as you. Until you save this, only devices that were signed in before accounts open your account.</p>
+					</div>
+				)
 				: (
 					<SettingsRow label="Password" hint="Changing it signs your other devices out.">
 						<Button size="sm" variant="outline" onClick={() => { setOpen(!open); setMessage(null); }}>{open ? "Cancel" : "Change…"}</Button>
@@ -141,10 +183,11 @@ function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?:
 				)}
 			{open && (
 				<form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+					{first && <Input autoComplete="username" placeholder="Username" aria-label="Username" value={name} onChange={(e) => setName(e.target.value)} />}
 					{!first && <Input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
 					<Input type="password" autoComplete="new-password" placeholder="New password (8 characters or more)" aria-label="New password" value={next} onChange={(e) => setNext(e.target.value)} />
 					<Input type="password" autoComplete="new-password" placeholder="New password again" aria-label="New password again" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-					<Button type="submit" size="sm" disabled={busy || (!first && !current) || !next || !confirm}>{busy ? "Saving…" : "Save password"}</Button>
+					<Button type="submit" size="sm" disabled={busy || (!first && !current) || (first && !name.trim()) || !next || !confirm}>{busy ? "Saving…" : "Save password"}</Button>
 				</form>
 			)}
 			{message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-muted-foreground" : "text-sm text-error"}>{message.text}</p>}
@@ -153,7 +196,11 @@ function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?:
 }
 
 export function AccountSection() {
-	const { username, admin, owner } = signedInAs();
+	const signed = signedInAs();
+	const { admin, owner } = signed;
+	const [username, setUsername] = useState(signed.username);
+	// Saving the first password swaps the form for the normal rows, so the note lives here.
+	const [notice, setNotice] = useState("");
 	const [signingOut, setSigningOut] = useState(false);
 	const [me, setMe] = useState<{ adminPasswordSet?: boolean; adminPasswordFromEnv?: boolean } | null>(null);
 	const loadMe = useCallback(() => { api<{ adminPasswordSet?: boolean; adminPasswordFromEnv?: boolean }>("/api/accounts/me").then(setMe, () => setMe({})); }, []);
@@ -167,12 +214,14 @@ export function AccountSection() {
 
 	return (
 		<div className="flex flex-col gap-4" data-testid="account-section">
-			<SettingsRow label={`Signed in as ${username}`} hint={owner ? "You own this server: you decide who has an account and who is an admin." : admin ? "You are an admin. Your sessions, papers and cards are private to you." : "Your sessions, papers and cards are private to you. Signing out keeps the site password on this device."}>
+			<SettingsRow label={`Signed in as ${username}`} hint={owner ? "This is your own account, with all your data. You also own this server: you decide who has an account and who is an admin." : admin ? "You are an admin. Your sessions, papers and cards are private to you." : "Your sessions, papers and cards are private to you. Signing out keeps the site password on this device."}>
 				<Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()} data-testid="account-sign-out">Sign out</Button>
 			</SettingsRow>
 			{owner && me?.adminPasswordFromEnv
 				? <p className="text-xs text-muted-foreground">Your password is set on the server (LH_ADMIN_PASSWORD_HASH). Run npm run cloud:hash-password to make a new one.</p>
-				: (!owner || me) && <ChangePassword key={String(me?.adminPasswordSet)} first={owner && !me?.adminPasswordSet} onSaved={loadMe} />}
+				: (!owner || me) && <ChangePassword key={String(me?.adminPasswordSet)} first={owner && !me?.adminPasswordSet} username={username} onSaved={(name) => { if (name) { setUsername(name); setNotice(`Saved. On other devices, enter the site password, then sign in as ${name} with your new password.`); } loadMe(); }} />}
+			{notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+			{owner && me?.adminPasswordSet && <OwnerUsername username={username} onSaved={setUsername} />}
 			{owner && <AdminAccounts />}
 		</div>
 	);

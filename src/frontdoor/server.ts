@@ -37,7 +37,6 @@ import {
 	AccountsStore,
 	MAX_PASSWORD_LENGTH,
 	accountFolder,
-	adminUsername,
 	checkNewPassword,
 	checkUsername,
 	maxAccounts,
@@ -157,7 +156,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	const env = options.env ?? process.env;
 	const { store, children } = options;
 	const limiter = options.limiter ?? new LoginRateLimiter();
-	const admin = (): ChildAccount => ({ id: ADMIN_ID, username: adminUsername(env) });
+	const admin = (): ChildAccount => ({ id: ADMIN_ID, username: store.ownerUsername() });
 	const storage = options.storage ?? new StorageMeter();
 	// Bytes of a friend's writes still streaming, so parallel writes share one room.
 	const inFlight = new Map<string, number>();
@@ -170,7 +169,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 
 	function signedIn(request: Request): SignedIn | null {
 		try {
-			return verifyAccountToken(sessionCookieValue(request.headers.get("cookie")), store, adminUsername(env), env);
+			return verifyAccountToken(sessionCookieValue(request.headers.get("cookie")), store, store.ownerUsername(), env);
 		} catch (error) {
 			console.error("[front door] Could not read the accounts file:", error);
 			return null;
@@ -242,7 +241,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			limiter.recordFailure(key);
 			return send(res, 401, { error: "Wrong username or password." });
 		}
-		const isAdmin = username === adminUsername(env);
+		const isAdmin = username === store.ownerUsername();
 		if (isAdmin && !store.adminPasswordHash()) {
 			return send(res, 409, { error: "The admin password isn't set yet. Open Settings → Account on a device that was signed in before accounts, or set LH_ADMIN_PASSWORD_HASH on the server." });
 		}
@@ -337,6 +336,13 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 					...(who.owner ? { adminPasswordSet: !!store.adminPasswordHash(), adminPasswordFromEnv: store.adminPasswordFromEnv() } : {}),
 				});
 			}
+			if (parts[1] === "username" && parts.length === 2 && method === "PUT") {
+				if (!who.owner) return send(res, 403, { error: "Ask the owner to change your username." });
+				const body = await readJson(req);
+				const renamed = store.setOwnerUsername(body.username);
+				if ("error" in renamed) return send(res, 400, { error: renamed.error });
+				return send(res, 200, { username: renamed.username });
+			}
 			if (parts[1] === "password" && parts.length === 2 && method === "POST") {
 				if (who.owner && store.adminPasswordFromEnv()) return send(res, 409, { error: "Your password is LH_ADMIN_PASSWORD_HASH on the server. Change it there (npm run cloud:hash-password)." });
 				const body = await readJson(req);
@@ -354,6 +360,11 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				const next = checkNewPassword(body.next);
 				if ("error" in next) return send(res, 400, { error: next.error });
 				if (await verifyPassword(next.password, env.LH_PASSWORD_HASH!)) return send(res, 400, { error: "Use a different password from the site password: your friends know that one." });
+				// The owner's first password can come with the username they'll sign in with.
+				if (firstAdminPassword && body.username !== undefined) {
+					const renamed = store.setOwnerUsername(body.username);
+					if ("error" in renamed) return send(res, 400, { error: renamed.error });
+				}
 				const hash = await hashPassword(next.password);
 				if (who.owner) store.setAdminPassword(hash); else store.setPassword(who.id, hash);
 				limiter.recordSuccess(key);
