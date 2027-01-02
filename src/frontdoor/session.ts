@@ -26,7 +26,11 @@ export const GATE_COOKIE = "lh_gate";
 export interface SignedIn {
 	id: string;
 	username: string;
+	/** The owner, or an account the owner made an admin: sees admin-only settings. */
 	admin: boolean;
+	/** The server's owner (LH_ADMIN_USERNAME): the only one who manages accounts and
+	 *  roles and installs plugins. Not in the account list, so nobody can remove it. */
+	owner: boolean;
 }
 
 function hmacKey(env: Env, purpose: string): Buffer {
@@ -65,7 +69,7 @@ export function verifyAccountToken(token: string | undefined | null, store: Acco
 		if (store.adminPasswordHash() || !verifySessionToken(token, env, now)) return null;
 		const started = store.startedAt();
 		const issued = (Number(token.split(".")[1]) - SESSION_MAX_AGE_SECONDS) * 1000;
-		return started !== null && issued < started ? { id: ADMIN_ID, username: adminName, admin: true } : null;
+		return started !== null && issued < started ? { id: ADMIN_ID, username: adminName, admin: true, owner: true } : null;
 	}
 	const parts = token.split(".");
 	if (parts.length !== 5 || parts[0] !== TOKEN_VERSION) return null;
@@ -75,9 +79,9 @@ export function verifyAccountToken(token: string | undefined | null, store: Acco
 	const hash = passwordHashFor(accountId, store);
 	if (!hash) return null;
 	if (!matches(sign(parts.slice(0, 4).join("."), accountKey(env, accountId, hash)), parts[4]!)) return null;
-	if (accountId === ADMIN_ID) return { id: ADMIN_ID, username: adminName, admin: true };
+	if (accountId === ADMIN_ID) return { id: ADMIN_ID, username: adminName, admin: true, owner: true };
 	const account = store.byId(accountId);
-	return account ? { id: account.id, username: account.username, admin: false } : null;
+	return account ? { id: account.id, username: account.username, admin: account.admin === true, owner: false } : null;
 }
 
 /** The site-password cookie. Changing LH_PASSWORD_HASH closes the site to every device. */

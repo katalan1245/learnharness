@@ -73,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			// Accounts (docs/accounts.md): who is signed in, for Settings → Account.
 			data-lh-account={account?.username || undefined}
 			data-lh-account-admin={account?.admin ? "1" : undefined}
+			data-lh-account-owner={account?.owner ? "1" : undefined}
 			style={vars as React.CSSProperties}
 			suppressHydrationWarning
 		>

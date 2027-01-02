@@ -143,7 +143,7 @@ Then `fly deploy`.
 
 1. Open the URL and enter the site password, then your admin username and password. On a
    brand-new server, first set `LH_ADMIN_PASSWORD_HASH` (see
-   [Accounts](accounts.md#the-admins-first-sign-in-after-accounts-arrive)). The browser
+   [Accounts](accounts.md#the-owners-first-sign-in-after-accounts-arrive)). The browser
    stays signed in for 90 days.
 2. **Settings → Providers → External CLI → Claude Code:** turn it on, press **Check again**,
    then choose a Claude Code model. (Or add API keys under Providers; they are stored on the

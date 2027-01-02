@@ -41,6 +41,8 @@ export const FRONT_DOOR_HEADER = "x-lh-front-door";
 export const ACCOUNT_NAME_HEADER = "x-lh-account";
 /** "1" when the signed-in account is the admin. */
 export const ACCOUNT_ADMIN_HEADER = "x-lh-account-admin";
+/** "1" for the server's owner: the one admin who may install plugins. */
+export const ACCOUNT_OWNER_HEADER = "x-lh-account-owner";
 /** "1" when the browser has passed the site password but not signed in to an account yet. */
 export const GATE_HEADER = "x-lh-gate";
 const MIN_FRONT_DOOR_SECRET_LENGTH = 32;
@@ -59,11 +61,11 @@ function frontDoorAuthenticated(headers: Headers, env: Env): boolean {
 }
 
 /** Who is signed in, as the front door told this process; null without accounts or a session. */
-export function requestAccount(request: Request, env: Env = process.env): { username: string; admin: boolean } | null {
+export function requestAccount(request: Request, env: Env = process.env): { username: string; admin: boolean; owner: boolean } | null {
 	if (!cloudMode(env) || !behindFrontDoor(env) || !frontDoorAuthenticated(request.headers, env)) return null;
 	const username = request.headers.get(ACCOUNT_NAME_HEADER) ?? "";
 	if (!username) return null;
-	return { username, admin: request.headers.get(ACCOUNT_ADMIN_HEADER) === "1" };
+	return { username, admin: request.headers.get(ACCOUNT_ADMIN_HEADER) === "1", owner: request.headers.get(ACCOUNT_OWNER_HEADER) === "1" };
 }
 
 /** With accounts: has this browser passed the site password (signed in or not)? */
@@ -322,9 +324,9 @@ export function safeNextPath(value: string | null | undefined): string {
 }
 
 /** With accounts, community plugins run code that can reach every account's
- *  folder on the server, so only the admin may install or update them. */
+ *  folder on the server, so only the owner may install or update them. */
 export function pluginInstallRefusal(request: Request, env: Env = process.env): Response | null {
 	if (!behindFrontDoor(env)) return null;
-	if (requestAccount(request, env)?.admin) return null;
-	return Response.json({ error: "Only the admin can install community plugins on this server: a plugin runs code that can reach everyone's data." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+	if (requestAccount(request, { ...env, LH_CLOUD: "1" })?.owner) return null;
+	return Response.json({ error: "Only the server's owner can install community plugins on this server: a plugin runs code that can reach everyone's data." }, { status: 403, headers: { "Cache-Control": "no-store" } });
 }

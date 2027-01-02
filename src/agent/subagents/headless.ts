@@ -180,6 +180,7 @@ export function browserServiceSpawnEnv(
 	delete out.LH_DESKTOP_SERVER;
 	delete out.LH_SESSION_SECRET;
 	delete out.LH_PASSWORD_HASH;
+	delete out.LH_FRONT_DOOR_SECRET;
 	return out;
 }
 

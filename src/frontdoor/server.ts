@@ -14,6 +14,7 @@ import type { Duplex } from "node:stream";
 import {
 	ACCOUNT_ADMIN_HEADER,
 	ACCOUNT_NAME_HEADER,
+	ACCOUNT_OWNER_HEADER,
 	FRONT_DOOR_HEADER,
 	GATE_HEADER,
 	SESSION_COOKIE,
@@ -24,6 +25,7 @@ import {
 	loginClientKey,
 	LoginRateLimiter,
 	requestIsHttps,
+	safeNextPath,
 	sessionCookie,
 	sessionCookieValue,
 	verifyPassword,
@@ -43,6 +45,7 @@ import {
 } from "./accounts.ts";
 import { ChildManager, accountsRoot, type ChildAccount } from "./children.ts";
 import { LARGE_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
+import { alwaysPublic, gatePage } from "./gate-page.ts";
 import { GATE_COOKIE, cookieValue, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
 
 type Env = Record<string, string | undefined>;
@@ -104,6 +107,34 @@ function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
 		});
 		req.on("error", reject);
 	});
+}
+
+/** The site-password form posts application/x-www-form-urlencoded. */
+function readForm(req: http.IncomingMessage): Promise<URLSearchParams> {
+	return new Promise((resolve, reject) => {
+		let size = 0;
+		const chunks: Buffer[] = [];
+		req.on("data", (chunk: Buffer) => {
+			size += chunk.length;
+			if (size > MAX_BODY_BYTES) { reject(new HttpError(413, "Request too large.")); req.destroy(); return; }
+			chunks.push(chunk);
+		});
+		req.on("end", () => resolve(new URLSearchParams(Buffer.concat(chunks).toString("utf-8"))));
+		req.on("error", reject);
+	});
+}
+
+const PAGE_HEADERS = {
+	"Content-Type": "text/html; charset=utf-8",
+	"Cache-Control": "no-store",
+	"Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'",
+	"X-Frame-Options": "DENY",
+	"Referrer-Policy": "no-referrer",
+};
+
+function sendPage(res: http.ServerResponse, status: number, html: string, headers: Record<string, string> = {}): void {
+	res.writeHead(status, { ...PAGE_HEADERS, "Content-Length": Buffer.byteLength(html), ...headers });
+	res.end(html);
 }
 
 function normalizedPath(url: string | undefined): string {
@@ -211,6 +242,24 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		send(res, 200, { ok: true }, { "Set-Cookie": clearedSessionCookie(requestIsHttps(request, env)) });
 	}
 
+	/** The site-password page's form: sets the gate cookie and goes back where the person was. */
+	async function siteForm(req: http.IncomingMessage, res: http.ServerResponse, request: Request): Promise<void> {
+		const key = loginClientKey(request, env);
+		const wait = limiter.retryAfter(key);
+		if (wait > 0) { req.resume(); return sendPage(res, 429, gatePage("Too many attempts. Try again later."), { "Retry-After": String(wait) }); }
+		const form = await readForm(req);
+		const password = form.get("password") ?? "";
+		if (!password || password.length > MAX_PASSWORD_LENGTH || !(await checkPassword(password, env.LH_PASSWORD_HASH))) {
+			limiter.recordFailure(key);
+			return sendPage(res, 401, gatePage("Wrong password."));
+		}
+		limiter.recordSuccess(key);
+		const hash = form.get("hash") ?? "";
+		const next = safeNextPath(form.get("next")) + (/^#[A-Za-z0-9_-]{1,128}$/.test(hash) ? hash : "");
+		res.writeHead(303, { Location: next, "Cache-Control": "no-store", "Set-Cookie": gateCookie(createGateToken(env), requestIsHttps(request, env)) });
+		res.end();
+	}
+
 	// ─── Invite and reset links ───────────────────────────────────────────
 
 	async function invite(req: http.IncomingMessage, res: http.ServerResponse, request: Request): Promise<void> {
@@ -261,11 +310,12 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				return send(res, 200, {
 					username: who.username,
 					admin: who.admin,
-					...(who.admin ? { adminPasswordSet: !!store.adminPasswordHash(), adminPasswordFromEnv: store.adminPasswordFromEnv() } : {}),
+					owner: who.owner,
+					...(who.owner ? { adminPasswordSet: !!store.adminPasswordHash(), adminPasswordFromEnv: store.adminPasswordFromEnv() } : {}),
 				});
 			}
 			if (parts[1] === "password" && parts.length === 2 && method === "POST") {
-				if (who.admin && store.adminPasswordFromEnv()) return send(res, 409, { error: "Your password is LH_ADMIN_PASSWORD_HASH on the server. Change it there (npm run cloud:hash-password)." });
+				if (who.owner && store.adminPasswordFromEnv()) return send(res, 409, { error: "Your password is LH_ADMIN_PASSWORD_HASH on the server. Change it there (npm run cloud:hash-password)." });
 				const body = await readJson(req);
 				const key = `password:${who.id}`;
 				const wait = limiter.retryAfter(key);
@@ -273,7 +323,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				const current = typeof body.current === "string" ? body.current : "";
 				const currentHash = passwordHashFor(who.id, store);
 				// The admin's very first password needs no current one: only the admin's own devices get here.
-				const firstAdminPassword = who.admin && !currentHash;
+				const firstAdminPassword = who.owner && !currentHash;
 				if (!firstAdminPassword && !(await checkPassword(current, currentHash))) {
 					limiter.recordFailure(key);
 					return send(res, 403, { error: "The current password is wrong." });
@@ -282,7 +332,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				if ("error" in next) return send(res, 400, { error: next.error });
 				if (await verifyPassword(next.password, env.LH_PASSWORD_HASH!)) return send(res, 400, { error: "Use a different password from the site password: your friends know that one." });
 				const hash = await hashPassword(next.password);
-				if (who.admin) store.setAdminPassword(hash); else store.setPassword(who.id, hash);
+				if (who.owner) store.setAdminPassword(hash); else store.setPassword(who.id, hash);
 				limiter.recordSuccess(key);
 				// The new hash signs every other device out; this one gets a fresh cookie.
 				return send(res, 200, { ok: true }, { "Set-Cookie": cookieFor(request, who.id, hash) });
@@ -290,14 +340,15 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			return send(res, 404, { error: "Not found." });
 		}
 
-		if (!who.admin) return send(res, 403, { error: "Only the admin manages accounts." });
+		// Only the owner (the admin of LH_ADMIN_USERNAME) lets people in and hands out roles.
+		if (!who.owner) return send(res, 403, { error: "Only the server's owner manages accounts." });
 
 		if (parts.length === 0 && method === "GET") {
 			return send(res, 200, {
 				admin: { username: who.username },
 				maxAccounts: maxAccounts(env),
 				storageLimitMB: mb(storageLimitBytes(env)),
-				accounts: store.list().map((account) => ({ id: account.id, username: account.username, createdAt: account.createdAt, running: children.running(account.id), storageMB: mb(storage.used(folderOf(account.id))) })),
+				accounts: store.list().map((account) => ({ id: account.id, username: account.username, createdAt: account.createdAt, admin: account.admin === true, running: children.running(account.id), storageMB: mb(storage.used(folderOf(account.id))) })),
 				links: store.openLinks().map((link) => ({ ...link, username: link.accountId ? store.byId(link.accountId)?.username : undefined })),
 			});
 		}
@@ -314,8 +365,18 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			const { token, link } = store.createLink("reset", parts[0]);
 			return send(res, 200, { link, url: linkUrl(request, token) });
 		}
+		if (parts.length === 2 && parts[1] === "admin" && method === "PUT") {
+			const id = parts[0]!;
+			if (id === who.id) return send(res, 409, { error: "You can't change your own admin role." });
+			const body = await readJson(req);
+			if (typeof body.admin !== "boolean") return send(res, 400, { error: "Expected {admin: true or false}." });
+			if (!store.setAdmin(id, body.admin)) return send(res, 404, { error: "No such account." });
+			console.log(`[front door] ${who.username} ${body.admin ? "made" : "removed"} ${store.byId(id)?.username ?? id} ${body.admin ? "an admin" : "as admin"}.`);
+			return send(res, 200, { ok: true });
+		}
 		if (parts.length === 1 && method === "DELETE") {
 			const id = parts[0]!;
+			if (id === who.id) return send(res, 409, { error: "You can't remove your own account." });
 			if (!store.byId(id)) return send(res, 404, { error: "No such account." });
 			await children.stop(id);
 			const result = store.remove(id);
@@ -372,6 +433,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 			headers[FRONT_DOOR_HEADER] = child.secret;
 			headers[ACCOUNT_NAME_HEADER] = who.username;
 			headers[ACCOUNT_ADMIN_HEADER] = who.admin ? "1" : "0";
+			headers[ACCOUNT_OWNER_HEADER] = who.owner ? "1" : "0";
 		} else if (gate) {
 			// Past the site password, not signed in: the personal sign-in and invite pages.
 			headers[FRONT_DOOR_HEADER] = child.secret;
@@ -407,15 +469,24 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		const pathname = normalizedPath(req.url);
 		const refused = refusal(request);
 		if (refused) return send(res, 403, { error: refused });
+		if (pathname === "/api/auth/site" && method === "POST") return siteForm(req, res, request);
 		if (pathname === "/api/auth/login" && method === "POST") return login(req, res, request);
+		// Everything else waits for the site password: pages, scripts, the sign-in page, the API.
+		const who = signedIn(request);
+		const gate = gatePassed(request, who);
+		if (!gate && !alwaysPublic(pathname)) {
+			req.resume();
+			if (pathname === "/api" || pathname.startsWith("/api/")) return send(res, 401, { error: "Enter the site password first." });
+			if (method === "GET" || method === "HEAD") return sendPage(res, 200, gatePage());
+			return send(res, 401, { error: "Enter the site password first." });
+		}
 		if (pathname === "/api/auth/logout" && method === "POST") return logout(res, request);
 		if (pathname === "/api/auth/invite" && method === "POST") return invite(req, res, request);
 		if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return send(res, 404, { error: "Not found." });
 		if (pathname === "/api/accounts" || pathname.startsWith("/api/accounts/")) return accountsApi(req, res, request, pathname);
 		// Only the front door talks to these (children.ts).
 		if (pathname === "/api/internal" || pathname.startsWith("/api/internal/")) return send(res, 404, { error: "Not found." });
-		const who = signedIn(request);
-		return forward(req, res, request, who, gatePassed(request, who));
+		return forward(req, res, request, who, gate);
 	}
 
 	const server = http.createServer((req, res) => {

@@ -104,7 +104,7 @@ describe("sign-in cookies", () => {
 		const account = store.acceptInvite(store.createLink("invite").token, "dana", "hash-1");
 		assert.ok(!("error" in account));
 		const token = createAccountToken(account.id, "hash-1", env);
-		assert.deepEqual(verifyAccountToken(token, store, "admin", env), { id: account.id, username: "dana", admin: false });
+		assert.deepEqual(verifyAccountToken(token, store, "admin", env), { id: account.id, username: "dana", admin: false, owner: false });
 		store.setPassword(account.id, "hash-2");
 		assert.equal(verifyAccountToken(token, store, "admin", env), null);
 	});
@@ -115,7 +115,7 @@ describe("sign-in cookies", () => {
 		const full = { ...env, LH_PASSWORD_HASH: adminHash };
 		const old = createSessionToken(full, now - 1000);
 		store.ensureStarted();
-		assert.deepEqual(verifyAccountToken(old, store, "raz", full, now), { id: ADMIN_ID, username: "raz", admin: true });
+		assert.deepEqual(verifyAccountToken(old, store, "raz", full, now), { id: ADMIN_ID, username: "raz", admin: true, owner: true });
 		assert.equal(verifyAccountToken(old.slice(0, -2) + "xx", store, "raz", full, now), null);
 		// Made after accounts were switched on (by a rollback, say): never the admin.
 		now += 60_000;
@@ -123,7 +123,7 @@ describe("sign-in cookies", () => {
 		store.setAdminPassword("admin-own-hash");
 		assert.equal(verifyAccountToken(old, store, "raz", full, now), null);
 		const fresh = createAccountToken(ADMIN_ID, "admin-own-hash", full, now);
-		assert.deepEqual(verifyAccountToken(fresh, store, "raz", full, now), { id: ADMIN_ID, username: "raz", admin: true });
+		assert.deepEqual(verifyAccountToken(fresh, store, "raz", full, now), { id: ADMIN_ID, username: "raz", admin: true, owner: true });
 	});
 
 	it("signs gate cookies with the site password", () => {
@@ -183,14 +183,15 @@ describe("an account's process", () => {
 		assert.equal(cloudConfigError(env), null, "no password settings needed behind the front door");
 		const signed = new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "y".repeat(40), [ACCOUNT_NAME_HEADER]: "dana", [ACCOUNT_ADMIN_HEADER]: "0" } });
 		assert.equal(requestAuthenticated(signed, env), true);
-		assert.deepEqual(requestAccount(signed, env), { username: "dana", admin: false });
+		assert.deepEqual(requestAccount(signed, env), { username: "dana", admin: false, owner: false });
 		const gateOnly = new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "y".repeat(40), [GATE_HEADER]: "1" } });
 		assert.equal(requestAuthenticated(gateOnly, env), false, "the site password alone is not a sign-in");
 		assert.equal(requestGatePassed(gateOnly, env), true);
 		assert.equal(requestGatePassed(new Request("http://x/", { headers: { [GATE_HEADER]: "1" } }), env), false);
 		assert.equal(requestAuthenticated(new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "z".repeat(40), [ACCOUNT_NAME_HEADER]: "dana" } }), env), false);
 		assert.ok(pluginInstallRefusal(signed, env), "friends can't install plugins");
-		assert.equal(pluginInstallRefusal(new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "y".repeat(40), [ACCOUNT_NAME_HEADER]: "raz", [ACCOUNT_ADMIN_HEADER]: "1" } }), env), null);
+		assert.ok(pluginInstallRefusal(new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "y".repeat(40), [ACCOUNT_NAME_HEADER]: "dana", [ACCOUNT_ADMIN_HEADER]: "1" } }), env), "an admin who isn't the owner can't either");
+		assert.equal(pluginInstallRefusal(new Request("http://x/", { headers: { [FRONT_DOOR_HEADER]: "y".repeat(40), [ACCOUNT_NAME_HEADER]: "raz", [ACCOUNT_ADMIN_HEADER]: "1", "x-lh-account-owner": "1" } }), env), null);
 		assert.equal(pluginInstallRefusal(signed, {}), null, "single-user servers are unchanged");
 		assert.equal(requestAuthenticated(new Request("http://x/"), env), false);
 		const cookieOnly = new Request("http://x/", { headers: { cookie: `lh_session=${createSessionToken({ LH_CLOUD: "1", LH_SESSION_SECRET: SECRET, LH_PASSWORD_HASH: adminHash })}` } });
@@ -248,7 +249,7 @@ describe("the front door", () => {
 		// The admin's device from before accounts gets in and sets one.
 		const oldCookie = `lh_session=${createSessionToken({ ...env, LH_CLOUD: "1" }, Date.now() - 60_000)}`;
 		const me = await (await fetch(`${base}/api/accounts/me`, { headers: { cookie: oldCookie } })).json() as Record<string, unknown>;
-		assert.deepEqual(me, { username: "raz", admin: true, adminPasswordSet: false, adminPasswordFromEnv: false });
+		assert.deepEqual(me, { username: "raz", admin: true, owner: true, adminPasswordSet: false, adminPasswordFromEnv: false });
 		const same = await post("/api/accounts/me/password", { next: "site password" }, oldCookie);
 		assert.equal(same.response.status, 400, "not the site password again");
 		const set = await post("/api/accounts/me/password", { next: "admin own password" }, oldCookie);
@@ -303,15 +304,40 @@ describe("the front door", () => {
 		assert.deepEqual(list.accounts.map((a) => a.username), ["dana"]);
 	});
 
-	it("sends signed-out requests on without the front-door header", async () => {
-		const echoed = await (await fetch(`${base}/login`, { headers: { [FRONT_DOOR_HEADER]: "forged", [GATE_HEADER]: "1" } })).json() as { headers: Record<string, string> };
-		assert.equal(echoed.headers[FRONT_DOOR_HEADER], undefined);
-		assert.equal(echoed.headers[ACCOUNT_NAME_HEADER], undefined);
-		assert.equal(echoed.headers[GATE_HEADER], undefined);
-		const gated = await (await fetch(`${base}/login`, { headers: { cookie: gate } })).json() as { headers: Record<string, string>; env: Record<string, string> };
+	it("shows only the site-password page without the site password, at every address", async () => {
+		for (const pathname of ["/", "/login", "/invite", "/settings", "/_next/static/chunks/app.js"]) {
+			const page = await fetch(base + pathname, { headers: { [FRONT_DOOR_HEADER]: "forged", [GATE_HEADER]: "1" } });
+			assert.equal(page.status, 200);
+			assert.match(page.headers.get("content-type") ?? "", /^text\/html/);
+			const html = await page.text();
+			assert.match(html, /Site password/);
+			assert.doesNotMatch(html, /"url"/, `${pathname} never reaches an account's process`);
+		}
+		assert.equal((await fetch(`${base}/api/chats`)).status, 401);
+		assert.equal((await fetch(`${base}/api/uploads`, { method: "PUT", body: "x" })).status, 401);
+		// Install files stay public: the iPhone fetches them without cookies.
+		const manifest = await (await fetch(`${base}/manifest.webmanifest`)).json() as { headers: Record<string, string> };
+		assert.equal(manifest.headers[FRONT_DOOR_HEADER], undefined);
+	});
+
+	it("takes the site password from its form and returns to the invite link, #token included", async () => {
+		const wrong = await fetch(`${base}/api/auth/site`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "password=nope&next=/invite&hash=%23abc" });
+		assert.equal(wrong.status, 401);
+		assert.match(await wrong.text(), /Wrong password/);
+		const right = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "password=site+password&next=/invite&hash=%23abc_DEF-1" });
+		assert.equal(right.status, 303);
+		assert.equal(right.headers.get("location"), "/invite#abc_DEF-1");
+		assert.match(right.headers.get("set-cookie") ?? "", /^lh_gate=g1\./);
+		const evil = await fetch(`${base}/api/auth/site`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "password=site+password&next=//evil.example/&hash=%23%22%3E" });
+		assert.equal(evil.headers.get("location"), "/");
+	});
+
+	it("sends requests past the site password on without an account", async () => {
+		const gated = await (await fetch(`${base}/login`, { headers: { cookie: gate, [ACCOUNT_NAME_HEADER]: "raz", [ACCOUNT_ADMIN_HEADER]: "1" } })).json() as { headers: Record<string, string>; env: Record<string, string> };
 		assert.equal(gated.headers[GATE_HEADER], "1");
 		assert.equal(gated.headers[FRONT_DOOR_HEADER], gated.env.LH_FRONT_DOOR_SECRET);
-		assert.equal(gated.headers[ACCOUNT_NAME_HEADER], undefined);
+		assert.equal(gated.headers[ACCOUNT_NAME_HEADER], undefined, "forged account headers are dropped");
+		assert.equal(gated.headers[ACCOUNT_ADMIN_HEADER], undefined);
 	});
 
 	it("refuses big uploads from a friend who is over their storage limit", async () => {
@@ -354,6 +380,24 @@ describe("the front door", () => {
 		assert.equal(changed.response.status, 200);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: first } })).status, 401);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: changed.cookie! } })).status, 200);
+	});
+
+	it("lets only the owner manage accounts and roles", async () => {
+		const owner = await signIn("raz", "admin own password");
+		const dana = store.byUsername("dana")!;
+		assert.equal((await fetch(`${base}/api/accounts/${dana.id}/admin`, { method: "PUT", headers: { cookie: owner, "Content-Type": "application/json" }, body: JSON.stringify({ admin: true }) })).status, 200);
+		const danaCookie = await signIn("dana", "dana password");
+		const seen = await (await fetch(`${base}/settings`, { headers: { cookie: danaCookie } })).json() as { headers: Record<string, string> };
+		assert.equal(seen.headers[ACCOUNT_ADMIN_HEADER], "1");
+		assert.equal(seen.headers["x-lh-account-owner"], "0");
+		// An admin who isn't the owner still can't invite or change roles.
+		assert.equal((await post("/api/accounts/invites", {}, danaCookie)).response.status, 403);
+		assert.equal((await fetch(`${base}/api/accounts`, { headers: { cookie: danaCookie } })).status, 403);
+		const lee = store.byUsername("lee")!;
+		assert.equal((await fetch(`${base}/api/accounts/${lee.id}/admin`, { method: "PUT", headers: { cookie: danaCookie, "Content-Type": "application/json" }, body: JSON.stringify({ admin: true }) })).status, 403);
+		assert.equal((await fetch(`${base}/api/accounts/admin`, { method: "DELETE", headers: { cookie: owner } })).status, 409, "nobody removes the owner");
+		await fetch(`${base}/api/accounts/${dana.id}/admin`, { method: "PUT", headers: { cookie: owner, "Content-Type": "application/json" }, body: JSON.stringify({ admin: false }) });
+		assert.equal(store.byId(dana.id)?.admin, undefined);
 	});
 
 	it("pauses an idle friend's process but never the admin's", async () => {

@@ -29,6 +29,9 @@ export interface Account {
 	username: string;
 	passwordHash: string;
 	createdAt: string;
+	/** Made an admin by the owner: sees admin-only settings (such as sending a test
+	 *  reminder). Only the owner manages accounts; no admin reads others' data. */
+	admin?: boolean;
 }
 
 /** kind "invite" makes a new account; kind "reset" sets a new password on `accountId`. */
@@ -258,6 +261,15 @@ export class AccountsStore {
 			account.passwordHash = passwordHash;
 			data.links = data.links.filter((entry) => entry !== link);
 			return account;
+		});
+	}
+
+	setAdmin(id: string, admin: boolean): boolean {
+		return this.update((data) => {
+			const account = data.accounts.find((entry) => entry.id === id);
+			if (!account) return false;
+			if (admin) account.admin = true; else delete account.admin;
+			return true;
 		});
 	}
 

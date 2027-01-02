@@ -7,8 +7,9 @@ import { SettingsGroup, SettingsRow } from "./controls.tsx";
 
 /**
  * Settings → Account (docs/accounts.md), shown only with accounts. Everyone:
- * who is signed in, sign out, change password. The admin also gets the
- * account list: invite links, password-reset links, removing an account.
+ * who is signed in, sign out, change password. The owner also gets the
+ * account list: invite links, admin roles, password-reset links, removing an
+ * account.
  * The front door answers /api/accounts; each person's data stays in their
  * own process and folder.
  */
@@ -17,9 +18,9 @@ export function accountsEnabled(): boolean {
 	return typeof document !== "undefined" && !!document.documentElement.dataset.lhAccount;
 }
 
-function signedInAs(): { username: string; admin: boolean } {
+function signedInAs(): { username: string; admin: boolean; owner: boolean } {
 	const data = typeof document !== "undefined" ? document.documentElement.dataset : {};
-	return { username: data.lhAccount ?? "", admin: data.lhAccountAdmin === "1" };
+	return { username: data.lhAccount ?? "", admin: data.lhAccountAdmin === "1", owner: data.lhAccountOwner === "1" };
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -29,9 +30,9 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 	return body;
 }
 
-interface AccountRow { id: string; username: string; createdAt: string; running: boolean }
+interface AccountRow { id: string; username: string; createdAt: string; running: boolean; admin: boolean; storageMB: number }
 interface LinkRow { id: string; kind: "invite" | "reset"; username?: string; expiresAt: string }
-interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number }
+interface AccountsState { accounts: AccountRow[]; links: LinkRow[]; maxAccounts: number; storageLimitMB: number }
 
 function day(iso: string): string {
 	try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch { return iso; }
@@ -73,6 +74,7 @@ function AdminAccounts() {
 
 	const invite = () => act(async () => setNewLink((await api<{ url: string }>("/api/accounts/invites", { method: "POST", body: "{}" })).url));
 	const reset = (id: string) => act(async () => setNewLink((await api<{ url: string }>(`/api/accounts/${id}/reset`, { method: "POST", body: "{}" })).url));
+	const setAdmin = (id: string, admin: boolean) => act(() => api(`/api/accounts/${id}/admin`, { method: "PUT", body: JSON.stringify({ admin }) }));
 	const revoke = (id: string) => act(() => api(`/api/accounts/links/${id}`, { method: "DELETE" }));
 	const remove = (id: string) => act(async () => { await api(`/api/accounts/${id}`, { method: "DELETE" }); setConfirmRemove(null); });
 
@@ -86,8 +88,9 @@ function AdminAccounts() {
 				)}
 				{newLink && <NewLink url={newLink} onDone={() => setNewLink(null)} />}
 				{state?.accounts.map((account) => (
-					<SettingsRow key={account.id} label={account.username} hint={`Joined ${day(account.createdAt)}${account.running ? " · running now" : ""}`} testid={`account-row-${account.username}`}>
+					<SettingsRow key={account.id} label={account.username} hint={`${account.admin ? "Admin · " : ""}Joined ${day(account.createdAt)} · ${account.storageMB}${state.storageLimitMB ? ` of ${state.storageLimitMB}` : ""} MB${account.running ? " · running now" : ""}`} testid={`account-row-${account.username}`}>
 						<div className="flex shrink-0 gap-2">
+							<Button size="sm" variant="ghost" onClick={() => void setAdmin(account.id, !account.admin)}>{account.admin ? "Remove admin" : "Make admin"}</Button>
 							<Button size="sm" variant="ghost" onClick={() => void reset(account.id)}>Reset password</Button>
 							{confirmRemove === account.id
 								? <Button size="sm" variant="destructive" onClick={() => void remove(account.id)}>Remove {account.username}</Button>
@@ -150,7 +153,7 @@ function ChangePassword({ first = false, onSaved }: { first?: boolean; onSaved?:
 }
 
 export function AccountSection() {
-	const { username, admin } = signedInAs();
+	const { username, admin, owner } = signedInAs();
 	const [signingOut, setSigningOut] = useState(false);
 	const [me, setMe] = useState<{ adminPasswordSet?: boolean; adminPasswordFromEnv?: boolean } | null>(null);
 	const loadMe = useCallback(() => { api<{ adminPasswordSet?: boolean; adminPasswordFromEnv?: boolean }>("/api/accounts/me").then(setMe, () => setMe({})); }, []);
@@ -164,13 +167,13 @@ export function AccountSection() {
 
 	return (
 		<div className="flex flex-col gap-4" data-testid="account-section">
-			<SettingsRow label={`Signed in as ${username}`} hint={admin ? "You are the admin: you decide who has an account." : "Your sessions, papers and cards are private to you. Signing out keeps the site password on this device."}>
+			<SettingsRow label={`Signed in as ${username}`} hint={owner ? "You own this server: you decide who has an account and who is an admin." : admin ? "You are an admin. Your sessions, papers and cards are private to you." : "Your sessions, papers and cards are private to you. Signing out keeps the site password on this device."}>
 				<Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()} data-testid="account-sign-out">Sign out</Button>
 			</SettingsRow>
-			{admin && me?.adminPasswordFromEnv
+			{owner && me?.adminPasswordFromEnv
 				? <p className="text-xs text-muted-foreground">Your password is set on the server (LH_ADMIN_PASSWORD_HASH). Run npm run cloud:hash-password to make a new one.</p>
-				: (!admin || me) && <ChangePassword key={String(me?.adminPasswordSet)} first={admin && !me?.adminPasswordSet} onSaved={loadMe} />}
-			{admin && <AdminAccounts />}
+				: (!owner || me) && <ChangePassword key={String(me?.adminPasswordSet)} first={owner && !me?.adminPasswordSet} onSaved={loadMe} />}
+			{owner && <AdminAccounts />}
 		</div>
 	);
 }
