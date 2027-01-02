@@ -19,6 +19,7 @@ export * from "./jobs.ts";
 export { handlePaperList, handlePaperFile, handlePaperSearch, handlePaperState } from "./papers.ts";
 export { handleVideoNotes } from "./video-notes.ts";
 export { handlePaperCard } from "./paper-cards.ts";
+export { handleExamChange, handleExamCreate, handleExamGet, handleExamList, listWeakSpots } from "./exams.ts";
 export { handleShareAction, handleShareGet, handleShareList } from "./share.ts";
 export { handleCourseChange, handleCourseCreate, handleCourseGet, handleCourseList, handleLessonOpen, handlePaperImport } from "./courses.ts";
 export { prepareSubmissionImages, prepareSubmissionImageChannels } from "./submission-images.ts";
@@ -85,4 +86,5 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 export { CLEAR_CONFIRMATION, CLEARED_FOLDERS, clearLearningData, dataCounts, handleDataClear, handleDataCounts, type DataCounts } from "./data-clear.ts";
 export { threeSource } from "../agent/animation-library.ts";
 export { handleProgressGet, handleStudyHeartbeat } from "./progress.ts";
+export { handleStudyPlanDelete, handleStudyPlanGet, handleStudyPlanPut } from "./study-plan.ts";
 export { handleRemindersGet, handleReminderDeviceLookup, handleReminderDeviceSave, handleReminderDeviceDelete, handleReminderTest, handleScheduledReminderAdd, handleScheduledReminderDelete } from "./reminders.ts";

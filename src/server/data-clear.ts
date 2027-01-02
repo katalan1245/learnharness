@@ -3,7 +3,7 @@
  * learning data and keeps everything that configures the app.
  *
  * Deleted (folders inside the data directory, recreated empty):
- *   chats, graph (incl. session folders and imported notes), courses, jobs,
+ *   chats, graph (incl. session folders and imported notes), courses, exams, jobs,
  *   uploads (files and papers), papers (highlights and notes), debug,
  *   progress (study time: the streak and the Progress page's minutes) and
  *   video-notes (notes on a lesson's videos).
@@ -27,7 +27,7 @@ import { abortJob } from "./jobs.ts";
 import { abortPluginWorkerActivity, pluginWorkerActivities } from "./plugin-worker-activity.ts";
 import { abortTurn, runningTurnChatIds } from "./turn-runs.ts";
 
-export const CLEARED_FOLDERS = ["chats", "graph", "courses", "jobs", "uploads", "papers", "debug", "progress", "video-notes"] as const;
+export const CLEARED_FOLDERS = ["chats", "graph", "courses", "exams", "jobs", "uploads", "papers", "debug", "progress", "video-notes"] as const;
 export const CLEAR_CONFIRMATION = "DELETE";
 
 export interface DataCounts {
@@ -131,6 +131,7 @@ export async function clearLearningData(deps: ClearDeps = {}): Promise<DataCount
 	emit("activity-changed", {});
 	emit("sources-changed", {});
 	for (const courseId of courseIds) emit("courses-changed", { courseId });
+	emit("exams-changed", {});
 	return counts;
 }
 

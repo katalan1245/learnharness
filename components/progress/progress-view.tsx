@@ -12,6 +12,7 @@ import {
 	type ProgressTopic,
 	type WeeklySummary,
 } from "@/src/core";
+import { StudyPlanCard } from "./study-plan-card";
 
 /**
  * The Progress dashboard (docs/archive/night-plan.md, group C): streaks, study
@@ -30,11 +31,12 @@ export function formatDay(day: string, options: Intl.DateTimeFormatOptions = { w
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function ProgressView({ progress, phone = false }: { progress: ProgressPayload; phone?: boolean }) {
+export function ProgressView({ progress, phone = false, onChanged }: { progress: ProgressPayload; phone?: boolean; onChanged?: () => void }) {
 	const { streak } = progress;
 	const todayLeft = Math.max(0, STREAK_DAY_SECONDS - progress.todaySeconds);
 	return (
 		<div data-testid="progress-view" className="space-y-3 font-sans">
+			<StudyPlanCard plan={progress.studyPlan} phone={phone} onChanged={onChanged} />
 			<div className={cn("grid gap-3", phone ? "grid-cols-2" : "grid-cols-4")}>
 				<StatTile testid="progress-streak" icon={FlameIcon} label="Current streak" value={plural(streak.current, "day")}
 					hint={streak.todayCounts ? "Today counts" : streak.current > 0 ? "Study 10 min today to keep it" : "10 min a day starts one"} accent />

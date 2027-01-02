@@ -14,6 +14,8 @@
  * Browser-safe: no node builtins.
  */
 
+import type { StudyPlanView } from "./study-plan.ts";
+
 /** Seconds a day needs to count toward the streak (10 minutes). */
 export const STREAK_DAY_SECONDS = 10 * 60;
 /** Input within this window keeps the clock running. */
@@ -170,10 +172,11 @@ export function activeCredit(state: ActiveClockState, now: number, active: boole
 }
 
 /** Where study time counts: a session (lessons, practice, papers and videos
- *  open inside one) or the Flashcards plugin (its review). */
+ *  open inside one), the Flashcards plugin (its review) or an exam. */
 export function isStudyPath(pathname: string | null | undefined): boolean {
 	if (!pathname) return false;
 	if (/^\/chat\/[^/]+\/?$/.test(pathname)) return !/^\/chat\/new\/?$/.test(pathname);
+	if (/^\/exams\/exam_[a-z0-9_]+\/?$/.test(pathname)) return true;
 	return /^\/plugins\/flashcards(\/|$)/.test(pathname);
 }
 
@@ -225,6 +228,8 @@ export interface ProgressPayload {
 	lessonsFinishedThisWeek: number;
 	topics: ProgressTopic[];
 	week: WeeklySummary;
+	/** The study plan (docs/study-plan.md), null when none is set. */
+	studyPlan?: StudyPlanView | null;
 }
 
 /** Seconds a due card takes, for "about N min" (12 cards → about 6 min). */

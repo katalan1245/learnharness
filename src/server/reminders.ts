@@ -39,6 +39,8 @@ import {
 	type ReminderDevice,
 } from "../store/reminders.ts";
 import { flashcardsPluginEnabled, progressPayload } from "./progress.ts";
+import { studyPlanView } from "./study-plan.ts";
+import { planLessonToday } from "../core/study-plan.ts";
 
 const TICK_MS = 60_000;
 /** A reminder nobody saw in 12 hours is stale: the push service drops it. */
@@ -85,8 +87,18 @@ export function webPushSender(config: VapidConfig): PushSender {
 
 // ─── What a reminder says ────────────────────────────────────────────────────
 
-/** The next lesson of the most recently active course. */
-export function nextLessonForReminder(dataRoot?: string): NextLesson | null {
+/**
+ * The lesson a daily reminder names. With a study plan (docs/study-plan.md):
+ * today's first plan lesson still to do, and none on a day off or once
+ * today's lessons are done (the reminder then only mentions cards). Without
+ * one: the next lesson of the most recently active course.
+ */
+export function nextLessonForReminder(dataRoot?: string, now = Date.now(), timeZone?: string | null): NextLesson | null {
+	const plan = studyPlanView({ now, timeZone, dataRoot, cardsDue: null });
+	if (plan && plan.state !== "done") {
+		const lesson = planLessonToday(plan);
+		return lesson ? { courseId: lesson.courseId, courseTitle: lesson.courseTitle, lessonId: lesson.lessonId, title: lesson.title } : null;
+	}
 	const course = listCourses(dataRoot).find((c) => c.status === "active" && c.next);
 	return course?.next ? { courseId: course.id, courseTitle: course.title, lessonId: course.next.lessonId, title: course.next.title } : null;
 }
@@ -95,7 +107,7 @@ export function nextLessonForReminder(dataRoot?: string): NextLesson | null {
 function dailyContent(now: number, timeZone: string, flashcardsEnabled: boolean, dataRoot?: string): ReminderMessage | null {
 	const progress = progressPayload({ now, timeZone, flashcardsEnabled, dataRoot });
 	const cards = progress.flashcards ? { due: progress.flashcards.due, minutes: progress.flashcards.dueMinutes } : null;
-	return dailyMessage(cards, nextLessonForReminder(dataRoot));
+	return dailyMessage(cards, nextLessonForReminder(dataRoot, now, timeZone));
 }
 
 // ─── The scheduler ───────────────────────────────────────────────────────────
