@@ -61,7 +61,7 @@ export function CoursesScreen({ phone = false }: { phone?: boolean }) {
 				)}
 			</div>
 			</div>
-			<div className={cn("relative min-h-0 flex-1 overflow-y-auto", phone ? "px-4 pb-[calc(70px+env(safe-area-inset-bottom))] phone-land:pb-4" : "px-10 pb-12")}>
+			<div className={cn("relative min-h-0 flex-1 overflow-y-auto", phone ? "px-4 pb-[calc(70px+var(--lh-safe-bottom))] phone-land:pb-4" : "px-10 pb-12")}>
 				<div className={cn(!phone && "mx-auto w-full max-w-4xl")}>
 				{creating && (
 					<form data-testid="new-course-form" className="lh-surface mb-4 space-y-3 rounded-2xl p-5 font-sans shadow-[var(--lh-shadow-md)]"
