@@ -44,7 +44,7 @@ import {
 	type Account,
 } from "./accounts.ts";
 import { ChildManager, accountsRoot, type ChildAccount } from "./children.ts";
-import { LARGE_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
+import { HARD_CEILING, SMALL_WRITE_BYTES, StorageMeter, storageLimitBytes } from "./storage.ts";
 import { alwaysPublic, gatePage } from "./gate-page.ts";
 import { GATE_COOKIE, cookieValue, createAccountToken, createGateToken, gateCookie, passwordHashFor, verifyAccountToken, verifyGateToken, type SignedIn } from "./session.ts";
 
@@ -412,20 +412,24 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 	}
 
 	async function forward(req: http.IncomingMessage, res: http.ServerResponse, request: Request, who: SignedIn | null, gate: boolean): Promise<void> {
-		const account = who ? { id: who.id, username: who.username } : admin();
-		// A friend over their storage limit can still read, learn and delete, but not add big files.
+		const account: ChildAccount = who ? { id: who.id, username: who.username, uid: who.owner ? undefined : store.byId(who.id)?.uid } : admin();
+		// A friend's writes are measured and counted as they stream (storage.ts).
 		const limit = storageLimitBytes(env);
 		const method = (req.method ?? "GET").toUpperCase();
-		const length = Number(req.headers["content-length"] ?? 0);
-		const large = !READ_METHODS.has(method) && method !== "DELETE" && (length > LARGE_WRITE_BYTES || (req.headers["transfer-encoding"] ?? "").includes("chunked"));
-		if (who && !who.admin && limit > 0 && large) {
+		let budget = Infinity;
+		let full = "";
+		if (who && !who.owner && limit > 0 && !READ_METHODS.has(method) && method !== "DELETE") {
 			const folder = folderOf(who.id);
+			storage.forget(folder);
 			const used = storage.used(folder);
-			if (used + length > limit) {
+			const length = Number(req.headers["content-length"] ?? 0) || 0;
+			full = `Your storage is full (${mb(used)} of ${mb(limit)} MB). Delete papers or sessions you don't need, or ask the owner for more room.`;
+			budget = used >= limit * HARD_CEILING ? 0 : Math.max(limit - used, SMALL_WRITE_BYTES);
+			if (length > budget || budget === 0) {
 				req.resume();
-				return send(res, 507, { error: `Your storage is full (${mb(used)} of ${mb(limit)} MB). Delete papers or sessions you don't need, or ask the admin for more room.` });
+				return send(res, 507, { error: full });
 			}
-			res.on("finish", () => storage.forget(folder));
+			res.on("close", () => storage.forget(folder));
 		}
 		const child = await children.ensure(account);
 		const headers = forwardHeaders(req, request);
@@ -459,7 +463,21 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 				if (!upstream.writableEnded || !res.writableFinished) upstream.destroy();
 				resolve();
 			});
-			req.pipe(upstream);
+			if (budget === Infinity) { req.pipe(upstream); return; }
+			let sent = 0;
+			req.on("data", (chunk: Buffer) => {
+				sent += chunk.length;
+				if (sent > budget) {
+					// Over the limit mid-stream: stop before the rest reaches the disk.
+					req.unpipe(upstream);
+					upstream.destroy();
+					if (!res.headersSent) send(res, 507, { error: full }); else res.destroy();
+					req.resume();
+					return;
+				}
+				if (!upstream.write(chunk)) { req.pause(); upstream.once("drain", () => req.resume()); }
+			});
+			req.on("end", () => { if (sent <= budget) upstream.end(); });
 		});
 	}
 

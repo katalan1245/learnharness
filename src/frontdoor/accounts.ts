@@ -21,6 +21,8 @@ import { writeFileAtomicSync } from "../store/atomic-write.ts";
 export const ADMIN_ID = "admin";
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const DEFAULT_MAX_ACCOUNTS = 10;
+/** Friends' processes run as system users from here up (children.ts). */
+export const FIRST_ACCOUNT_UID = 20001;
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const ID_PATTERN = /^[a-z0-9]{12}$/;
 
@@ -32,6 +34,8 @@ export interface Account {
 	/** Made an admin by the owner: sees admin-only settings (such as sending a test
 	 *  reminder). Only the owner manages accounts; no admin reads others' data. */
 	admin?: boolean;
+	/** The system user the account's process runs as, when the front door runs as root. */
+	uid?: number;
 }
 
 /** kind "invite" makes a new account; kind "reset" sets a new password on `accountId`. */
@@ -244,7 +248,8 @@ export class AccountsStore {
 			if (data.accounts.length >= maxAccounts(this.env)) return { error: "This server has no room for more accounts. Ask the admin." };
 			let id: string;
 			do { id = randomBytes(8).toString("hex").slice(0, 12); } while (data.accounts.some((account) => account.id === id) || id === ADMIN_ID);
-			const account: Account = { id, username, passwordHash, createdAt: new Date(this.now()).toISOString() };
+			const uid = Math.max(FIRST_ACCOUNT_UID - 1, ...data.accounts.map((entry) => entry.uid ?? 0)) + 1;
+			const account: Account = { id, username, passwordHash, createdAt: new Date(this.now()).toISOString(), uid };
 			data.accounts.push(account);
 			data.links = data.links.filter((entry) => entry !== link);
 			return account;

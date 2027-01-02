@@ -1,18 +1,20 @@
 /**
  * Storage limit per friend (docs/accounts.md): the volume is shared, so one
- * account must not fill it for everyone. The front door measures a friend's
- * folder (at most once a minute) and refuses large writes (uploads, paper
- * imports, restores) once it is over LH_ACCOUNT_STORAGE_MB. Reading, lessons
- * and deleting keep working, so the person can make room. The admin has no
- * limit.
+ * account must not fill it for everyone. Before each write the front door
+ * measures the friend's folder and counts the request's bytes as they
+ * stream: a write that would pass LH_ACCOUNT_STORAGE_MB is cut off. Over the
+ * limit, only small writes (a chat message, a setting) and deletes go
+ * through, so the person can still learn and make room; 20% over, only
+ * deletes. The owner has no limit.
  */
 import fs from "node:fs";
 import path from "node:path";
 
 type Env = Record<string, string | undefined>;
 export const DEFAULT_STORAGE_MB = 300;
-/** Requests bigger than this count as "large writes". */
-export const LARGE_WRITE_BYTES = 256 * 1024;
+/** Writes this small still go through over the limit (up to the hard ceiling). */
+export const SMALL_WRITE_BYTES = 16 * 1024;
+export const HARD_CEILING = 1.2;
 const MEASURE_EVERY_MS = 60_000;
 
 export function storageLimitBytes(env: Env = process.env): number {

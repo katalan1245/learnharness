@@ -7,7 +7,7 @@
 import path from "node:path";
 import { cloudConfigError } from "../server/cloud-auth.ts";
 import { AccountsStore, adminUsername } from "./accounts.ts";
-import { ChildManager, accountsRoot } from "./children.ts";
+import { ChildManager, accountsRoot, prepareVolume, separateUsers } from "./children.ts";
 import { createFrontDoor } from "./server.ts";
 
 const env = process.env;
@@ -22,11 +22,17 @@ const store = new AccountsStore(root, env);
 try {
 	store.ensureStarted();
 	const count = store.list().length;
+	if (store.byUsername(adminUsername(env))) {
+		console.error(`[front door] A friend's account is also named "${adminUsername(env)}" (LH_ADMIN_USERNAME). Sign-in with that name always means the owner; rename one of them.`);
+	}
 	console.log(`[front door] ${count} account${count === 1 ? "" : "s"} besides the admin (${adminUsername(env)}) in ${store.file}.`);
 } catch (error) {
 	console.error(`[front door] Cannot read ${store.file}. Fix or move it; nobody can sign in until then.`, error);
 	process.exit(1);
 }
+
+prepareVolume(env);
+console.log(`[front door] Each account's process runs as ${separateUsers(env) ? "its own system user" : "this same system user (not root, or LH_ACCOUNT_USERS=off)"}.`);
 
 const serverScript = path.resolve(env.LH_SERVER_SCRIPT || path.join(path.dirname(process.argv[1] ?? "."), "server.js"));
 const children = new ChildManager({ env, serverScript });

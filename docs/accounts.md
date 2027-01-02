@@ -24,6 +24,12 @@ Signing in has two steps:
 **Settings → Account → Sign out** signs out of the account; the device still remembers the
 site password.
 
+### Before you switch accounts on
+
+Until you have your own owner password, any device holding a sign-in from **before**
+accounts opens as the owner. So either set `LH_ADMIN_PASSWORD_HASH` before deploying, or
+set your password right after the deploy and only then give the site password to friends.
+
 ### The owner's first sign-in after accounts arrive
 
 Right after the update, the owner has no password of their own yet. Any device that was
@@ -51,9 +57,11 @@ reach everyone's data. A backup restored into a friend's account leaves its plug
 
 ## Storage
 
-Each friend may use 300 MB on the server (`LH_ACCOUNT_STORAGE_MB`; `0` is no limit). When a
-friend is over it, big uploads and imports are refused with a message, while lessons,
-reading and deleting keep working. **People** shows how much each friend uses. The owner
+Each friend may use 300 MB on the server (`LH_ACCOUNT_STORAGE_MB`; `0` is no limit). Every write is
+counted as it arrives, and one that would pass the limit is stopped. Over the limit, only
+small writes (such as a chat message) and deleting go through, so lessons keep working;
+20% over, only deleting. Files the server downloads for a friend (a paper imported by URL)
+count at their next write. **People** shows how much each friend uses. The owner
 has no limit. The volume is shared, so keep the limits below its size.
 
 ## Passwords
@@ -98,8 +106,14 @@ person's lessons, searches and files can only reach their own folder; the tutor 
 shell and, on the server, can read only that person's uploads. The owner manages accounts
 but cannot open friends' sessions from the app.
 
-Plugins are the exception to keep in mind: a community plugin runs code on the server, so
-install only plugins you trust.
+On the Docker image, each account's process also runs as its own system user, and each
+account's folder belongs to that user alone. So even code running in a friend's process
+could not read the owner's folder or the owner's server variables (such as the Claude
+token). Without root (another host, or `LH_ACCOUNT_USERS=off`) every process shares one
+system user; the app's own limits still apply, but that extra wall is gone.
+
+Only the owner can install community plugins, because a plugin runs code on the server.
+Install only plugins you trust.
 
 ## How it works on the server
 
@@ -122,8 +136,12 @@ The owner's process always runs. `LH_ACCOUNT_IDLE_MINUTES` changes the pause (0 
 Each process needs memory: plan on roughly 0.5 to 1 GB for each person using it at the
 same time, and grow the volume as people add papers.
 
-**Settings → Data → Download backup** saves only the signed-in person's own data. To keep
-everyone's, back up the whole `/data` volume.
+**Settings → Data → Download backup** saves only the signed-in person's own data. Daily
+copies work the same way: each friend's stay in their own folder (and count toward their
+storage limit). Off-site copies are made for the owner only: the off-site keys and the
+backup passphrase are never given to friends' processes, because anyone holding them could
+read the owner's copies. To keep everyone's data off-site too, back up the whole `/data`
+volume. A friend can restore at most their storage limit.
 
 ### Variables
 
@@ -135,6 +153,7 @@ everyone's, back up the whole `/data` volume.
 | `LH_ACCOUNT_STORAGE_MB` | `300` | Storage limit per friend; `0` is no limit. |
 | `LH_ACCOUNT_IDLE_MINUTES` | `20` | Pause a friend's idle process after this long; `0` never pauses. |
 | `LH_ACCOUNTS` | on | `off` runs the single-user server exactly as before accounts. |
+| `LH_ACCOUNT_USERS` | on | `off` runs every account's process as the same system user. |
 
 `LH_PASSWORD_HASH` (now the site password), `LH_SESSION_SECRET`, `LH_ALLOWED_HOSTS` and
 `LH_TRUST_PROXY` keep their meaning from [Cloud server](cloud-deploy.md).

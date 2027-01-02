@@ -32,6 +32,92 @@ type Env = Record<string, string | undefined>;
 export interface ChildAccount {
 	id: string;
 	username: string;
+	/** From the accounts file; friends only. */
+	uid?: number;
+}
+
+// ─── A system user per account ──────────────────────────────────────────────
+//
+// When the front door runs as root (the Docker image), each account's process
+// runs as its own system user, and each account's folder belongs to that user
+// alone (mode 700). So code running in a friend's process can't read the
+// owner's folder or environment (/proc/<pid>/environ), even if it tried. The
+// owner's process runs as "node" (uid 1000), as the single-user server did.
+// LH_ACCOUNT_USERS=off turns this off.
+
+export interface Ids { uid: number; gid: number }
+
+export function separateUsers(env: Env = process.env): boolean {
+	return typeof process.getuid === "function" && process.getuid() === 0 && env.LH_ACCOUNT_USERS !== "off";
+}
+
+export function accountIds(account: ChildAccount, env: Env = process.env): Ids | null {
+	if (!separateUsers(env)) return null;
+	if (account.id === ADMIN_ID) {
+		const uid = Number(env.LH_ADMIN_UID ?? 1000);
+		return { uid, gid: uid };
+	}
+	// Accounts made before ids were stored get one from their id, well above the owner's.
+	const uid = account.uid ?? 20001 + (parseInt(account.id.slice(0, 8), 16) % 40000);
+	return { uid, gid: uid };
+}
+
+function chownTree(folder: string, ids: Ids): void {
+	const stack = [folder];
+	while (stack.length) {
+		const current = stack.pop()!;
+		try { fs.lchownSync(current, ids.uid, ids.gid); } catch { continue; }
+		let entries: fs.Dirent[] = [];
+		try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch { /* a file */ }
+		for (const entry of entries) {
+			const full = path.join(current, entry.name);
+			if (entry.isDirectory()) stack.push(full); else { try { fs.lchownSync(full, ids.uid, ids.gid); } catch { /* gone */ } }
+		}
+	}
+}
+
+/** Gives the account's folders to its system user, readable by nobody else. */
+export function prepareFolders(account: ChildAccount, env: Env = process.env): void {
+	const paths = accountPaths(account, env);
+	const ids = accountIds(account, env);
+	const folders = [paths.data, paths.home, path.dirname(paths.authFile)];
+	for (const folder of folders) fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+	if (!ids) return;
+	if (account.id === ADMIN_ID) {
+		// The owner's folders sit at the volume's top: close them one by one.
+		const root = accountsRoot(env);
+		const own = [paths.data, paths.home, path.join(root, "backups")];
+		for (const folder of own) {
+			if (!fs.existsSync(folder)) continue;
+			if (fs.statSync(folder).uid !== ids.uid) chownTree(folder, ids);
+			fs.chmodSync(folder, 0o700);
+		}
+		for (const file of [paths.authFile, ...["chatgpt-credentials.json", "github-copilot-credentials.json", "xai-credentials.json"].map((name) => path.join(path.dirname(paths.authFile), name))]) {
+			if (!fs.existsSync(file)) continue;
+			fs.lchownSync(file, ids.uid, ids.gid);
+			fs.chmodSync(file, 0o600);
+		}
+		// The owner's process writes auth.json beside accounts.json at the volume's top.
+		const top = path.dirname(paths.authFile);
+		if (fs.statSync(top).uid !== ids.uid) fs.lchownSync(top, ids.uid, ids.gid);
+		return;
+	}
+	const folder = accountFolder(accountsRoot(env), account.id);
+	if (fs.statSync(folder).uid !== ids.uid || fs.statSync(paths.data).uid !== ids.uid) chownTree(folder, ids);
+	fs.chmodSync(folder, 0o700);
+}
+
+/** The shared parts of the volume: folder names visible, contents private; shares open to all. */
+export function prepareVolume(env: Env = process.env): void {
+	if (!separateUsers(env)) return;
+	const root = accountsRoot(env);
+	for (const [name, mode] of [["users", 0o711], ["removed", 0o700], ["shares", 0o1777]] as const) {
+		const folder = path.join(root, name);
+		fs.mkdirSync(folder, { recursive: true });
+		fs.chmodSync(folder, mode);
+	}
+	const accounts = path.join(root, "accounts.json");
+	if (fs.existsSync(accounts)) { fs.chownSync(accounts, 0, 0); fs.chmodSync(accounts, 0o600); }
 }
 
 /** What every account's process may see from the server's environment. */
@@ -39,9 +125,11 @@ const SHARED_ENV = new Set([
 	"PATH", "NODE_ENV", "NEXT_TELEMETRY_DISABLED", "TZ", "LANG", "LC_ALL", "CHROME_PATH", "NODE_OPTIONS",
 	"LH_ALLOWED_HOSTS", "LH_VAPID_PUBLIC_KEY", "LH_VAPID_PRIVATE_KEY", "LH_VAPID_SUBJECT",
 ]);
-const SHARED_PREFIXES = ["LH_BACKUP_"];
+/** Local backup settings. Off-site storage keys and the backup passphrase stay
+ *  with the owner: anyone holding them could read the owner's off-site copies. */
+const SHARED_BACKUP_ENV = new Set(["LH_BACKUP", "LH_BACKUP_KEEP", "LH_BACKUP_MAX_MB", "LH_BACKUP_EVERY_HOURS"]);
 /** Never passed to any account's process. */
-const FRONT_DOOR_ONLY = new Set(["LH_PASSWORD_HASH", "LH_SESSION_SECRET", "LH_FRONT_DOOR_SECRET", "LH_ADMIN_USERNAME", "LH_MAX_ACCOUNTS", "LH_ACCOUNT_IDLE_MINUTES", "LH_ACCOUNT_STORAGE_MB", "LH_ACCOUNTS", "LH_ACCOUNTS_ROOT", "LH_SERVER_SCRIPT", "PORT", "HOSTNAME"]);
+const FRONT_DOOR_ONLY = new Set(["LH_PASSWORD_HASH", "LH_SESSION_SECRET", "LH_FRONT_DOOR_SECRET", "LH_ADMIN_USERNAME", "LH_MAX_ACCOUNTS", "LH_ACCOUNT_IDLE_MINUTES", "LH_ACCOUNT_STORAGE_MB", "LH_ACCOUNTS", "LH_ACCOUNTS_ROOT", "LH_SERVER_SCRIPT", "LH_ADMIN_PASSWORD_HASH", "LH_ACCOUNT_USERS", "PORT", "HOSTNAME"]);
 
 export function accountsRoot(env: Env = process.env): string {
 	return path.resolve(env.LH_ACCOUNTS_ROOT || "/data");
@@ -67,7 +155,7 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 	const out: Env = {};
 	for (const [name, value] of Object.entries(env)) {
 		if (value === undefined || FRONT_DOOR_ONLY.has(name)) continue;
-		if (admin || SHARED_ENV.has(name) || SHARED_PREFIXES.some((prefix) => name.startsWith(prefix))) out[name] = value;
+		if (admin || SHARED_ENV.has(name) || SHARED_BACKUP_ENV.has(name)) out[name] = value;
 	}
 	const paths = accountPaths(account, env);
 	Object.assign(out, {
@@ -85,7 +173,9 @@ export function childEnv(account: ChildAccount, port: number, secret: string, en
 	if (!admin) {
 		// A friend's copies go beside their own data folder and under their own off-site prefix.
 		out.LH_BACKUP_PREFIX = `users/${account.id}/`;
-		delete out.LH_BACKUP_DIR;
+		// A restore can't bring in more than the friend's storage limit.
+		const limitMb = Number(env.LH_ACCOUNT_STORAGE_MB ?? 300);
+		if (Number.isFinite(limitMb) && limitMb > 0) out.LH_RESTORE_MAX_MB = String(limitMb);
 	}
 	return out;
 }
@@ -197,13 +287,13 @@ export class ChildManager {
 
 	private async start(entry: AccountProcess): Promise<ChildHandle> {
 		entry.state = "starting";
-		const paths = accountPaths(entry.account, this.env);
-		for (const folder of [paths.data, paths.home, path.dirname(paths.authFile)]) fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+		prepareFolders(entry.account, this.env);
+		const ids = accountIds(entry.account, this.env);
 		entry.port = await freePort();
 		entry.secret = randomBytes(32).toString("base64url");
 		const env = childEnv(entry.account, entry.port, entry.secret, this.env);
 		const script = this.options.serverScript;
-		const proc = spawn(process.execPath, [script], { cwd: path.dirname(script), env: env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
+		const proc = spawn(process.execPath, [script], { cwd: path.dirname(script), env: env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], ...(ids ?? {}) });
 		entry.proc = proc;
 		const label = entry.account.username;
 		const prefix = (stream: NodeJS.ReadableStream, write: (text: string) => void) => {

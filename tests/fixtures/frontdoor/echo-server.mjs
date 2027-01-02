@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
 	req.on("data", (chunk) => { body += chunk; });
 	req.on("end", () => {
 		res.writeHead(200, { "Content-Type": "application/json" });
-		res.end(JSON.stringify({ url: req.url, method: req.method, headers: req.headers, body, env: process.env }));
+		res.end(JSON.stringify({ url: req.url, method: req.method, headers: req.headers, body: body.length > 4096 ? `${body.length} bytes` : body, env: process.env, uid: process.getuid?.() }));
 	});
 });
 server.listen(Number(process.env.PORT), process.env.HOSTNAME);

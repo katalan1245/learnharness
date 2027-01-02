@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { ACCOUNT_ADMIN_HEADER, ACCOUNT_NAME_HEADER, FRONT_DOOR_HEADER, GATE_HEADER, createSessionToken, hashPassword, pluginInstallRefusal, requestAccount, requestAuthenticated, requestGatePassed, cloudConfigError } from "../src/server/cloud-auth.ts";
 import { ADMIN_ID, AccountsStore, INVITE_TTL_MS, checkUsername } from "../src/frontdoor/accounts.ts";
-import { ChildManager, accountPaths, childEnv } from "../src/frontdoor/children.ts";
+import { ChildManager, accountPaths, childEnv, prepareVolume } from "../src/frontdoor/children.ts";
 import { createAccountToken, createGateToken, verifyAccountToken, verifyGateToken } from "../src/frontdoor/session.ts";
 import { createFrontDoor } from "../src/frontdoor/server.ts";
 import { StorageMeter } from "../src/frontdoor/storage.ts";
@@ -147,7 +147,7 @@ describe("sign-in cookies", () => {
 describe("an account's process", () => {
 	const serverEnv = {
 		PATH: "/usr/bin", LH_PASSWORD_HASH: "hash", LH_SESSION_SECRET: SECRET, CLAUDE_CODE_OAUTH_TOKEN: "claude-token",
-		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b", LH_BACKUP_DIR: "/data/backups",
+		OPENROUTER_API_KEY: "raz-key", LH_ALLOWED_HOSTS: "learn.example.com", LH_BACKUP_S3_BUCKET: "b", LH_BACKUP_DIR: "/data/backups", LH_BACKUP_PASSPHRASE: "p", LH_BACKUP_KEEP: "2", LH_ADMIN_PASSWORD_HASH: "h",
 		LH_DATA_DIR: "/data/data", LH_AUTH_FILE: "/data/auth.json", HOME: "/data/home", LH_ACCOUNTS_ROOT: "/data",
 	};
 
@@ -161,7 +161,10 @@ describe("an account's process", () => {
 		assert.equal(env.LH_AUTH_FILE, "/data/users/abcdef123456/auth.json");
 		assert.equal(env.HOME, "/data/users/abcdef123456/home");
 		assert.equal(env.LH_BACKUP_PREFIX, "users/abcdef123456/");
-		assert.equal(env.LH_BACKUP_S3_BUCKET, "b");
+		assert.equal(env.LH_BACKUP_S3_BUCKET, undefined, "off-site keys stay with the owner");
+		assert.equal(env.LH_BACKUP_PASSPHRASE, undefined);
+		assert.equal(env.LH_BACKUP_KEEP, "2");
+		assert.equal(env.LH_RESTORE_MAX_MB, "300");
 		assert.equal(env.LH_BACKUP_DIR, undefined, "a friend's copies stay in their own folder");
 		assert.equal(env.LH_SHARE_DIR, "/data/shares");
 		assert.equal(env.LH_ACCOUNT_NAME, "dana");
@@ -177,6 +180,8 @@ describe("an account's process", () => {
 		assert.equal(env.LH_SESSION_SECRET, undefined);
 		assert.deepEqual(accountPaths({ id: ADMIN_ID, username: "raz" }, serverEnv), { data: "/data/data", authFile: "/data/auth.json", home: "/data/home" });
 		assert.equal(env.LH_BACKUP_PREFIX, undefined);
+		assert.equal(env.LH_BACKUP_PASSPHRASE, "p", "the owner keeps off-site backups");
+		assert.equal(env.LH_ADMIN_PASSWORD_HASH, undefined);
 	});
 
 	it("trusts only requests with its own secret", () => {
@@ -217,6 +222,7 @@ describe("the front door", () => {
 		};
 		store = new AccountsStore(root, env);
 		store.ensureStarted();
+		prepareVolume(env);
 		children = new ChildManager({ env, serverScript: path.resolve("tests/fixtures/frontdoor/echo-server.mjs"), log: () => {} });
 		server = createFrontDoor({ env, store, children, limiter: new LoginRateLimiter(), storage: meter });
 		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -341,17 +347,30 @@ describe("the front door", () => {
 		assert.equal(gated.headers[ACCOUNT_ADMIN_HEADER], undefined);
 	});
 
-	it("refuses big uploads from a friend who is over their storage limit", async () => {
+	it("keeps a friend within their storage limit", async () => {
 		const dana = store.byUsername("dana")!;
 		const folder = path.join(root, "users", dana.id, "data");
 		fs.mkdirSync(folder, { recursive: true });
-		fs.writeFileSync(path.join(folder, "big.bin"), Buffer.alloc(2 * 1024 * 1024));
-		meter.forget(path.join(root, "users", dana.id));
 		const cookie = await signIn("dana", "dana password");
-		const big = await fetch(`${base}/api/uploads`, { method: "PUT", headers: { cookie, "Content-Type": "application/octet-stream" }, body: Buffer.alloc(300 * 1024) });
-		assert.equal(big.status, 507);
-		const small = await fetch(`${base}/api/uploads`, { method: "PUT", headers: { cookie, "Content-Type": "application/octet-stream" }, body: Buffer.alloc(1024) });
-		assert.equal(small.status, 200);
+		const put = (body: Buffer) => fetch(`${base}/api/uploads`, { method: "PUT", headers: { cookie, "Content-Type": "application/octet-stream" }, body: new Uint8Array(body) });
+		// Just over the 1 MB limit: small writes still go, big ones don't.
+		fs.writeFileSync(path.join(folder, "big.bin"), Buffer.alloc(1100 * 1024));
+		assert.equal((await put(Buffer.alloc(300 * 1024))).status, 507);
+		assert.equal((await put(Buffer.alloc(1024))).status, 200);
+		// 20% over: nothing but deletes.
+		fs.writeFileSync(path.join(folder, "big.bin"), Buffer.alloc(1300 * 1024));
+		assert.equal((await put(Buffer.alloc(1024))).status, 507);
+		assert.equal((await fetch(`${base}/api/uploads/x`, { method: "DELETE", headers: { cookie } })).status, 200);
+		// Under the limit, a body without a length is counted as it streams and cut off.
+		fs.writeFileSync(path.join(folder, "big.bin"), Buffer.alloc(500 * 1024));
+		const streamed = await new Promise<number>((resolve, reject) => {
+			const url = new URL(base);
+			const req = http.request({ host: url.hostname, port: url.port, path: "/api/uploads", method: "PUT", headers: { cookie, "Content-Type": "application/octet-stream", "Transfer-Encoding": "chunked" } }, (res) => { res.resume(); resolve(res.statusCode ?? 0); });
+			req.on("error", (error) => (error as NodeJS.ErrnoException).code === "EPIPE" || (error as NodeJS.ErrnoException).code === "ECONNRESET" ? resolve(-1) : reject(error));
+			for (let i = 0; i < 12; i++) req.write(Buffer.alloc(64 * 1024));
+			req.end();
+		});
+		assert.equal(streamed, 507);
 		fs.rmSync(path.join(folder, "big.bin"));
 	});
 
@@ -381,6 +400,21 @@ describe("the front door", () => {
 		assert.equal(changed.response.status, 200);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: first } })).status, 401);
 		assert.equal((await fetch(`${base}/api/accounts/me`, { headers: { cookie: changed.cookie! } })).status, 200);
+	});
+
+	it("runs each friend's process as its own system user when it can", async (t) => {
+		if (process.getuid?.() !== 0) { t.skip("needs root"); return; }
+		const danaCookie = await signIn("dana", "dana password");
+		const owner = await signIn("raz", "admin own password");
+		const friend = await (await fetch(`${base}/settings`, { headers: { cookie: danaCookie } })).json() as { uid: number };
+		const mine = await (await fetch(`${base}/settings`, { headers: { cookie: owner } })).json() as { uid: number };
+		assert.equal(mine.uid, 1000);
+		assert.ok(friend.uid >= 20001, `friend uid ${friend.uid}`);
+		const dana = store.byUsername("dana")!;
+		const folder = path.join(root, "users", dana.id);
+		assert.equal(fs.statSync(folder).uid, friend.uid);
+		assert.equal(fs.statSync(folder).mode & 0o777, 0o700);
+		assert.equal(fs.statSync(path.join(root, "data")).mode & 0o777, 0o700, "the owner's data is closed to friends");
 	});
 
 	it("lets only the owner manage accounts and roles", async () => {

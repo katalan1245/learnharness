@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare the data volume, then run the server as the unprivileged "node" user.
+# Prepare the data volume, then run the server (or the accounts front door).
 set -eu
 
 mkdir -p /data/data /data/home /data/users /data/shares
@@ -22,7 +22,10 @@ fi
 # Docker sets HOSTNAME to the container id; the server must listen on all interfaces.
 export HOSTNAME=0.0.0.0
 
-if [ "$(id -u)" = "0" ]; then
+# The accounts front door stays root only to start each account's process as
+# that account's own system user (src/frontdoor/children.ts); everything else
+# runs as "node".
+if [ "$(id -u)" = "0" ] && [ "$*" != "node frontdoor.mjs" ]; then
 	exec setpriv --reuid=node --regid=node --init-groups "$@"
 fi
 exec "$@"
