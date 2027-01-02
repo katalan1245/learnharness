@@ -10,6 +10,7 @@
  * exactly as the single-user server did.
  */
 import http from "node:http";
+import path from "node:path";
 import type { Duplex } from "node:stream";
 import {
 	ACCOUNT_ADMIN_HEADER,
@@ -153,6 +154,22 @@ function sendPage(res: http.ServerResponse, status: number, html: string, header
 function normalizedPath(url: string | undefined): string {
 	const pathname = (url ?? "/").split("?")[0]!.split("#")[0]!;
 	return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+/** Whether the app would route this URL to one of its internal routes, the
+ *  way Next reads the path: percent-decoded (again, against double encoding),
+ *  backslashes as slashes, repeated slashes and dot segments collapsed. A path
+ *  that doesn't decode counts as internal, so it is refused. */
+export function internalPath(url: string | undefined): boolean {
+	let pathname = (url ?? "/").split("?")[0]!.split("#")[0]!;
+	for (let i = 0; i < 3; i++) {
+		let decoded: string;
+		try { decoded = decodeURIComponent(pathname); } catch { return true; }
+		if (decoded === pathname) break;
+		pathname = decoded;
+	}
+	const collapsed = path.posix.normalize(`/${pathname.replace(/\\/g, "/")}`).replace(/\/+$/, "").toLowerCase();
+	return collapsed === "/api/internal" || collapsed.startsWith("/api/internal/");
 }
 
 export function createFrontDoor(options: FrontDoorOptions): http.Server {
@@ -579,7 +596,7 @@ export function createFrontDoor(options: FrontDoorOptions): http.Server {
 		if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) return send(res, 404, { error: "Not found." });
 		if (pathname === "/api/accounts" || pathname.startsWith("/api/accounts/")) return accountsApi(req, res, request, pathname);
 		// Only the front door talks to these (children.ts).
-		if (pathname === "/api/internal" || pathname.startsWith("/api/internal/")) return send(res, 404, { error: "Not found." });
+		if (internalPath(req.url)) return send(res, 404, { error: "Not found." });
 		return forward(req, res, request, who, gate);
 	}
 

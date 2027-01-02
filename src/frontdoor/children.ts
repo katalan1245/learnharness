@@ -97,9 +97,16 @@ export function prepareFolders(account: ChildAccount, env: Env = process.env): v
 			fs.lchownSync(file, ids.uid, ids.gid);
 			fs.chmodSync(file, 0o600);
 		}
-		// The owner's process writes auth.json beside accounts.json at the volume's top.
+		// The owner's process writes auth.json beside accounts.json at the volume's top. So the
+		// top belongs to root and the owner's group, with the sticky bit: the owner's process can
+		// create and replace its own files there, but can't rename or delete root's (accounts.json,
+		// users, groups, offsite-reports, .lh-offsite) or swap them for links.
 		const top = path.dirname(paths.authFile);
-		if (fs.statSync(top).uid !== ids.uid) fs.lchownSync(top, ids.uid, ids.gid);
+		const stat = fs.statSync(top);
+		if (path.resolve(top) === root) {
+			if (stat.uid !== 0 || stat.gid !== ids.gid) fs.lchownSync(top, 0, ids.gid);
+			if ((stat.mode & 0o7777) !== 0o1775) fs.chmodSync(top, 0o1775);
+		} else if (stat.uid !== ids.uid) fs.lchownSync(top, ids.uid, ids.gid);
 		return;
 	}
 	const folder = accountFolder(accountsRoot(env), account.id);
@@ -114,6 +121,8 @@ export function prepareVolume(env: Env = process.env): void {
 	for (const [name, mode] of [["users", 0o711], ["removed", 0o700], ["shares", 0o1777], [".lh-offsite", 0o700], ["offsite-reports", 0o711]] as const) {
 		const folder = path.join(root, name);
 		fs.mkdirSync(folder, { recursive: true });
+		// Root's: older volumes had them owned by "node", which is the owner's process.
+		if (fs.lstatSync(folder).uid !== 0) fs.lchownSync(folder, 0, 0);
 		fs.chmodSync(folder, mode);
 	}
 	const accounts = path.join(root, "accounts.json");

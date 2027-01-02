@@ -2,7 +2,7 @@
  *  the copy an account makes before it pauses, and the disk numbers on the People page.
  *  Made-up data only. */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -12,6 +12,9 @@ import { createSessionToken, hashPassword, SESSION_COOKIE } from "../src/server/
 import { decryptFile } from "../src/server/backup-crypto.ts";
 import { handleBackupCopies, handlePauseBackup, runBackup, readOffsiteReport } from "../src/server/backup-schedule.ts";
 import { OffsiteSync, diskUse } from "../src/frontdoor/offsite.ts";
+import { ADMIN_ID } from "../src/frontdoor/accounts.ts";
+import { prepareFolders } from "../src/frontdoor/children.ts";
+import { internalPath } from "../src/frontdoor/server.ts";
 
 const FRIEND = "abcdef123456";
 const cloud = { LH_CLOUD: "1", LH_PASSWORD_HASH: await hashPassword("pw for tests"), LH_SESSION_SECRET: "c".repeat(64), LH_ALLOWED_HOSTS: "lh.example.com" };
@@ -253,6 +256,38 @@ describe("as root, with a system user per account", { skip: process.getuid?.() !
 		} finally {
 			storage.server.close();
 		}
+	});
+});
+
+describe("the volume's top folder, as root", { skip: process.getuid?.() !== 0 }, () => {
+	it("lets the owner's process replace its own files but not root's", () => {
+		const root = path.join(tmp, "top-folder");
+		fs.chmodSync(tmp, 0o755); // so uid 1000 can reach it, as it reaches /data
+		write(path.join(root, "accounts.json"), "{}");
+		fs.mkdirSync(path.join(root, "offsite-reports"), { recursive: true });
+		write(path.join(root, "auth.json"), "{}");
+		const env = { LH_ACCOUNTS_ROOT: root, LH_DATA_DIR: path.join(root, "data"), LH_AUTH_FILE: path.join(root, "auth.json"), HOME: path.join(root, "home"), LH_ADMIN_UID: "1000" };
+		prepareFolders({ id: ADMIN_ID, username: "raz" }, env);
+		const top = fs.statSync(root);
+		assert.deepEqual([top.uid, top.gid, top.mode & 0o7777], [0, 1000, 0o1775]);
+		const as1000 = (code: string) => spawnSync(process.execPath, ["-e", code], { uid: 1000, gid: 1000, encoding: "utf8" });
+		const own = as1000(`const fs=require("fs");fs.writeFileSync(${JSON.stringify(path.join(root, "auth.json.tmp-1"))},'{"k":1}');fs.renameSync(${JSON.stringify(path.join(root, "auth.json.tmp-1"))},${JSON.stringify(path.join(root, "auth.json"))});`);
+		assert.equal(own.status, 0, own.stderr);
+		assert.equal(fs.readFileSync(path.join(root, "auth.json"), "utf8"), '{"k":1}');
+		for (const name of ["accounts.json", "offsite-reports"]) {
+			const swap = as1000(`require("fs").renameSync(${JSON.stringify(path.join(root, name))},${JSON.stringify(path.join(root, name + ".moved"))})`);
+			assert.notEqual(swap.status, 0, `${name} can't be moved by the owner's process`);
+			assert.ok(fs.existsSync(path.join(root, name)));
+		}
+	});
+});
+
+describe("internal routes from outside", () => {
+	it("are found however the path is written", () => {
+		for (const url of ["/api/internal/backup", "/api/%69nternal/backup", "/api/%2569nternal/busy", "//api//internal/busy", "/api/./internal/backup", "/x/../api/internal", "/api\\internal/backup", "/API/Internal/busy?x=1", "/api/internal/", "/api/%zz"]) {
+			assert.equal(internalPath(url), true, url);
+		}
+		for (const url of ["/api/backup/copies", "/api/internals", "/internal", "/api/chats/internal"]) assert.equal(internalPath(url), false, url);
 	});
 });
 
